@@ -10,6 +10,18 @@ servers:
 tags:
   - name: health
     description: Health operations
+  - name: projects
+    description: Project management
+  - name: files
+    description: Persistent Python files
+  - name: execution
+    description: Python execution and tooling
+  - name: packages
+    description: Python package management
+  - name: notes
+    description: Persistent notes
+  - name: snippets
+    description: Code snippet library
 paths:
   /healthz:
     get:
@@ -24,7 +36,318 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+  /projects:
+    get:
+      operationId: listProjects
+      tags: [projects]
+      summary: List projects
+      responses:
+        "200":
+          description: Projects
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Project"
+    post:
+      operationId: createProject
+      tags: [projects]
+      summary: Create a project
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProjectInput"
+      responses:
+        "201":
+          description: Created project
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Project"
+  /projects/{id}:
+    delete:
+      operationId: deleteProject
+      tags: [projects]
+      summary: Delete a project
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      responses:
+        "204":
+          description: Project deleted
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /files:
+    get:
+      operationId: listFiles
+      tags: [files]
+      summary: List files
+      parameters:
+        - name: projectId
+          in: query
+          required: false
+          schema:
+            type: ["string", "null"]
+      responses:
+        "200":
+          description: Files
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/CodeFile"
+    post:
+      operationId: createFile
+      tags: [files]
+      summary: Create a file
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FileInput"
+      responses:
+        "201":
+          description: Created file
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CodeFile"
+  /files/{id}:
+    put:
+      operationId: updateFile
+      tags: [files]
+      summary: Update a file
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FileUpdate"
+      responses:
+        "200":
+          description: Updated file
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CodeFile"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    delete:
+      operationId: deleteFile
+      tags: [files]
+      summary: Delete a file
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      responses:
+        "204":
+          description: File deleted
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /execute:
+    post:
+      operationId: executePython
+      tags: [execution]
+      summary: Execute Python code
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ExecuteInput"
+      responses:
+        "200":
+          description: Execution result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ExecutionResult"
+  /format:
+    post:
+      operationId: formatPython
+      tags: [execution]
+      summary: Format Python code
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CodeInput"
+      responses:
+        "200":
+          description: Formatted code
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FormatResult"
+  /lint:
+    post:
+      operationId: lintPython
+      tags: [execution]
+      summary: Lint Python code
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CodeInput"
+      responses:
+        "200":
+          description: Lint issues
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/LintIssue"
+  /packages:
+    get:
+      operationId: listPackages
+      tags: [packages]
+      summary: List installed Python packages
+      responses:
+        "200":
+          description: Installed packages
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/PackageInfo"
+  /packages/install:
+    post:
+      operationId: installPackage
+      tags: [packages]
+      summary: Install a Python package
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PackageInput"
+      responses:
+        "200":
+          description: Package action result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PackageActionResult"
+  /packages/uninstall:
+    post:
+      operationId: uninstallPackage
+      tags: [packages]
+      summary: Uninstall a Python package
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PackageInput"
+      responses:
+        "200":
+          description: Package action result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PackageActionResult"
+  /notes:
+    get:
+      operationId: getNotes
+      tags: [notes]
+      summary: Get notes
+      responses:
+        "200":
+          description: Notes
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Note"
+    put:
+      operationId: updateNotes
+      tags: [notes]
+      summary: Save notes
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NoteInput"
+      responses:
+        "200":
+          description: Updated notes
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Note"
+  /snippets:
+    get:
+      operationId: listSnippets
+      tags: [snippets]
+      summary: List snippets
+      parameters:
+        - name: category
+          in: query
+          required: false
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Snippets
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Snippet"
+    post:
+      operationId: createSnippet
+      tags: [snippets]
+      summary: Create a custom snippet
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SnippetInput"
+      responses:
+        "201":
+          description: Created snippet
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Snippet"
+  /snippets/{id}:
+    delete:
+      operationId: deleteSnippet
+      tags: [snippets]
+      summary: Delete a custom snippet
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      responses:
+        "204":
+          description: Snippet deleted
+        "404":
+          $ref: "#/components/responses/NotFound"
 components:
+  parameters:
+    Id:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+  responses:
+    NotFound:
+      description: Resource not found
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
   schemas:
     HealthStatus:
       type: object
@@ -33,4 +356,126 @@ components:
           type: string
       required:
         - status
+    Error:
+      type: object
+      properties:
+        error:
+          type: string
+      required: [error]
+    Project:
+      type: object
+      properties:
+        id: { type: string }
+        name: { type: string }
+        createdAt: { type: string, format: date-time }
+      required: [id, name, createdAt]
+    ProjectInput:
+      type: object
+      properties:
+        name: { type: string, minLength: 1 }
+      required: [name]
+    CodeFile:
+      type: object
+      properties:
+        id: { type: string }
+        projectId: { type: ["string", "null"] }
+        name: { type: string }
+        content: { type: string }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+      required: [id, projectId, name, content, createdAt, updatedAt]
+    FileInput:
+      type: object
+      properties:
+        projectId: { type: ["string", "null"] }
+        name: { type: string, minLength: 1 }
+        content: { type: string }
+      required: [name, content]
+    FileUpdate:
+      type: object
+      properties:
+        name: { type: string, minLength: 1 }
+        content: { type: string }
+    ExecuteInput:
+      type: object
+      properties:
+        code: { type: string }
+        stdin: { type: string }
+        filePath: { type: string }
+      required: [code]
+    ExecutionResult:
+      type: object
+      properties:
+        stdout: { type: string }
+        stderr: { type: string }
+        durationMs: { type: number }
+        exitCode: { type: number }
+        interpreter: { type: string }
+      required: [stdout, stderr, durationMs, exitCode, interpreter]
+    CodeInput:
+      type: object
+      properties:
+        code: { type: string }
+      required: [code]
+    FormatResult:
+      type: object
+      properties:
+        code: { type: string }
+        formatter: { type: string }
+      required: [code, formatter]
+    LintIssue:
+      type: object
+      properties:
+        line: { type: number }
+        column: { type: number }
+        severity: { type: string }
+        message: { type: string }
+      required: [line, column, severity, message]
+    PackageInfo:
+      type: object
+      properties:
+        name: { type: string }
+        version: { type: string }
+      required: [name, version]
+    PackageInput:
+      type: object
+      properties:
+        packageName: { type: string, minLength: 1, pattern: "^[A-Za-z0-9_.-]+$" }
+      required: [packageName]
+    PackageActionResult:
+      type: object
+      properties:
+        success: { type: boolean }
+        message: { type: string }
+      required: [success, message]
+    Note:
+      type: object
+      properties:
+        id: { type: string }
+        content: { type: string }
+        updatedAt: { type: string, format: date-time }
+      required: [id, content, updatedAt]
+    NoteInput:
+      type: object
+      properties:
+        content: { type: string }
+      required: [content]
+    Snippet:
+      type: object
+      properties:
+        id: { type: string }
+        title: { type: string }
+        category: { type: string }
+        code: { type: string }
+        notes: { type: string }
+        isCustom: { type: boolean }
+      required: [id, title, category, code, notes, isCustom]
+    SnippetInput:
+      type: object
+      properties:
+        title: { type: string, minLength: 1 }
+        category: { type: string, minLength: 1 }
+        code: { type: string }
+        notes: { type: string }
+      required: [title, category, code, notes]
 

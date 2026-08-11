@@ -1,0 +1,221 @@
+import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
+import { QueryClient, QueryClientProvider, useQueryClient } from '@tanstack/react-query';
+import { Link, Route, Switch, useLocation } from 'wouter';
+import {
+  AlertCircle, Archive, BookOpen, Braces, Check, ChevronDown, ChevronRight, CircleDot,
+  Code2, Command, Copy, FileCode2, FilePlus2, Folder, FolderOpen, Hash, Laptop2, List,
+  LoaderCircle, Menu, Package, Play, Plus, RefreshCw, Save, Search, Settings2, Sparkles,
+  SquareTerminal, Trash2, WandSparkles, X, Zap,
+} from 'lucide-react';
+import {
+  getGetNotesQueryKey, getListFilesQueryKey, getListPackagesQueryKey, getListProjectsQueryKey,
+  getListSnippetsQueryKey, useCreateFile, useCreateProject, useCreateSnippet, useDeleteFile,
+  useDeleteProject, useDeleteSnippet, useExecutePython, useFormatPython, useGetNotes, useInstallPackage,
+  useLintPython, useListFiles, useListPackages, useListProjects, useListSnippets, useUninstallPackage,
+  useUpdateFile, useUpdateNotes,
+} from '@workspace/api-client-react';
+import type { CodeFile, LintIssue, PackageInfo, Project, Snippet } from '@workspace/api-client-react';
+import { ErrorBoundary } from '@/components/error-boundary';
+import NotFound from '@/pages/not-found';
+import './index.css';
+
+const queryClient = new QueryClient();
+const starterCode = `from datetime import datetime
+
+def greet(name: str) -> str:
+    """Return a small hello from the studio."""
+    now = datetime.now().strftime("%H:%M")
+    return f"Good {now}, {name}. Keep building."
+
+print(greet("developer"))`;
+
+function IconButton({ label, onClick, children, className = '', disabled = false }: { label: string; onClick: () => void; children: ReactNode; className?: string; disabled?: boolean }) {
+  return <button type="button" aria-label={label} title={label} data-testid={`button-${label.toLowerCase().replaceAll(' ', '-')}`} onClick={onClick} disabled={disabled} className={`inline-flex items-center justify-center rounded-lg p-2 transition ${className}`}>{children}</button>;
+}
+
+function AppShell({ children }: { children: ReactNode }) {
+  const [location] = useLocation();
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const nav = [
+    { href: '/', label: 'Studio', icon: Code2 },
+    { href: '/notes', label: 'Notes', icon: BookOpen },
+    { href: '/snippets', label: 'Snippets', icon: Braces },
+  ];
+  return <div className="pyde-shell grain flex min-h-[100dvh]">
+    <button className={`fixed inset-0 z-30 bg-black/40 md:hidden ${mobileOpen ? 'block' : 'hidden'}`} onClick={() => setMobileOpen(false)} aria-label="Close navigation" />
+    <aside className={`fixed inset-y-0 left-0 z-40 flex w-[245px] flex-col border-r border-[hsl(var(--sidebar-border))] bg-[hsl(var(--sidebar))] px-4 py-5 transition-transform md:static md:translate-x-0 ${mobileOpen ? 'translate-x-0' : '-translate-x-full'}`}>
+      <div className="mb-8 flex items-center justify-between px-2">
+        <Link href="/" data-testid="link-brand" className="flex items-center gap-3">
+          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[hsl(var(--primary))] text-[hsl(var(--primary-foreground))] shadow-[0_8px_22px_rgba(238,183,100,.16)]"><Laptop2 size={19} /></span>
+          <span><span className="studio-title block text-xl font-bold tracking-tight">pyDE</span><span className="code-text text-[10px] uppercase tracking-[.18em] text-[hsl(var(--muted-foreground))]">quietly powerful</span></span>
+        </Link>
+        <IconButton label="Close sidebar" className="text-[hsl(var(--muted-foreground))] md:hidden" onClick={() => setMobileOpen(false)}><X size={16} /></IconButton>
+      </div>
+      <div className="mb-3 px-3 text-[10px] font-bold uppercase tracking-[.18em] text-[hsl(var(--muted-foreground))]">Workspace</div>
+      <nav className="space-y-1">
+        {nav.map(({ href, label, icon: Icon }) => <Link href={href} key={href} data-testid={`link-nav-${label.toLowerCase()}`} onClick={() => setMobileOpen(false)} className={`group flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm transition ${location === href ? 'bg-[hsl(var(--secondary))] text-[hsl(var(--foreground))]' : 'text-[hsl(var(--muted-foreground))] hover:bg-white/[.04] hover:text-[hsl(var(--foreground))]'}`}>
+          <Icon size={17} className={location === href ? 'text-[hsl(var(--primary))]' : ''} /><span>{label}</span>{location === href && <span className="ml-auto h-1.5 w-1.5 rounded-full bg-[hsl(var(--primary))]" />}
+        </Link>)}
+      </nav>
+      <div className="mt-auto rounded-2xl border border-[hsl(var(--border))] bg-white/[.025] p-4">
+        <div className="mb-3 flex items-center gap-2 text-xs font-semibold"><Sparkles size={14} className="text-[hsl(var(--primary))]" /> Studio note</div>
+        <p className="text-xs leading-relaxed text-[hsl(var(--muted-foreground))]">A small room for big ideas. Your code stays close, your focus stays warm.</p>
+        <div className="mt-4 flex items-center gap-2 text-[10px] text-[hsl(var(--muted-foreground))]"><CircleDot size={11} className="text-[hsl(var(--accent))]" /> runtime connected</div>
+      </div>
+    </aside>
+    <div className="flex min-w-0 flex-1 flex-col">
+      <header className="flex h-[62px] items-center justify-between border-b border-[hsl(var(--border))] px-4 md:px-7">
+        <div className="flex items-center gap-3"><IconButton label="Open sidebar" className="text-[hsl(var(--muted-foreground))] md:hidden" onClick={() => setMobileOpen(true)}><Menu size={19} /></IconButton><div className="code-text text-xs text-[hsl(var(--muted-foreground))]"><span className="text-[hsl(var(--primary))]">~/pyde</span> <span className="mx-1">/</span> {location === '/' ? 'studio' : location.slice(1)}</div></div>
+        <div className="flex items-center gap-2"><span className="hidden items-center gap-1.5 text-xs text-[hsl(var(--muted-foreground))] sm:flex"><Command size={13} /> K <span className="ml-1">command palette</span></span><span className="ml-3 h-7 w-7 rounded-full border border-[hsl(var(--border))] bg-[hsl(var(--secondary))] text-center text-xs leading-7 text-[hsl(var(--primary))]">r</span></div>
+      </header>
+      <main className="min-w-0 flex-1">{children}</main>
+    </div>
+  </div>;
+}
+
+function Workspace() {
+  const qc = useQueryClient();
+  const projectsQ = useListProjects({ query: { queryKey: getListProjectsQueryKey() } });
+  const projects = projectsQ.data ?? [];
+  const [projectId, setProjectId] = useState('');
+  const [newProjectOpen, setNewProjectOpen] = useState(false);
+  const [projectName, setProjectName] = useState('');
+  useEffect(() => { if (!projectId && projects[0]) setProjectId(projects[0].id); }, [projects, projectId]);
+  const filesQ = useListFiles({ projectId: projectId || undefined }, { query: { queryKey: getListFilesQueryKey({ projectId: projectId || undefined }) } });
+  const files = filesQ.data ?? [];
+  const [fileId, setFileId] = useState('');
+  const [code, setCode] = useState('');
+  const initialized = useRef('');
+  useEffect(() => { if (files[0] && !files.some(f => f.id === fileId)) setFileId(files[0].id); }, [files, fileId]);
+  useEffect(() => { const file = files.find(f => f.id === fileId); if (file && initialized.current !== file.id) { initialized.current = file.id; setCode(file.content); } }, [files, fileId]);
+  const project = projects.find(p => p.id === projectId);
+  const file = files.find(f => f.id === fileId);
+  const [panel, setPanel] = useState<'output' | 'problems' | 'terminal' | 'packages'>('output');
+  const [result, setResult] = useState<{ stdout: string; stderr: string; durationMs: number; exitCode: number; interpreter: string } | null>(null);
+  const [issues, setIssues] = useState<LintIssue[]>([]);
+  const [stdin, setStdin] = useState('');
+  const [notice, setNotice] = useState('');
+  const createProject = useCreateProject();
+  const deleteProject = useDeleteProject();
+  const createFile = useCreateFile();
+  const updateFile = useUpdateFile();
+  const deleteFile = useDeleteFile();
+  const execute = useExecutePython();
+  const format = useFormatPython();
+  const lint = useLintPython();
+  const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const snippetApplied = useRef('');
+  useEffect(() => {
+    const pendingSnippet = sessionStorage.getItem('pyde:snippet-code');
+    if (file && pendingSnippet && snippetApplied.current !== `${file.id}:${pendingSnippet}`) {
+      snippetApplied.current = `${file.id}:${pendingSnippet}`;
+      sessionStorage.removeItem('pyde:snippet-code');
+      saveCode(pendingSnippet);
+      setNotice('Snippet loaded into the editor');
+    }
+  }, [file?.id]);
+  const saveCode = (next: string) => {
+    setCode(next);
+    if (file) {
+      if (saveTimer.current) clearTimeout(saveTimer.current);
+      saveTimer.current = setTimeout(() => updateFile.mutate({ id: file.id, data: { content: next } }, { onSuccess: () => { qc.invalidateQueries({ queryKey: getListFilesQueryKey({ projectId }) }); } }), 650);
+    }
+  };
+  const addProject = () => { if (!projectName.trim()) return; createProject.mutate({ data: { name: projectName.trim() } }, { onSuccess: p => { setProjectName(''); setNewProjectOpen(false); setProjectId(p.id); qc.invalidateQueries({ queryKey: getListProjectsQueryKey() }); } }); };
+  const addFile = () => { const name = `untitled_${files.length + 1}.py`; createFile.mutate({ data: { projectId: projectId || null, name, content: starterCode } }, { onSuccess: f => { setFileId(f.id); initialized.current = f.id; setCode(f.content); qc.invalidateQueries({ queryKey: getListFilesQueryKey({ projectId: projectId || undefined }) }); } }); };
+  const runCode = () => { setPanel('output'); execute.mutate({ data: { code, stdin, filePath: file?.name } }, { onSuccess: setResult, onError: () => setNotice('The interpreter could not start. Try again in a moment.') }); };
+  const formatCode = () => format.mutate({ data: { code } }, { onSuccess: r => { saveCode(r.code); setNotice(`Formatted with ${r.formatter}`); } });
+  const lintCode = () => { setPanel('problems'); lint.mutate({ data: { code } }, { onSuccess: setIssues }); };
+  if (projectsQ.isLoading) return <LoadingState label="Opening your studio…" />;
+  if (projectsQ.isError) return <ErrorState label="Could not load your projects." retry={() => projectsQ.refetch()} />;
+  return <div className="flex min-h-[calc(100dvh-62px)] flex-col p-4 md:p-6">
+    <div className="mb-5 flex flex-wrap items-end justify-between gap-4 fade-up">
+      <div><div className="mb-1 flex items-center gap-2 text-xs text-[hsl(var(--muted-foreground))]"><span className="h-1.5 w-1.5 rounded-full bg-[hsl(var(--accent))]" /> your coding studio</div><h1 className="studio-title text-3xl font-bold md:text-4xl">Make something <span className="text-[hsl(var(--primary))]">useful.</span></h1></div>
+      <div className="flex items-center gap-2">
+        <select data-testid="select-project" value={projectId} onChange={e => { setProjectId(e.target.value); setFileId(''); initialized.current = ''; }} className="button-soft max-w-[190px] rounded-xl px-3 py-2 text-sm text-[hsl(var(--foreground))] outline-none"><option value="" className="bg-[#24182d]">Scratch files</option>{projects.map(p => <option key={p.id} value={p.id} className="bg-[#24182d]">{p.name}</option>)}</select>
+        <button data-testid="button-new-project" onClick={() => setNewProjectOpen(true)} className="button-primary flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-bold"><Plus size={16} /> <span className="hidden sm:inline">Project</span></button>
+      </div>
+    </div>
+    {newProjectOpen && <div className="surface mb-4 flex max-w-xl items-center gap-2 rounded-xl p-3 fade-up"><input autoFocus data-testid="input-project-name" value={projectName} onChange={e => setProjectName(e.target.value)} onKeyDown={e => e.key === 'Enter' && addProject()} placeholder="Name your next project" className="min-w-0 flex-1 bg-transparent px-2 text-sm outline-none placeholder:text-[hsl(var(--muted-foreground))]" /><button data-testid="button-create-project" onClick={addProject} className="button-primary rounded-lg px-3 py-2 text-xs font-bold">{createProject.isPending ? 'Creating…' : 'Create'}</button><IconButton label="Cancel new project" onClick={() => setNewProjectOpen(false)} className="text-[hsl(var(--muted-foreground))]"><X size={15} /></IconButton></div>}
+    {!project && !files.length ? <EmptyProjects onCreate={() => setNewProjectOpen(true)} /> : <div className="grid min-h-0 flex-1 gap-4 xl:grid-cols-[190px_minmax(0,1fr)_275px]">
+      <FileRail project={project} files={files} activeId={fileId} onSelect={id => { setFileId(id); initialized.current = ''; }} onAdd={addFile} onDelete={id => { if (confirm('Delete this file?')) deleteFile.mutate({ id }, { onSuccess: () => { qc.invalidateQueries({ queryKey: getListFilesQueryKey({ projectId }) }); setFileId(''); } }); }} loading={filesQ.isLoading} onDeleteProject={() => { if (!projectId) return; if (confirm(`Delete ${project?.name ?? 'this project'}?`)) deleteProject.mutate({ id: projectId }, { onSuccess: () => { setProjectId(''); qc.invalidateQueries({ queryKey: getListProjectsQueryKey() }); } }); }} />
+      <div className="surface flex min-h-[530px] min-w-0 flex-col overflow-hidden rounded-2xl fade-up">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[hsl(var(--border))] bg-white/[.018] px-3 py-2.5"><div className="flex items-center gap-3 text-xs"><FileCode2 size={15} className="text-[hsl(var(--primary))]" /><span data-testid="text-active-file" className="code-text">{file?.name ?? 'no_file.py'}</span>{file && <span className="rounded-md bg-[hsl(var(--accent))]/10 px-1.5 py-0.5 text-[10px] text-[hsl(var(--accent))]">python</span>}</div><div className="flex items-center gap-1"><span data-testid="status-save" className="mr-2 hidden items-center gap-1 text-[10px] text-[hsl(var(--muted-foreground))] sm:flex">{updateFile.isPending ? <LoaderCircle size={11} className="animate-spin" /> : <Check size={11} className="text-[hsl(var(--accent))]" />} {updateFile.isPending ? 'saving' : 'saved'}</span><IconButton label="Format code" onClick={formatCode} disabled={!file || format.isPending} className="text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--primary))]"><WandSparkles size={15} /></IconButton><IconButton label="Run Python" onClick={runCode} disabled={!file || execute.isPending} className="button-primary px-3"><Play size={15} fill="currentColor" /><span className="ml-1 hidden text-xs font-bold sm:inline">{execute.isPending ? 'Running' : 'Run'}</span></IconButton></div></div>
+        <div className="mobile-scroll min-h-0 flex-1 overflow-auto scrollbar-thin"><div className="flex min-h-[430px] min-w-[620px]"><div className="code-text select-none border-r border-[hsl(var(--border))] px-4 py-5 text-right text-xs leading-[1.72] text-[hsl(var(--muted-foreground))]">{(code || starterCode).split('\n').map((_, i) => <div key={i}>{String(i + 1).padStart(2, '0')}</div>)}</div><textarea data-testid="textarea-code-editor" spellCheck={false} value={code} onChange={e => saveCode(e.target.value)} placeholder={starterCode} className="editor-textarea code-text min-h-[430px] flex-1 px-5 py-5 text-[13px]" /></div></div>
+      </div>
+      <Inspector panel={panel} setPanel={setPanel} result={result} issues={issues} stdin={stdin} setStdin={setStdin} lintCode={lintCode} />
+    </div>}
+    {notice && <div className="fixed bottom-5 right-5 z-30 flex items-center gap-2 rounded-xl border border-[hsl(var(--accent))]/30 bg-[#24372f] px-4 py-3 text-xs text-[#bfe4cd] shadow-2xl fade-up"><Check size={14} />{notice}<IconButton label="Dismiss notice" onClick={() => setNotice('')} className="ml-2 p-0"><X size={13} /></IconButton></div>}
+  </div>;
+}
+
+function FileRail({ project, files, activeId, onSelect, onAdd, onDelete, onDeleteProject, loading }: { project: Project | undefined; files: CodeFile[]; activeId: string; onSelect: (id: string) => void; onAdd: () => void; onDelete: (id: string) => void; onDeleteProject: () => void; loading: boolean }) {
+  return <div className="surface flex flex-col rounded-2xl p-3 xl:min-h-[530px] fade-up"><div className="mb-4 flex items-center justify-between px-1"><div className="flex min-w-0 items-center gap-2"><FolderOpen size={15} className="text-[hsl(var(--primary))]" /><span className="truncate text-xs font-bold">{project?.name ?? 'Scratch'}</span></div><IconButton label="Add file" onClick={onAdd} className="p-1.5 text-[hsl(var(--primary))] hover:bg-white/[.06]"><FilePlus2 size={15} /></IconButton></div><div className="mb-2 px-1 text-[10px] uppercase tracking-[.14em] text-[hsl(var(--muted-foreground))]">Files</div><div className="space-y-1">{loading ? [1, 2].map(i => <div key={i} className="h-8 animate-pulse rounded-lg bg-white/[.05]" />) : files.map(f => <div key={f.id} className={`group flex items-center gap-2 rounded-lg px-2 py-2 text-xs transition ${f.id === activeId ? 'bg-[hsl(var(--primary))]/10 text-[hsl(var(--primary))]' : 'text-[hsl(var(--muted-foreground))] hover:bg-white/[.04]'}`}><button data-testid={`button-select-file-${f.id}`} onClick={() => onSelect(f.id)} className="flex min-w-0 flex-1 items-center gap-2 text-left"><FileCode2 size={14} /><span className="truncate">{f.name}</span></button><IconButton label={`Delete file ${f.name}`} onClick={() => onDelete(f.id)} className="p-1 opacity-0 group-hover:opacity-100 hover:text-[hsl(var(--destructive))]"><Trash2 size={12} /></IconButton></div>)}</div>{!loading && !files.length && <div className="rounded-xl border border-dashed border-[hsl(var(--border))] p-3 text-center text-[11px] leading-relaxed text-[hsl(var(--muted-foreground))]">This project is a blank page.<button data-testid="button-create-first-file" onClick={onAdd} className="mt-2 block w-full text-[hsl(var(--primary))]">Add a Python file</button></div>}{project && <button data-testid="button-delete-project" onClick={onDeleteProject} className="mt-auto flex items-center gap-2 rounded-lg px-2 py-2 text-[11px] text-[hsl(var(--muted-foreground))] hover:bg-[hsl(var(--destructive))]/10 hover:text-[hsl(var(--destructive))]"><Trash2 size={13} /> Delete project</button>}</div>;
+}
+
+function Inspector({ panel, setPanel, result, issues, stdin, setStdin, lintCode }: { panel: string; setPanel: (p: 'output' | 'problems' | 'terminal' | 'packages') => void; result: { stdout: string; stderr: string; durationMs: number; exitCode: number; interpreter: string } | null; issues: LintIssue[]; stdin: string; setStdin: (s: string) => void; lintCode: () => void }) {
+  const packagesQ = useListPackages({ query: { queryKey: getListPackagesQueryKey() } });
+  const install = useInstallPackage();
+  const uninstall = useUninstallPackage();
+  const qc = useQueryClient();
+  const [packageName, setPackageName] = useState('');
+  const panels = [{ id: 'output', label: 'Output', icon: SquareTerminal }, { id: 'problems', label: 'Problems', icon: AlertCircle }, { id: 'terminal', label: 'Input', icon: List }, { id: 'packages', label: 'Packages', icon: Package }];
+  const packages = packagesQ.data ?? [];
+  return <div className="surface flex min-h-[300px] flex-col overflow-hidden rounded-2xl xl:min-h-[530px] fade-up"><div className="flex overflow-x-auto border-b border-[hsl(var(--border))]">{panels.map(({ id, label, icon: Icon }) => <button data-testid={`button-panel-${id}`} key={id} onClick={() => setPanel(id as 'output')} className={`flex items-center gap-1.5 whitespace-nowrap border-b-2 px-3 py-3 text-[11px] transition ${panel === id ? 'border-[hsl(var(--primary))] text-[hsl(var(--primary))]' : 'border-transparent text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--foreground))]'}`}><Icon size={13} />{label}{id === 'problems' && issues.length > 0 && <span className="rounded-full bg-[hsl(var(--destructive))]/15 px-1.5 text-[9px]">{issues.length}</span>}</button>)}</div><div className="min-h-0 flex-1 p-4">
+    {panel === 'output' && <div className="h-full"><div className="mb-3 flex items-center justify-between"><span className="text-xs font-bold">Run output</span>{result && <span data-testid="status-exit-code" className={`code-text text-[10px] ${result.exitCode === 0 ? 'text-[hsl(var(--accent))]' : 'text-[hsl(var(--destructive))]'}`}>{result.exitCode === 0 ? 'finished cleanly' : `exit ${result.exitCode}`}</span>}</div>{result ? <><pre data-testid="text-stdout" className="code-text min-h-[150px] whitespace-pre-wrap rounded-xl bg-[#17101e] p-3 text-xs leading-relaxed text-[#d7d0c5]">{result.stdout || <span className="text-[hsl(var(--muted-foreground))]">No stdout</span>}{result.stderr && <span className="text-[hsl(var(--destructive))]">{`\n${result.stderr}`}</span>}</pre><div className="mt-3 flex gap-3 text-[10px] text-[hsl(var(--muted-foreground))]"><span>{result.durationMs}ms</span><span>{result.interpreter}</span></div></> : <div className="flex min-h-[220px] flex-col items-center justify-center text-center"><div className="mb-3 rounded-2xl bg-[hsl(var(--primary))]/10 p-3 text-[hsl(var(--primary))]"><Play size={18} /></div><p className="text-xs text-[hsl(var(--muted-foreground))]">Run your file to see what it says.</p><p className="mt-1 text-[10px] text-[hsl(var(--muted-foreground))]/70">Output will appear here</p></div>}</div>}
+    {panel === 'problems' && <div><div className="mb-3 flex items-center justify-between"><span className="text-xs font-bold">Lint problems</span><button data-testid="button-lint-code" onClick={lintCode} className="text-[10px] text-[hsl(var(--primary))]">Scan file</button></div>{issues.length ? issues.map((issue, i) => <div data-testid={`row-lint-issue-${i}`} key={i} className="mb-2 rounded-xl border border-[hsl(var(--border))] bg-white/[.02] p-3"><div className="flex items-center justify-between text-[10px]"><span className={issue.severity === 'error' ? 'text-[hsl(var(--destructive))]' : 'text-[hsl(var(--primary))]'}>{issue.severity}</span><span className="code-text text-[hsl(var(--muted-foreground))]">line {issue.line}:{issue.column}</span></div><p className="mt-1 text-xs">{issue.message}</p></div>) : <div className="flex min-h-[220px] flex-col items-center justify-center text-center text-xs text-[hsl(var(--muted-foreground))]"><Check className="mb-3 text-[hsl(var(--accent))]" size={21} /><span>No findings yet.</span><span className="mt-1 text-[10px]">Scan when you are ready.</span></div>}</div>}
+    {panel === 'terminal' && <div><div className="mb-3 flex items-center gap-2 text-xs font-bold"><SquareTerminal size={14} className="text-[hsl(var(--accent))]" /> stdin</div><p className="mb-3 text-[11px] leading-relaxed text-[hsl(var(--muted-foreground))]">Optional input passed to your Python process on the next run.</p><textarea data-testid="textarea-stdin" value={stdin} onChange={e => setStdin(e.target.value)} placeholder="Type input here…" className="code-text h-36 w-full resize-none rounded-xl border border-[hsl(var(--border))] bg-[#17101e] p-3 text-xs outline-none focus:border-[hsl(var(--primary))]" /></div>}
+    {panel === 'packages' && <div><div className="mb-3 flex items-center justify-between"><span className="text-xs font-bold">Environment</span><span className="code-text text-[10px] text-[hsl(var(--muted-foreground))]">{packages.length} installed</span></div><div className="mb-3 flex gap-2"><input data-testid="input-package-name" value={packageName} onChange={e => setPackageName(e.target.value)} placeholder="package name" className="min-w-0 flex-1 rounded-lg border border-[hsl(var(--border))] bg-[#17101e] px-2.5 py-2 text-xs outline-none focus:border-[hsl(var(--primary))]" /><button data-testid="button-install-package" onClick={() => { if (!packageName.trim()) return; install.mutate({ data: { packageName: packageName.trim() } }, { onSuccess: () => { setPackageName(''); qc.invalidateQueries({ queryKey: getListPackagesQueryKey() }); } }); }} className="button-soft rounded-lg px-2.5 text-xs"><Plus size={14} /></button></div>{packagesQ.isLoading ? <LoadingLines /> : <div className="space-y-1">{packages.map((p: PackageInfo) => <div data-testid={`row-package-${p.name}`} key={p.name} className="group flex items-center justify-between rounded-lg px-2 py-2 text-xs hover:bg-white/[.035]"><span className="code-text">{p.name}</span><span className="flex items-center gap-2 text-[10px] text-[hsl(var(--muted-foreground))]">{p.version}<button data-testid={`button-uninstall-${p.name}`} onClick={() => uninstall.mutate({ data: { packageName: p.name } }, { onSuccess: () => qc.invalidateQueries({ queryKey: getListPackagesQueryKey() }) })} className="opacity-0 group-hover:opacity-100 hover:text-[hsl(var(--destructive))]"><X size={12} /></button></span></div>)}</div>}{!packagesQ.isLoading && !packages.length && <p className="py-8 text-center text-xs text-[hsl(var(--muted-foreground))]">No packages installed yet.</p>}</div>}
+  </div></div>;
+}
+
+function EmptyProjects({ onCreate }: { onCreate: () => void }) { return <div className="surface flex min-h-[500px] flex-col items-center justify-center rounded-2xl p-8 text-center fade-up"><div className="mb-5 rounded-[22px] border border-[hsl(var(--primary))]/20 bg-[hsl(var(--primary))]/10 p-4 text-[hsl(var(--primary))]"><Zap size={28} /></div><h2 className="studio-title text-2xl font-bold">Your desk is ready.</h2><p className="mt-2 max-w-sm text-sm leading-relaxed text-[hsl(var(--muted-foreground))]">Start with a project, then turn a blank file into something worth keeping.</p><button data-testid="button-start-project" onClick={onCreate} className="button-primary mt-6 flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-bold"><Plus size={16} /> Start a project</button></div>; }
+function LoadingState({ label }: { label: string }) { return <div className="flex min-h-[70vh] items-center justify-center"><div className="text-center"><div className="mx-auto mb-4 h-8 w-8 animate-pulse rounded-xl bg-[hsl(var(--primary))]/30" /><p className="text-sm text-[hsl(var(--muted-foreground))]">{label}</p></div></div>; }
+function LoadingLines() { return <div className="space-y-2">{[1, 2, 3].map(i => <div key={i} className="h-8 animate-pulse rounded-lg bg-white/[.04]" />)}</div>; }
+function ErrorState({ label, retry }: { label: string; retry: () => void }) { return <div className="mx-auto flex min-h-[60vh] max-w-md flex-col items-center justify-center text-center"><AlertCircle size={28} className="mb-4 text-[hsl(var(--destructive))]" /><h2 className="studio-title text-xl font-bold">{label}</h2><button data-testid="button-retry" onClick={retry} className="button-soft mt-5 flex items-center gap-2 rounded-xl px-4 py-2 text-xs"><RefreshCw size={14} /> Try again</button></div>; }
+
+function NotesPage() {
+  const qc = useQueryClient();
+  const notesQ = useGetNotes({ query: { queryKey: getGetNotesQueryKey() } });
+  const update = useUpdateNotes();
+  const [content, setContent] = useState('');
+  const initialized = useRef(false);
+  useEffect(() => { if (notesQ.data && !initialized.current) { initialized.current = true; setContent(notesQ.data.content); } }, [notesQ.data]);
+  useEffect(() => {
+    if (!initialized.current) return;
+    const timer = setTimeout(() => update.mutate({ data: { content } }, { onSuccess: () => qc.invalidateQueries({ queryKey: getGetNotesQueryKey() }) }), 600);
+    return () => clearTimeout(timer);
+  }, [content]);
+  const save = () => update.mutate({ data: { content } }, { onSuccess: () => qc.invalidateQueries({ queryKey: getGetNotesQueryKey() }) });
+  if (notesQ.isLoading) return <LoadingState label="Finding your notes…" />;
+  if (notesQ.isError) return <ErrorState label="Could not open notes." retry={() => notesQ.refetch()} />;
+  return <div className="mx-auto max-w-6xl p-4 md:p-8"><div className="mb-8 flex flex-wrap items-end justify-between gap-4 fade-up"><div><div className="mb-2 flex items-center gap-2 text-xs text-[hsl(var(--muted-foreground))]"><BookOpen size={14} className="text-[hsl(var(--primary))]" /> a page for the in-between thoughts</div><h1 className="studio-title text-4xl font-bold">Notes<span className="text-[hsl(var(--primary))]">.</span></h1><p className="mt-2 text-sm text-[hsl(var(--muted-foreground))]">Keep the thread. Capture what you learn.</p></div><div className="flex items-center gap-3"><span data-testid="status-notes-save" className="text-[10px] text-[hsl(var(--muted-foreground))]">{update.isPending ? 'Auto-saving…' : 'Auto-saved'}</span><button data-testid="button-save-notes" onClick={save} disabled={update.isPending} className="button-primary flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-bold"><Save size={15} />{update.isPending ? 'Saving…' : 'Save notes'}</button></div></div><div className="grid gap-5 lg:grid-cols-[minmax(0,1.15fr)_minmax(260px,.85fr)]"><div className="surface min-h-[560px] overflow-hidden rounded-2xl fade-up"><div className="flex items-center gap-2 border-b border-[hsl(var(--border))] px-5 py-3 text-xs text-[hsl(var(--muted-foreground))]"><Hash size={14} className="text-[hsl(var(--primary))]" /> scratchpad.md <span className="ml-auto code-text text-[10px]">{notesQ.data?.updatedAt ? `updated ${new Date(notesQ.data.updatedAt).toLocaleDateString()}` : 'local draft'}</span></div><textarea data-testid="textarea-notes" value={content} onChange={e => setContent(e.target.value)} placeholder="# Something worth remembering\n\nUse markdown to keep your ideas close…" className="code-text min-h-[500px] w-full resize-none bg-transparent p-5 text-sm leading-[1.8] outline-none placeholder:text-[hsl(var(--muted-foreground))]" /></div><div className="surface rounded-2xl p-6 fade-up"><div className="mb-5 flex items-center gap-2 text-sm font-bold"><WandSparkles size={16} className="text-[hsl(var(--primary))]" /> Writing cues</div><div className="space-y-4 text-sm leading-relaxed text-[hsl(var(--muted-foreground))]"><p><strong className="text-[hsl(var(--foreground))]"># Headings</strong><br />Give an idea a place to land.</p><p><strong className="text-[hsl(var(--foreground))]">`code`</strong><br />Keep the tiny details you will need later.</p><p><strong className="text-[hsl(var(--foreground))]">- Lists</strong><br />Turn the fog into a next step.</p></div><div className="mt-10 rounded-xl border border-[hsl(var(--primary))]/15 bg-[hsl(var(--primary))]/5 p-4 text-xs leading-relaxed text-[hsl(var(--muted-foreground))]">Your notes persist with pyDE. Come back when the idea is ready.</div></div></div></div>;
+}
+
+function SnippetsPage() {
+  const qc = useQueryClient();
+  const [, setLocation] = useLocation();
+  const snippetsQ = useListSnippets({ category: undefined }, { query: { queryKey: getListSnippetsQueryKey({ category: undefined }) } });
+  const create = useCreateSnippet();
+  const remove = useDeleteSnippet();
+  const [search, setSearch] = useState('');
+  const [category, setCategory] = useState('all');
+  const [showForm, setShowForm] = useState(false);
+  const [copied, setCopied] = useState('');
+  const [form, setForm] = useState({ title: '', category: 'Patterns', code: '', notes: '' });
+  const snippets = snippetsQ.data ?? [];
+  const categories = useMemo(() => ['all', ...Array.from(new Set(snippets.map(s => s.category)))], [snippets]);
+  const visible = snippets.filter(s => (category === 'all' || s.category === category) && `${s.title} ${s.category} ${s.code} ${s.notes}`.toLowerCase().includes(search.toLowerCase()));
+  const submit = () => { if (!form.title.trim() || !form.code.trim()) return; create.mutate({ data: form }, { onSuccess: () => { setForm({ title: '', category: 'Patterns', code: '', notes: '' }); setShowForm(false); qc.invalidateQueries({ queryKey: getListSnippetsQueryKey({ category: undefined }) }); } }); };
+  if (snippetsQ.isLoading) return <LoadingState label="Gathering your snippets…" />;
+  if (snippetsQ.isError) return <ErrorState label="Could not load snippets." retry={() => snippetsQ.refetch()} />;
+  return <div className="mx-auto max-w-6xl p-4 md:p-8"><div className="mb-7 flex flex-wrap items-end justify-between gap-4 fade-up"><div><div className="mb-2 flex items-center gap-2 text-xs text-[hsl(var(--muted-foreground))]"><Braces size={14} className="text-[hsl(var(--primary))]" /> small pieces, saved well</div><h1 className="studio-title text-4xl font-bold">Snippets<span className="text-[hsl(var(--primary))]">.</span></h1><p className="mt-2 text-sm text-[hsl(var(--muted-foreground))]">Your reliable little shelf of Python moves.</p></div><button data-testid="button-new-snippet" onClick={() => setShowForm(v => !v)} className="button-primary flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-bold"><Plus size={15} /> New snippet</button></div>{showForm && <div className="surface mb-5 rounded-2xl p-4 fade-up"><div className="grid gap-3 md:grid-cols-2"><input data-testid="input-snippet-title" value={form.title} onChange={e => setForm({ ...form, title: e.target.value })} placeholder="Snippet title" className="rounded-lg border border-[hsl(var(--border))] bg-[#17101e] px-3 py-2 text-sm outline-none focus:border-[hsl(var(--primary))]" /><input data-testid="input-snippet-category" value={form.category} onChange={e => setForm({ ...form, category: e.target.value })} placeholder="Category" className="rounded-lg border border-[hsl(var(--border))] bg-[#17101e] px-3 py-2 text-sm outline-none focus:border-[hsl(var(--primary))]" /></div><textarea data-testid="textarea-snippet-code" value={form.code} onChange={e => setForm({ ...form, code: e.target.value })} placeholder="Paste Python here…" className="code-text mt-3 h-28 w-full resize-none rounded-lg border border-[hsl(var(--border))] bg-[#17101e] p-3 text-xs outline-none focus:border-[hsl(var(--primary))]" /><input data-testid="input-snippet-notes" value={form.notes} onChange={e => setForm({ ...form, notes: e.target.value })} placeholder="A note about when to use it (optional)" className="mt-3 w-full rounded-lg border border-[hsl(var(--border))] bg-[#17101e] px-3 py-2 text-xs outline-none focus:border-[hsl(var(--primary))]" /><div className="mt-3 flex justify-end"><button data-testid="button-save-snippet" onClick={submit} disabled={create.isPending} className="button-primary rounded-lg px-4 py-2 text-xs font-bold">{create.isPending ? 'Saving…' : 'Save snippet'}</button></div></div>}<div className="mb-5 flex flex-wrap gap-2"><div className="relative min-w-[220px] flex-1"><Search size={15} className="absolute left-3 top-2.5 text-[hsl(var(--muted-foreground))]" /><input data-testid="input-search-snippets" value={search} onChange={e => setSearch(e.target.value)} placeholder="Search title, code, notes…" className="button-soft w-full rounded-xl py-2 pl-9 pr-3 text-xs outline-none" /></div>{categories.map(c => <button data-testid={`button-category-${c}`} key={c} onClick={() => setCategory(c)} className={`rounded-xl px-3 py-2 text-xs transition ${category === c ? 'bg-[hsl(var(--primary))] text-[hsl(var(--primary-foreground))]' : 'button-soft text-[hsl(var(--muted-foreground))]'}`}>{c === 'all' ? 'All snippets' : c}</button>)}</div>{visible.length ? <div className="grid gap-4 md:grid-cols-2">{visible.map((s, i) => <SnippetCard key={s.id} snippet={s} index={i} copied={copied === s.id} onCopy={() => { navigator.clipboard?.writeText(s.code); setCopied(s.id); setTimeout(() => setCopied(''), 1300); }} onLoad={() => { sessionStorage.setItem('pyde:snippet-code', s.code); setLocation('/'); }} onDelete={() => { if (confirm('Delete this custom snippet?')) remove.mutate({ id: s.id }, { onSuccess: () => qc.invalidateQueries({ queryKey: getListSnippetsQueryKey({ category: undefined }) }) }); }} />)}</div> : <div className="surface rounded-2xl p-14 text-center"><Archive size={26} className="mx-auto mb-4 text-[hsl(var(--muted-foreground))]" /><h2 className="studio-title text-xl font-bold">Nothing on this shelf.</h2><p className="mt-2 text-sm text-[hsl(var(--muted-foreground))]">Try a different search, or save your first reusable thought.</p></div>}</div>;
+}
+
+function SnippetCard({ snippet, index, copied, onCopy, onLoad, onDelete }: { snippet: Snippet; index: number; copied: boolean; onCopy: () => void; onLoad: () => void; onDelete: () => void }) {
+  return <article data-testid={`card-snippet-${snippet.id}`} className="surface group rounded-2xl p-4 transition hover:-translate-y-0.5 hover:border-[hsl(var(--primary))]/30 fade-up" style={{ animationDelay: `${index * 50}ms` }}><div className="mb-3 flex items-start justify-between gap-3"><div><div className="mb-2 flex items-center gap-2"><span className="rounded-md bg-[hsl(var(--accent))]/10 px-2 py-1 text-[10px] font-bold uppercase tracking-wider text-[hsl(var(--accent))]">{snippet.category}</span>{snippet.isCustom && <span className="text-[10px] text-[hsl(var(--muted-foreground))]">custom</span>}</div><h2 className="studio-title text-lg font-bold">{snippet.title}</h2></div><IconButton label={`Copy ${snippet.title}`} onClick={onCopy} className="button-soft text-[hsl(var(--muted-foreground))]">{copied ? <Check size={15} className="text-[hsl(var(--accent))]" /> : <Copy size={15} />}</IconButton></div><pre className="code-text scrollbar-thin max-h-44 overflow-auto whitespace-pre-wrap rounded-xl bg-[#17101e] p-3 text-[11px] leading-relaxed text-[#d6c8b8]">{snippet.code}</pre>{snippet.notes && <p className="mt-3 text-xs leading-relaxed text-[hsl(var(--muted-foreground))]">{snippet.notes}</p>}<div className="mt-4 flex items-center justify-between"><button data-testid={`button-load-snippet-${snippet.id}`} onClick={onLoad} className="button-primary flex items-center gap-1.5 rounded-lg px-3 py-2 text-[10px] font-bold"><Play size={12} fill="currentColor" /> Load into editor</button>{snippet.isCustom && <button data-testid={`button-delete-snippet-${snippet.id}`} onClick={onDelete} className="flex items-center gap-1 text-[10px] text-[hsl(var(--muted-foreground))] opacity-0 transition group-hover:opacity-100 hover:text-[hsl(var(--destructive))]"><Trash2 size={12} /> Remove</button>}</div></article>;
+}
+
+function Router() { return <ErrorBoundary resetKey={location.pathname}><AppShell><Switch><Route path="/" component={Workspace} /><Route path="/notes" component={NotesPage} /><Route path="/snippets" component={SnippetsPage} /><Route component={NotFound} /></Switch></AppShell></ErrorBoundary>; }
+function App() { return <QueryClientProvider client={queryClient}><Router /></QueryClientProvider>; }
+export default App;

@@ -1,0 +1,28 @@
+kind = "web"
+previewPath = "/"
+title = "pyDE Python IDE"
+description = "A full-stack browser Python IDE with persistent projects and files, an execution runner, linting and formatting, notes, and a searchable snippet library for learners and working developers."
+version = "1.0.0"
+id = "artifacts/pyde"
+router = "path"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 24729
+
+[services.development]
+run = "pnpm --filter @workspace/pyde run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/pyde", "run", "build" ]
+serve = "static"
+publicDir = "artifacts/pyde/dist/public"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "24729"
+BASE_PATH = "/"

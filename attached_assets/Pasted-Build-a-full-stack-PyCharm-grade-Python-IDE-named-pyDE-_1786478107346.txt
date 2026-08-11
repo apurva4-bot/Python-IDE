@@ -1,0 +1,122 @@
+Build a full-stack, PyCharm-grade Python IDE named "pyDE" with persistent server-side storage, a built-in execution engine, notes, and a code snippet library. 
+
+Ensure the app persists all files and projects to a PostgreSQL database (files should NEVER be stored strictly in local memory or local user desktop).
+
+---
+
+### 1. TECH STACK & SYSTEM ARCHITECTURE
+- Backend: Node.js with Express.js
+- Database: PostgreSQL with Drizzle ORM (or Prisma)
+- Frontend: React with Tailwind CSS, Lucide icons, and Monaco Editor (or CodeMirror)
+- Execution Runtime: Python 3 backend process manager with virtual environment (`venv`) support
+
+---
+
+### 2. DATABASE SCHEMA
+Create the following tables in PostgreSQL:
+1. `projects`:
+   - `id`: primary key (UUID or auto-increment)
+   - `name`: string
+   - `created_at`: timestamp
+2. `files`:
+   - `id`: primary key
+   - `project_id`: foreign key to `projects` (nullable for scratch files)
+   - `name`: string (e.g., `main.py`)
+   - `content`: text
+   - `created_at`: timestamp
+   - `updated_at`: timestamp
+3. `notes`:
+   - `id`: primary key
+   - `content`: text
+   - `updated_at`: timestamp
+4. `snippets`:
+   - `id`: primary key
+   - `title`: string
+   - `category`: string (e.g., 'Python Basics', 'OOP', 'Data Structures & Algorithms', 'Python Standard Library')
+   - `code`: text
+   - `notes`: text
+   - `is_custom`: boolean (default: false)
+
+---
+
+### 3. BACKEND API ENDPOINTS
+Implement the following Express routes:
+- File & Project Management:
+  - `GET /api/projects`, `POST /api/projects`, `DELETE /api/projects/:id`
+  - `GET /api/files` (filter by `projectId` if query param present)
+  - `POST /api/files`, `PUT /api/files/:id`, `DELETE /api/files/:id`
+- Python Execution Engine:
+  - `POST /api/execute`: Auto-detect available Python interpreter (`python3`, `python`, or local `.venv/bin/python`). Run the provided code or file in a safe subprocess. Capture standard output (`stdout`), standard error (`stderr`), execution timing, exit codes, and support standard input (`stdin`).
+  - `POST /api/format`: Format code using `black` (fallback to `autopep8`).
+  - `POST /api/lint`: Run `pyflakes` (or `pylint`) and return line numbers, column numbers, severity, and error messages.
+- Package Manager:
+  - `GET /api/packages`: List installed packages in the venv.
+  - `POST /api/packages/install`: Install package via `pip install <package>`.
+  - `POST /api/packages/uninstall`: Uninstall package via `pip uninstall -y <package>`.
+- Notes & Snippets:
+  - `GET /api/notes`, `PUT /api/notes`
+  - `GET /api/snippets`, `POST /api/snippets`, `DELETE /api/snippets/:id`
+
+---
+
+### 4. UI ARCHITECTURE & PAGES
+
+#### Global Theme & Aesthetics
+- Color Palette: Dark mode warm plum / dark brown / dark kitty aesthetic (`#1c141d` dark background, `#2a1d2e` panels, `#d07b9c` soft purple/pink accents).
+- Cat Watermark: Include a subtle cozy cat illustration image / watermark positioned in the bottom-right corner of the IDE layout.
+
+#### Top Navigation Bar
+- App Title: `pyDE` with terminal icon.
+- View Switcher Tabs: `</> Editor`, `📝 Notes`, `📚 Snippets`.
+- Header Actions: `Export`, `Exit focus` / Fullscreen buttons.
+
+---
+
+#### View 1: Editor Page
+- Left Sidebar (File & Project Explorer):
+  - Project Dropdown Selector (e.g., "No Project" or filter by active project).
+  - File tree grouped under `SCRATCH` or active Project.
+  - Buttons to create a new file (+), rename, or delete files.
+  - All file changes trigger server-side persistence in PostgreSQL.
+- Main Editor Panel:
+  - Monaco / CodeMirror editor with Python syntax highlighting and line numbers.
+  - Top Toolbar:
+    - `stdin` toggle button (to open input bar for `input()` calls).
+    - `Format` button (triggers `black` auto-formatting).
+    - `Save as...` button.
+    - `Snippet` quick insert button.
+    - `▶ Run` execution button.
+  - Bottom Shortcut Bar: `Ctrl+S save · Ctrl+R run · Ctrl+N new file · T terminal · P problems`.
+- Bottom Panel (Tabbed Drawer):
+  - `Output`: Shows execution stdout/stderr with execution time and exit status badge.
+  - `Terminal`: Interactive shell / terminal execution.
+  - `Problems`: Live linting error list with clickable lines that jump to the exact line in the editor.
+  - `Packages`: View installed `pip` packages, search, install new packages, or uninstall existing ones.
+
+---
+
+#### View 2: Notes Page
+- Writable paper notepad UI featuring lined background styling and corner cat watermark.
+- Formatting toolbar: Bold, Italic, Heading, List, Code Block shortcut buttons.
+- Split / Markdown preview toggle panel.
+- Auto-save timer (debounced 600ms auto-save to server DB with an "Auto-saved" badge indicator).
+
+---
+
+#### View 3: Snippets Page
+- Left Sidebar Categories:
+  - `BUILT-IN LIBRARY`: "Python Basics", "Object Oriented Programming", "Data Structures & Algorithms", "Python Standard Library".
+  - `MY SNIPPETS`: User-saved custom snippets.
+  - Search bar to filter snippets.
+- Snippet Cards Area:
+  - Each card displays title, short description, code block with syntax highlighting, and explanatory notes.
+  - `▶ Load` button on each card that immediately loads the snippet code into the active editor file.
+
+---
+
+### 5. INITIAL SEED DATA
+Seed the database with standard Python snippets (e.g., Variables & Data Types, String Operations, Lists, Tuples, OOP classes, Binary Search, Linked Lists) and a default `main.py` scratch file (`print("Hello, Python!")`).
+
+---
+
+Please setup the database schema, backend API routes, execution subprocess engine, virtual environment detector, seed data, and React frontend components in structured order and start both the server and Vite client.
