@@ -60,6 +60,18 @@ export interface ExecutionResult {
   durationMs: number;
   exitCode: number;
   interpreter: string;
+  /** @nullable */
+  runId: string | null;
+}
+
+export interface ExecutionStopInput {
+  /** @minLength 1 */
+  runId: string;
+}
+
+export interface ExecutionStopResult {
+  stopped: boolean;
+  message: string;
 }
 
 export interface CodeInput {
@@ -93,6 +105,40 @@ export interface PackageInput {
 
 export interface PackageActionResult {
   success: boolean;
+  message: string;
+}
+
+export interface RequirementsInput {
+  /** @nullable */
+  projectId: string | null;
+}
+
+export interface TerminalInput {
+  /** @minLength 1 */
+  command: string;
+  cwd?: string;
+}
+
+export interface TerminalResult {
+  stdout: string;
+  stderr: string;
+  exitCode: number;
+  durationMs: number;
+  command: string;
+}
+
+export interface GuiPreviewResult {
+  detected: boolean;
+  supported: boolean;
+  libraries: string[];
+  message: string;
+}
+
+export interface PlotPreviewResult {
+  detected: boolean;
+  supported: boolean;
+  /** @nullable */
+  imageDataUrl: string | null;
   message: string;
 }
 

@@ -1,0 +1,254 @@
+Upgrade the EXISTING pyDE Python IDE. **Do not rebuild it from scratch or break any existing working functionality.** Keep the current PostgreSQL persistence, projects/files, Python execution, notes, snippets, package APIs, autosave, and existing backend.
+
+Make pyDE feel like a **real lightweight Python IDE similar to PyCharm/VS Code**, not a static dashboard.
+
+### 1. Professional Code Editor
+
+Use Monaco Editor or CodeMirror if not already implemented. Add:
+
+* Python syntax highlighting with clearly different colors for keywords, strings, numbers, comments, functions/classes, decorators and imports
+* Line numbers, bracket matching, indentation guides, code folding
+* Current-line highlight, cursor/selection visibility
+* Search/replace, multi-cursor where possible
+* Auto indentation
+* Error/warning underlines
+* Ctrl+S, Ctrl+F, Ctrl+H, Ctrl+Z/Y, Ctrl+Enter to run
+* File tabs and proper editor toolbar: **Run, Stop, Save, Format, Lint, Find**
+
+### 2. Complete Theme System
+
+Create these themes and make EVERY component respect the selected theme:
+
+**☕ Coffee Plum — DEFAULT**
+
+* Espresso/dark chocolate backgrounds
+* Warm brown + muted plum panels
+* Cream/beige text
+* Amber/golden accents
+* No bright blue as the primary accent
+
+**🌙 Dark**
+
+* Professional charcoal/near-black IDE appearance
+* High readability and clear panel separation
+
+**☀️ Light / White**
+
+* White/off-white background
+* Light gray panels
+* Dark charcoal text
+* Strong readable syntax highlighting
+* Properly designed light theme, NOT simply an inverted dark theme
+
+**◐ High Contrast Dark**
+
+* Very dark background
+* Near-white text
+* Strong borders
+* Extremely visible cursor, selection and focus states
+* Highly distinguishable syntax colors
+* Strong error/warning/success visibility
+
+**◯ High Contrast Light**
+
+* White background
+* Very dark text
+* Strong borders and focus states
+* Highly readable syntax highlighting
+
+Also add **System Default** so pyDE follows the OS/browser light/dark preference.
+
+Persist the selected theme across refreshes and sessions.
+
+Avoid low-contrast gray text. Important text must remain clearly readable in both light and dark modes. Do not communicate errors only through color; use icons/text as well.
+
+### 3. Professional IDE Layout
+
+Use:
+**Left:** Projects / Files / Notes / Snippets / Packages / Settings
+**Center:** File tabs + Code Editor
+**Bottom:** Terminal / Output / Problems / Python Console / Package Manager
+
+Make panels resizable/collapsible and remove excessive empty space.
+
+### 4. Python Packages
+
+Improve the existing package manager:
+
+* Search, install, uninstall and upgrade packages
+* Show installed packages and versions
+* Detect missing imports where reasonably possible
+* Offer **Install Missing Package** with user confirmation
+* Support requirements.txt generation and installation
+* Use the correct project Python environment
+* Show installation progress/errors
+
+### 5. Python GUI Support
+
+Support Tkinter properly. Detect programs using:
+`tkinter`, `tkinter.ttk`, `messagebox`, `filedialog`, `scrolledtext`.
+
+Add **Run GUI / GUI Preview**. Do NOT falsely claim that desktop Tkinter windows work in a browser. If browser preview is technically possible, render it properly; otherwise clearly communicate the limitation while keeping normal Python execution functional.
+
+### 6. Matplotlib / Graph Preview
+
+Support graphical Python output. For programs using Matplotlib, capture/render generated plots inside a **Plot Preview** panel where technically possible instead of simply attempting to open a desktop window.
+
+### 7. Notes Upgrade
+
+Keep the existing Notes system but add:
+
+* Rich text/Markdown
+* Headings and code blocks
+* Image/photo uploads
+* Audio uploads and playback
+* Links
+* Tags
+* Search
+* Pin/favorite
+* Rename/delete
+* Autosave + manual Save
+
+Images and audio must be stored persistently and associated with the correct note, not as temporary browser-only references.
+
+### 8. Integrated Terminal & Output
+
+Add a proper bottom terminal/output area supporting relevant commands such as:
+`python`, `pip`, `pip list`, `pip install`, `pip uninstall`, `python --version`.
+
+Show stdout, stderr, exit code and execution time. Add Stop/Clear Output and safe process timeouts.
+
+### 9. Execution & Errors
+
+Keep the existing execution system but improve:
+
+* Run current file
+* Stop/restart
+* stdin
+* stdout/stderr separation
+* execution time
+* readable Python tracebacks
+* clickable file/line errors where possible
+* Problems panel for syntax errors, warnings, undefined variables, unused imports and missing packages
+
+### 10. Formatting & Snippets
+
+Keep formatting/linting and integrate it into the editor.
+
+Improve Snippets with:
+
+* Search/categories/tags
+* Preview
+* Insert into editor
+* Create/edit/delete
+* Starter snippets for Python basics, OOP, file handling, exceptions, Tkinter, NumPy, Pandas and Matplotlib
+
+### 11. Project/File Explorer
+
+Support:
+
+* New project
+* New Python file
+* New folder
+* Rename/delete
+* File tabs
+* Autosave
+* requirements.txt
+* assets folder
+
+Use a proper expandable file tree.
+
+### 12. Learning Features
+
+Add lightweight useful features:
+
+* Python version indicator
+* Command palette
+* Keyboard shortcuts
+* Recent files/projects
+* Starter templates
+* Quick documentation/help
+* Clear error explanations where possible
+
+Do not overload the UI with unnecessary AI features.
+
+### 13. Settings
+
+Create:
+**Settings → Appearance**
+
+* Coffee Plum
+* Dark
+* Light/White
+* High Contrast Dark
+* High Contrast Light
+* System Default
+
+**Settings → Editor**
+
+* Font size
+* Tab size
+* Word wrap
+* Minimap
+* Line numbers
+* Autosave
+* Syntax highlighting
+
+Use a clean modern developer font such as **JetBrains Mono** for code and **Inter** for the application UI. Make sure both fonts have proper fallbacks if unavailable.
+
+### 14. UI Polish
+
+Make the application:
+
+* Premium
+* Cozy
+* Professional
+* Modern
+* Developer-focused
+* Responsive
+
+Use consistent icons, hover/active/disabled/loading states, subtle borders, proper spacing and strong accessibility.
+
+Keep the kitten/cat influence extremely subtle — for example a tiny cat/paw detail in the logo or empty states — while keeping pyDE visually professional.
+
+### 15. Reliability
+
+Do NOT break existing functionality. Before changing anything, inspect the current architecture.
+
+Maintain:
+
+* PostgreSQL persistence
+* Existing API contracts
+* Python execution
+* Projects/files
+* Notes
+* Snippets
+* Package management
+* Autosave
+
+Use proper database migrations if schema changes are required.
+
+Maintain safe subprocess execution, timeouts, process cleanup and controlled working directories.
+
+### 16. Final Testing
+
+After implementation, test:
+
+1. Python execution
+2. Missing-package installation
+3. requirements.txt
+4. Tkinter/GUI handling
+5. Matplotlib plot preview
+6. Image upload
+7. Audio upload/playback
+8. Notes autosave
+9. Snippets
+10. File/project creation
+11. Terminal
+12. Editor shortcuts
+13. All themes
+14. Light/dark contrast
+15. Frontend/backend typechecks
+16. Database/schema checks
+
+Most importantly: **do not merely make the UI prettier. Upgrade pyDE into a genuinely usable Python IDE while preserving everything that already works.**

@@ -12,4 +12,6 @@ export interface ExecutionResult {
   durationMs: number;
   exitCode: number;
   interpreter: string;
+  /** @nullable */
+  runId: string | null;
 }

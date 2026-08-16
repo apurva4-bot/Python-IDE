@@ -22,6 +22,10 @@ tags:
     description: Persistent notes
   - name: snippets
     description: Code snippet library
+  - name: terminal
+    description: Safe terminal commands
+  - name: gui
+    description: Python GUI and plot previews
 paths:
   /healthz:
     get:
@@ -167,6 +171,24 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ExecutionResult"
+  /execute/stop:
+    post:
+      operationId: stopPythonExecution
+      tags: [execution]
+      summary: Stop an active Python execution
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ExecutionStopInput"
+      responses:
+        "200":
+          description: Stop result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ExecutionStopResult"
   /format:
     post:
       operationId: formatPython
@@ -255,6 +277,114 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/PackageActionResult"
+  /packages/upgrade:
+    post:
+      operationId: upgradePackage
+      tags: [packages]
+      summary: Upgrade a Python package
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PackageInput"
+      responses:
+        "200":
+          description: Package action result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PackageActionResult"
+  /packages/requirements/generate:
+    post:
+      operationId: generateRequirements
+      tags: [packages]
+      summary: Generate requirements.txt for a project
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RequirementsInput"
+      responses:
+        "200":
+          description: Generated requirements file
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CodeFile"
+  /packages/requirements/install:
+    post:
+      operationId: installRequirements
+      tags: [packages]
+      summary: Install requirements.txt for a project
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RequirementsInput"
+      responses:
+        "200":
+          description: Package action result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PackageActionResult"
+  /terminal:
+    post:
+      operationId: runTerminalCommand
+      tags: [terminal]
+      summary: Run a safe terminal command
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TerminalInput"
+      responses:
+        "200":
+          description: Terminal result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TerminalResult"
+  /gui/preview:
+    post:
+      operationId: previewPythonGui
+      tags: [gui]
+      summary: Detect Python GUI usage and explain browser support
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CodeInput"
+      responses:
+        "200":
+          description: GUI preview information
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GuiPreviewResult"
+  /plot/preview:
+    post:
+      operationId: previewPythonPlot
+      tags: [gui]
+      summary: Render a Matplotlib plot preview
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CodeInput"
+      responses:
+        "200":
+          description: Plot preview result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlotPreviewResult"
   /notes:
     get:
       operationId: getNotes
@@ -402,6 +532,7 @@ components:
         code: { type: string }
         stdin: { type: string }
         filePath: { type: string }
+        runId: { type: string }
       required: [code]
     ExecutionResult:
       type: object
@@ -411,7 +542,19 @@ components:
         durationMs: { type: number }
         exitCode: { type: number }
         interpreter: { type: string }
-      required: [stdout, stderr, durationMs, exitCode, interpreter]
+        runId: { type: ["string", "null"] }
+      required: [stdout, stderr, durationMs, exitCode, interpreter, runId]
+    ExecutionStopInput:
+      type: object
+      properties:
+        runId: { type: string, minLength: 1 }
+      required: [runId]
+    ExecutionStopResult:
+      type: object
+      properties:
+        stopped: { type: boolean }
+        message: { type: string }
+      required: [stopped, message]
     CodeInput:
       type: object
       properties:
@@ -448,6 +591,42 @@ components:
         success: { type: boolean }
         message: { type: string }
       required: [success, message]
+    RequirementsInput:
+      type: object
+      properties:
+        projectId: { type: ["string", "null"] }
+      required: [projectId]
+    TerminalInput:
+      type: object
+      properties:
+        command: { type: string, minLength: 1 }
+        cwd: { type: string }
+      required: [command]
+    TerminalResult:
+      type: object
+      properties:
+        stdout: { type: string }
+        stderr: { type: string }
+        exitCode: { type: number }
+        durationMs: { type: number }
+        command: { type: string }
+      required: [stdout, stderr, exitCode, durationMs, command]
+    GuiPreviewResult:
+      type: object
+      properties:
+        detected: { type: boolean }
+        supported: { type: boolean }
+        libraries: { type: array, items: { type: string } }
+        message: { type: string }
+      required: [detected, supported, libraries, message]
+    PlotPreviewResult:
+      type: object
+      properties:
+        detected: { type: boolean }
+        supported: { type: boolean }
+        imageDataUrl: { type: ["string", "null"] }
+        message: { type: string }
+      required: [detected, supported, imageDataUrl, message]
     Note:
       type: object
       properties:

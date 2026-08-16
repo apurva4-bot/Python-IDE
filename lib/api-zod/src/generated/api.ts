@@ -144,7 +144,24 @@ export const ExecutePythonResponse = zod.object({
   "stderr": zod.string(),
   "durationMs": zod.number(),
   "exitCode": zod.number(),
-  "interpreter": zod.string()
+  "interpreter": zod.string(),
+  "runId": zod.string().nullable()
+})
+
+
+/**
+ * @summary Stop an active Python execution
+ */
+
+
+
+export const StopPythonExecutionBody = zod.object({
+  "runId": zod.string().min(1)
+})
+
+export const StopPythonExecutionResponse = zod.object({
+  "stopped": zod.boolean(),
+  "message": zod.string()
 })
 
 
@@ -219,6 +236,104 @@ export const UninstallPackageBody = zod.object({
 
 export const UninstallPackageResponse = zod.object({
   "success": zod.boolean(),
+  "message": zod.string()
+})
+
+
+/**
+ * @summary Upgrade a Python package
+ */
+
+
+export const upgradePackageBodyPackageNameRegExp = new RegExp('^[A-Za-z0-9_.-]+$');
+
+
+export const UpgradePackageBody = zod.object({
+  "packageName": zod.string().min(1).regex(upgradePackageBodyPackageNameRegExp)
+})
+
+export const UpgradePackageResponse = zod.object({
+  "success": zod.boolean(),
+  "message": zod.string()
+})
+
+
+/**
+ * @summary Generate requirements.txt for a project
+ */
+export const GenerateRequirementsBody = zod.object({
+  "projectId": zod.string().nullable()
+})
+
+export const GenerateRequirementsResponse = zod.object({
+  "id": zod.string(),
+  "projectId": zod.string().nullable(),
+  "name": zod.string(),
+  "content": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})
+
+
+/**
+ * @summary Install requirements.txt for a project
+ */
+export const InstallRequirementsBody = zod.object({
+  "projectId": zod.string().nullable()
+})
+
+export const InstallRequirementsResponse = zod.object({
+  "success": zod.boolean(),
+  "message": zod.string()
+})
+
+
+/**
+ * @summary Run a safe terminal command
+ */
+
+
+
+export const RunTerminalCommandBody = zod.object({
+  "command": zod.string().min(1),
+  "cwd": zod.string().optional()
+})
+
+export const RunTerminalCommandResponse = zod.object({
+  "stdout": zod.string(),
+  "stderr": zod.string(),
+  "exitCode": zod.number(),
+  "durationMs": zod.number(),
+  "command": zod.string()
+})
+
+
+/**
+ * @summary Detect Python GUI usage and explain browser support
+ */
+export const PreviewPythonGuiBody = zod.object({
+  "code": zod.string()
+})
+
+export const PreviewPythonGuiResponse = zod.object({
+  "detected": zod.boolean(),
+  "supported": zod.boolean(),
+  "libraries": zod.array(zod.string()),
+  "message": zod.string()
+})
+
+
+/**
+ * @summary Render a Matplotlib plot preview
+ */
+export const PreviewPythonPlotBody = zod.object({
+  "code": zod.string()
+})
+
+export const PreviewPythonPlotResponse = zod.object({
+  "detected": zod.boolean(),
+  "supported": zod.boolean(),
+  "imageDataUrl": zod.string().nullable(),
   "message": zod.string()
 })
 

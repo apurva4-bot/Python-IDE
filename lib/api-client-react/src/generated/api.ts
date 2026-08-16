@@ -24,9 +24,12 @@ import type {
   CodeInput,
   ExecuteInput,
   ExecutionResult,
+  ExecutionStopInput,
+  ExecutionStopResult,
   FileInput,
   FileUpdate,
   FormatResult,
+  GuiPreviewResult,
   HealthStatus,
   LintIssue,
   ListFilesParams,
@@ -37,10 +40,14 @@ import type {
   PackageActionResult,
   PackageInfo,
   PackageInput,
+  PlotPreviewResult,
   Project,
   ProjectInput,
+  RequirementsInput,
   Snippet,
-  SnippetInput
+  SnippetInput,
+  TerminalInput,
+  TerminalResult
 } from './api.schemas';
 
 import { customFetch } from '../custom-fetch';
@@ -736,6 +743,77 @@ export const useExecutePython = <TError = ErrorType<unknown>,
       return useMutation(getExecutePythonMutationOptions(options));
     }
 
+export const getStopPythonExecutionUrl = () => {
+
+
+
+
+  return `/api/execute/stop`
+}
+
+/**
+ * @summary Stop an active Python execution
+ */
+export const stopPythonExecution = async (executionStopInput: ExecutionStopInput, options?: Parameters<typeof customFetch>[1]): Promise<ExecutionStopResult> => {
+
+  return customFetch<ExecutionStopResult>(getStopPythonExecutionUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(executionStopInput)
+  }
+);}
+
+
+
+
+
+export const getStopPythonExecutionMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof stopPythonExecution>>, TError,{data: BodyType<ExecutionStopInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof stopPythonExecution>>, TError,{data: BodyType<ExecutionStopInput>}, TContext> => {
+
+const mutationKey = ['stopPythonExecution'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof stopPythonExecution>>, {data: BodyType<ExecutionStopInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  stopPythonExecution(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type StopPythonExecutionMutationResult = NonNullable<Awaited<ReturnType<typeof stopPythonExecution>>>
+    export type StopPythonExecutionMutationBody = BodyType<ExecutionStopInput>
+    export type StopPythonExecutionMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Stop an active Python execution
+ */
+export const useStopPythonExecution = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof stopPythonExecution>>, TError,{data: BodyType<ExecutionStopInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof stopPythonExecution>>,
+        TError,
+        {data: BodyType<ExecutionStopInput>},
+        TContext
+      > => {
+      return useMutation(getStopPythonExecutionMutationOptions(options));
+    }
+
 export const getFormatPythonUrl = () => {
 
 
@@ -1095,6 +1173,432 @@ export const useUninstallPackage = <TError = ErrorType<unknown>,
         TContext
       > => {
       return useMutation(getUninstallPackageMutationOptions(options));
+    }
+
+export const getUpgradePackageUrl = () => {
+
+
+
+
+  return `/api/packages/upgrade`
+}
+
+/**
+ * @summary Upgrade a Python package
+ */
+export const upgradePackage = async (packageInput: PackageInput, options?: Parameters<typeof customFetch>[1]): Promise<PackageActionResult> => {
+
+  return customFetch<PackageActionResult>(getUpgradePackageUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(packageInput)
+  }
+);}
+
+
+
+
+
+export const getUpgradePackageMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof upgradePackage>>, TError,{data: BodyType<PackageInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof upgradePackage>>, TError,{data: BodyType<PackageInput>}, TContext> => {
+
+const mutationKey = ['upgradePackage'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof upgradePackage>>, {data: BodyType<PackageInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  upgradePackage(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpgradePackageMutationResult = NonNullable<Awaited<ReturnType<typeof upgradePackage>>>
+    export type UpgradePackageMutationBody = BodyType<PackageInput>
+    export type UpgradePackageMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Upgrade a Python package
+ */
+export const useUpgradePackage = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof upgradePackage>>, TError,{data: BodyType<PackageInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof upgradePackage>>,
+        TError,
+        {data: BodyType<PackageInput>},
+        TContext
+      > => {
+      return useMutation(getUpgradePackageMutationOptions(options));
+    }
+
+export const getGenerateRequirementsUrl = () => {
+
+
+
+
+  return `/api/packages/requirements/generate`
+}
+
+/**
+ * @summary Generate requirements.txt for a project
+ */
+export const generateRequirements = async (requirementsInput: RequirementsInput, options?: Parameters<typeof customFetch>[1]): Promise<CodeFile> => {
+
+  return customFetch<CodeFile>(getGenerateRequirementsUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(requirementsInput)
+  }
+);}
+
+
+
+
+
+export const getGenerateRequirementsMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof generateRequirements>>, TError,{data: BodyType<RequirementsInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof generateRequirements>>, TError,{data: BodyType<RequirementsInput>}, TContext> => {
+
+const mutationKey = ['generateRequirements'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof generateRequirements>>, {data: BodyType<RequirementsInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  generateRequirements(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type GenerateRequirementsMutationResult = NonNullable<Awaited<ReturnType<typeof generateRequirements>>>
+    export type GenerateRequirementsMutationBody = BodyType<RequirementsInput>
+    export type GenerateRequirementsMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Generate requirements.txt for a project
+ */
+export const useGenerateRequirements = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof generateRequirements>>, TError,{data: BodyType<RequirementsInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof generateRequirements>>,
+        TError,
+        {data: BodyType<RequirementsInput>},
+        TContext
+      > => {
+      return useMutation(getGenerateRequirementsMutationOptions(options));
+    }
+
+export const getInstallRequirementsUrl = () => {
+
+
+
+
+  return `/api/packages/requirements/install`
+}
+
+/**
+ * @summary Install requirements.txt for a project
+ */
+export const installRequirements = async (requirementsInput: RequirementsInput, options?: Parameters<typeof customFetch>[1]): Promise<PackageActionResult> => {
+
+  return customFetch<PackageActionResult>(getInstallRequirementsUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(requirementsInput)
+  }
+);}
+
+
+
+
+
+export const getInstallRequirementsMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof installRequirements>>, TError,{data: BodyType<RequirementsInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof installRequirements>>, TError,{data: BodyType<RequirementsInput>}, TContext> => {
+
+const mutationKey = ['installRequirements'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof installRequirements>>, {data: BodyType<RequirementsInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  installRequirements(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type InstallRequirementsMutationResult = NonNullable<Awaited<ReturnType<typeof installRequirements>>>
+    export type InstallRequirementsMutationBody = BodyType<RequirementsInput>
+    export type InstallRequirementsMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Install requirements.txt for a project
+ */
+export const useInstallRequirements = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof installRequirements>>, TError,{data: BodyType<RequirementsInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof installRequirements>>,
+        TError,
+        {data: BodyType<RequirementsInput>},
+        TContext
+      > => {
+      return useMutation(getInstallRequirementsMutationOptions(options));
+    }
+
+export const getRunTerminalCommandUrl = () => {
+
+
+
+
+  return `/api/terminal`
+}
+
+/**
+ * @summary Run a safe terminal command
+ */
+export const runTerminalCommand = async (terminalInput: TerminalInput, options?: Parameters<typeof customFetch>[1]): Promise<TerminalResult> => {
+
+  return customFetch<TerminalResult>(getRunTerminalCommandUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(terminalInput)
+  }
+);}
+
+
+
+
+
+export const getRunTerminalCommandMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof runTerminalCommand>>, TError,{data: BodyType<TerminalInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof runTerminalCommand>>, TError,{data: BodyType<TerminalInput>}, TContext> => {
+
+const mutationKey = ['runTerminalCommand'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof runTerminalCommand>>, {data: BodyType<TerminalInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  runTerminalCommand(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RunTerminalCommandMutationResult = NonNullable<Awaited<ReturnType<typeof runTerminalCommand>>>
+    export type RunTerminalCommandMutationBody = BodyType<TerminalInput>
+    export type RunTerminalCommandMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Run a safe terminal command
+ */
+export const useRunTerminalCommand = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof runTerminalCommand>>, TError,{data: BodyType<TerminalInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof runTerminalCommand>>,
+        TError,
+        {data: BodyType<TerminalInput>},
+        TContext
+      > => {
+      return useMutation(getRunTerminalCommandMutationOptions(options));
+    }
+
+export const getPreviewPythonGuiUrl = () => {
+
+
+
+
+  return `/api/gui/preview`
+}
+
+/**
+ * @summary Detect Python GUI usage and explain browser support
+ */
+export const previewPythonGui = async (codeInput: CodeInput, options?: Parameters<typeof customFetch>[1]): Promise<GuiPreviewResult> => {
+
+  return customFetch<GuiPreviewResult>(getPreviewPythonGuiUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(codeInput)
+  }
+);}
+
+
+
+
+
+export const getPreviewPythonGuiMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof previewPythonGui>>, TError,{data: BodyType<CodeInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof previewPythonGui>>, TError,{data: BodyType<CodeInput>}, TContext> => {
+
+const mutationKey = ['previewPythonGui'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof previewPythonGui>>, {data: BodyType<CodeInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  previewPythonGui(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PreviewPythonGuiMutationResult = NonNullable<Awaited<ReturnType<typeof previewPythonGui>>>
+    export type PreviewPythonGuiMutationBody = BodyType<CodeInput>
+    export type PreviewPythonGuiMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Detect Python GUI usage and explain browser support
+ */
+export const usePreviewPythonGui = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof previewPythonGui>>, TError,{data: BodyType<CodeInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof previewPythonGui>>,
+        TError,
+        {data: BodyType<CodeInput>},
+        TContext
+      > => {
+      return useMutation(getPreviewPythonGuiMutationOptions(options));
+    }
+
+export const getPreviewPythonPlotUrl = () => {
+
+
+
+
+  return `/api/plot/preview`
+}
+
+/**
+ * @summary Render a Matplotlib plot preview
+ */
+export const previewPythonPlot = async (codeInput: CodeInput, options?: Parameters<typeof customFetch>[1]): Promise<PlotPreviewResult> => {
+
+  return customFetch<PlotPreviewResult>(getPreviewPythonPlotUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(codeInput)
+  }
+);}
+
+
+
+
+
+export const getPreviewPythonPlotMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof previewPythonPlot>>, TError,{data: BodyType<CodeInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof previewPythonPlot>>, TError,{data: BodyType<CodeInput>}, TContext> => {
+
+const mutationKey = ['previewPythonPlot'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof previewPythonPlot>>, {data: BodyType<CodeInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  previewPythonPlot(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PreviewPythonPlotMutationResult = NonNullable<Awaited<ReturnType<typeof previewPythonPlot>>>
+    export type PreviewPythonPlotMutationBody = BodyType<CodeInput>
+    export type PreviewPythonPlotMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Render a Matplotlib plot preview
+ */
+export const usePreviewPythonPlot = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof previewPythonPlot>>, TError,{data: BodyType<CodeInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof previewPythonPlot>>,
+        TError,
+        {data: BodyType<CodeInput>},
+        TContext
+      > => {
+      return useMutation(getPreviewPythonPlotMutationOptions(options));
     }
 
 export const getGetNotesUrl = () => {

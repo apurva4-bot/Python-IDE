@@ -1,8 +1,5 @@
 import { access } from "node:fs/promises";
 import { spawn } from "node:child_process";
-import { promisify } from "node:util";
-
-const execFile = promisify(spawn);
 
 export type ProcessResult = {
   stdout: string;
@@ -17,6 +14,7 @@ const candidates = [
 ];
 
 let cachedInterpreter: string | undefined;
+const activeProcesses = new Map<string, ReturnType<typeof spawn>>();
 
 export async function detectPython(): Promise<string> {
   if (cachedInterpreter) return cachedInterpreter;
@@ -48,6 +46,7 @@ export async function runProcess(
   args: string[],
   input: string,
   timeoutMs: number,
+  runId?: string,
 ): Promise<ProcessResult> {
   return new Promise((resolve, reject) => {
     const child = spawn(command, args, {
@@ -55,11 +54,13 @@ export async function runProcess(
       stdio: ["pipe", "pipe", "pipe"],
       shell: false,
     });
+    if (runId) activeProcesses.set(runId, child);
     let stdout = "";
     let stderr = "";
     let settled = false;
     const timer = setTimeout(() => {
       child.kill("SIGKILL");
+      if (runId) activeProcesses.delete(runId);
       if (!settled) {
         settled = true;
         resolve({ stdout, stderr: `${stderr}\nProcess timed out.`, exitCode: 124 });
@@ -76,6 +77,7 @@ export async function runProcess(
       clearTimeout(timer);
       if (!settled) {
         settled = true;
+        if (runId) activeProcesses.delete(runId);
         reject(error);
       }
     });
@@ -83,6 +85,7 @@ export async function runProcess(
       clearTimeout(timer);
       if (!settled) {
         settled = true;
+        if (runId) activeProcesses.delete(runId);
         resolve({ stdout, stderr, exitCode: code ?? 1 });
       }
     });
@@ -95,7 +98,36 @@ export async function runPython(
   args: string[],
   input = "",
   timeoutMs = 8_000,
+  runId?: string,
 ): Promise<{ result: ProcessResult; interpreter: string }> {
   const interpreter = await detectPython();
-  return { result: await runProcess(interpreter, args, input, timeoutMs), interpreter };
+  return { result: await runProcess(interpreter, args, input, timeoutMs, runId), interpreter };
+}
+
+export function stopProcess(runId: string): boolean {
+  const child = activeProcesses.get(runId);
+  if (!child) return false;
+  child.kill("SIGTERM");
+  activeProcesses.delete(runId);
+  return true;
+}
+
+const allowedTerminalCommands = new Set(["python", "python3", "pip", "pip3"]);
+
+export function parseTerminalCommand(command: string): { executable: string; args: string[] } | null {
+  const tokens = command.trim().match(/"[^"]*"|'[^']*'|[^\s]+/g)?.map((token) => token.replace(/^['"]|['"]$/g, "")) ?? [];
+  if (!tokens.length) return null;
+  const executable = tokens.shift()!;
+  if (!allowedTerminalCommands.has(executable)) return null;
+  const args = tokens;
+  if (args.includes("--help") || args.includes("-h") || args.includes("--version") || args[0] === "list" || args[0] === "show") {
+    return { executable, args };
+  }
+  if (executable.startsWith("pip") && ["install", "uninstall", "list", "freeze", "show"].includes(args[0] ?? "")) {
+    return { executable, args };
+  }
+  if (executable.startsWith("python") && (args[0] === "--version" || args[0] === "-c")) {
+    return { executable, args };
+  }
+  return null;
 }
