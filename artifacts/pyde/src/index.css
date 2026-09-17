@@ -29,9 +29,9 @@
 [data-theme="autumn"] {
   --background: 25 29% 8%; --foreground: 38 39% 91%; --card: 25 28% 12%; --card-foreground: 38 39% 91%;
   --card-border: 25 24% 25%; --border: 25 25% 23%; --input: 25 25% 18%;
-  --primary: 28 88% 61%; --primary-foreground: 25 35% 9%; --secondary: 25 25% 17%; --secondary-foreground: 37 31% 83%;
+  --primary: 24 47% 76%; --primary-foreground: 25 35% 9%; --secondary: 25 25% 17%; --secondary-foreground: 37 31% 83%;
   --muted: 25 24% 16%; --muted-foreground: 33 15% 63%; --accent: 78 36% 57%; --accent-foreground: 25 35% 9%;
-  --destructive: 7 73% 65%; --destructive-foreground: 25 35% 9%; --ring: 28 88% 61%;
+  --destructive: 7 73% 65%; --destructive-foreground: 25 35% 9%; --ring: 24 47% 76%;
   --sidebar: 25 34% 10%; --sidebar-foreground: 38 39% 91%; --sidebar-border: 25 25% 21%;
   --editor: 24 31% 10%; --editor-foreground: 38 34% 87%; --shadow: 0 18px 55px rgba(19,8,2,.4);
 }

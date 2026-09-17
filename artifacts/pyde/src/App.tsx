@@ -67,7 +67,7 @@ function AppShell({ children }: { children: ReactNode }) {
     <div className="flex min-w-0 flex-1 flex-col">
       <header className="flex h-[62px] items-center justify-between border-b border-[hsl(var(--border))] px-4 md:px-7">
         <div className="flex items-center gap-3"><IconButton label="Open sidebar" className="text-[hsl(var(--muted-foreground))] md:hidden" onClick={() => setMobileOpen(true)}><Menu size={19} /></IconButton><div className="code-text text-xs text-[hsl(var(--muted-foreground))]"><span className="text-[hsl(var(--primary))]">~/pyde</span> <span className="mx-1">/</span> {location === '/' ? 'studio' : location.slice(1)}</div></div>
-        <div className="flex items-center gap-2"><span className="hidden items-center gap-1.5 text-xs text-[hsl(var(--muted-foreground))] sm:flex"><Command size={13} /> K <span className="ml-1">command palette</span></span><span className="ml-3 h-7 w-7 rounded-full border border-[hsl(var(--border))] bg-[hsl(var(--secondary))] text-center text-xs leading-7 text-[hsl(var(--primary))]">r</span></div>
+         <div className="flex items-center gap-2"><span className="hidden text-xs font-semibold tracking-wide text-[hsl(var(--primary))] sm:inline">apurva</span><span className="ml-3 h-7 w-7 rounded-full border border-[hsl(var(--border))] bg-[hsl(var(--secondary))] text-center text-xs font-semibold leading-7 text-[hsl(var(--primary))]">a</span></div>
       </header>
       <main className="min-w-0 flex-1">{children}</main>
     </div>
