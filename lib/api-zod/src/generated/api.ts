@@ -136,7 +136,8 @@ export const DeleteFileResponse = zod.void()
 export const ExecutePythonBody = zod.object({
   "code": zod.string(),
   "stdin": zod.string().optional(),
-  "filePath": zod.string().optional()
+  "filePath": zod.string().optional(),
+  "runId": zod.string().optional()
 })
 
 export const ExecutePythonResponse = zod.object({

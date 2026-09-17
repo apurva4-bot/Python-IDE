@@ -25,7 +25,7 @@ import {
   UpdateNotesBody,
   UpgradePackageBody,
 } from "@workspace/api-zod";
-import { parseTerminalCommand, runProcess, runPython, stopProcess } from "../lib/python";
+import { detectPython, parseTerminalCommand, runPip, runProcess, runPython, stopProcess } from "../lib/python";
 import { writeFile, mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -200,7 +200,7 @@ router.post("/lint", async (req, res): Promise<void> => {
 
 router.get("/packages", async (_req, res): Promise<void> => {
   try {
-    const { result } = await runPython(["-m", "pip", "list", "--format=json"], "", 20_000);
+    const { result } = await runPython(["-c", "import importlib.metadata, json; print(json.dumps(sorted([{'name': d.metadata.get('Name') or d.name, 'version': d.version} for d in importlib.metadata.distributions()], key=lambda item: item['name'].lower())))"], "", 20_000);
     if (result.exitCode !== 0) {
       res.json([]);
       return;
@@ -218,7 +218,7 @@ router.post("/packages/install", async (req, res): Promise<void> => {
     return;
   }
   try {
-    const { result } = await runPython(["-m", "pip", "install", parsed.data.packageName], "", 120_000);
+    const { result } = await runPip(["install", parsed.data.packageName], "", 120_000);
     res.json({ success: result.exitCode === 0, message: result.exitCode === 0 ? `Installed ${parsed.data.packageName}.` : result.stderr || "Package install failed." });
   } catch (error) {
     res.status(500).json({ success: false, message: error instanceof Error ? error.message : "Package install failed." });
@@ -232,7 +232,7 @@ router.post("/packages/uninstall", async (req, res): Promise<void> => {
     return;
   }
   try {
-    const { result } = await runPython(["-m", "pip", "uninstall", "-y", parsed.data.packageName], "", 120_000);
+    const { result } = await runPip(["uninstall", parsed.data.packageName], "", 120_000);
     res.json({ success: result.exitCode === 0, message: result.exitCode === 0 ? `Uninstalled ${parsed.data.packageName}.` : result.stderr || "Package uninstall failed." });
   } catch (error) {
     res.status(500).json({ success: false, message: error instanceof Error ? error.message : "Package uninstall failed." });
@@ -246,7 +246,7 @@ router.post("/packages/upgrade", async (req, res): Promise<void> => {
     return;
   }
   try {
-    const { result } = await runPython(["-m", "pip", "install", "--upgrade", parsed.data.packageName], "", 120_000);
+    const { result } = await runPip(["install", "--upgrade", parsed.data.packageName], "", 120_000);
     res.json({ success: result.exitCode === 0, message: result.exitCode === 0 ? `Upgraded ${parsed.data.packageName}.` : result.stderr || "Package upgrade failed." });
   } catch (error) {
     res.status(500).json({ success: false, message: error instanceof Error ? error.message : "Package upgrade failed." });
@@ -254,7 +254,7 @@ router.post("/packages/upgrade", async (req, res): Promise<void> => {
 });
 
 async function getRequirementsContent(): Promise<string> {
-  const { result } = await runPython(["-m", "pip", "freeze"], "", 20_000);
+  const { result } = await runPip(["freeze"], "", 20_000);
   if (result.exitCode !== 0) throw new Error(result.stderr || "Could not generate requirements.");
   return result.stdout.trim() ? `${result.stdout.trim()}\n` : "";
 }
@@ -295,7 +295,12 @@ router.post("/packages/requirements/install", async (req, res): Promise<void> =>
       res.json({ success: false, message: "Create requirements.txt before installing it." });
       return;
     }
-    const { result } = await runPython(["-m", "pip", "install", "-r", "-"], requirements.content, 120_000);
+    const interpreter = await detectPython();
+    const directory = await mkdtemp(join(tmpdir(), "pyde-requirements-"));
+    const requirementsPath = join(directory, "requirements.txt");
+    await writeFile(requirementsPath, requirements.content, "utf8");
+    const { result } = await runPip(["install", "-r", requirementsPath], "", 120_000);
+    await rm(directory, { recursive: true, force: true });
     res.json({ success: result.exitCode === 0, message: result.exitCode === 0 ? "Installed requirements.txt." : result.stderr || "Requirements install failed." });
   } catch (error) {
     res.status(500).json({ success: false, message: error instanceof Error ? error.message : "Requirements install failed." });
@@ -314,7 +319,7 @@ router.post("/terminal", async (req, res): Promise<void> => {
     return;
   }
   const startedAt = performance.now();
-  const { result } = await runProcess(parsedCommand.executable, parsedCommand.args, "", 20_000);
+  const result = await runProcess(parsedCommand.executable, parsedCommand.args, "", 20_000);
   res.json({
     stdout: result.stdout,
     stderr: result.stderr,

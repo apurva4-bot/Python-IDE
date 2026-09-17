@@ -1,0 +1,1 @@
+- [Python runtime environment](python-runtime.md) — pyDE uses uv-managed `.pythonlibs`; use `importlib.metadata` and `uv pip`, not `python -m pip`.

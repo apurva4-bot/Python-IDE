@@ -8,6 +8,7 @@ export type ProcessResult = {
 };
 
 const candidates = [
+  `${process.cwd()}/.pythonlibs/bin/python`,
   `${process.cwd()}/.venv/bin/python`,
   "python3",
   "python",
@@ -102,6 +103,18 @@ export async function runPython(
 ): Promise<{ result: ProcessResult; interpreter: string }> {
   const interpreter = await detectPython();
   return { result: await runProcess(interpreter, args, input, timeoutMs, runId), interpreter };
+}
+
+export async function runPip(
+  args: string[],
+  input = "",
+  timeoutMs = 120_000,
+): Promise<{ result: ProcessResult; interpreter: string }> {
+  const interpreter = await detectPython();
+  return {
+    result: await runProcess("uv", ["pip", ...args, "--python", interpreter], input, timeoutMs),
+    interpreter,
+  };
 }
 
 export function stopProcess(runId: string): boolean {

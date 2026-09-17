@@ -52,6 +52,7 @@ export interface ExecuteInput {
   code: string;
   stdin?: string;
   filePath?: string;
+  runId?: string;
 }
 
 export interface ExecutionResult {
