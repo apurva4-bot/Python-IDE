@@ -26,6 +26,15 @@
   --sidebar: 273 35% 10%; --sidebar-foreground: 36 34% 91%; --sidebar-border: 270 21% 20%;
   --editor: 268 31% 10%; --editor-foreground: 35 30% 87%; --shadow: 0 18px 55px rgba(9,4,17,.35);
 }
+[data-theme="autumn"] {
+  --background: 25 29% 8%; --foreground: 38 39% 91%; --card: 25 28% 12%; --card-foreground: 38 39% 91%;
+  --card-border: 25 24% 25%; --border: 25 25% 23%; --input: 25 25% 18%;
+  --primary: 28 88% 61%; --primary-foreground: 25 35% 9%; --secondary: 25 25% 17%; --secondary-foreground: 37 31% 83%;
+  --muted: 25 24% 16%; --muted-foreground: 33 15% 63%; --accent: 78 36% 57%; --accent-foreground: 25 35% 9%;
+  --destructive: 7 73% 65%; --destructive-foreground: 25 35% 9%; --ring: 28 88% 61%;
+  --sidebar: 25 34% 10%; --sidebar-foreground: 38 39% 91%; --sidebar-border: 25 25% 21%;
+  --editor: 24 31% 10%; --editor-foreground: 38 34% 87%; --shadow: 0 18px 55px rgba(19,8,2,.4);
+}
 [data-theme="dark"] { --background: 222 22% 10%; --foreground: 213 25% 92%; --card: 222 20% 14%; --card-foreground: 213 25% 92%; --card-border: 222 17% 24%; --border: 222 17% 24%; --input: 222 17% 19%; --primary: 188 74% 62%; --primary-foreground: 222 28% 10%; --secondary: 222 18% 20%; --secondary-foreground: 213 22% 84%; --muted: 222 18% 18%; --muted-foreground: 214 12% 63%; --accent: 145 52% 60%; --accent-foreground: 222 28% 10%; --destructive: 2 76% 68%; --destructive-foreground: 222 28% 10%; --ring: 188 74% 62%; --sidebar: 223 25% 12%; --sidebar-foreground: 213 25% 92%; --sidebar-border: 222 17% 23%; --editor: 222 25% 12%; --editor-foreground: 213 25% 90%; --shadow: 0 18px 55px rgba(2,8,18,.34); }
 [data-theme="light"] { --background: 36 30% 94%; --foreground: 270 25% 16%; --card: 36 40% 98%; --card-foreground: 270 25% 16%; --card-border: 34 22% 82%; --border: 34 22% 82%; --input: 36 28% 96%; --primary: 278 39% 42%; --primary-foreground: 36 40% 98%; --secondary: 34 27% 88%; --secondary-foreground: 270 25% 21%; --muted: 34 25% 89%; --muted-foreground: 270 12% 45%; --accent: 163 45% 35%; --accent-foreground: 36 40% 98%; --destructive: 4 67% 48%; --destructive-foreground: 36 40% 98%; --ring: 278 39% 42%; --sidebar: 34 30% 91%; --sidebar-foreground: 270 25% 16%; --sidebar-border: 34 22% 80%; --editor: 36 33% 97%; --editor-foreground: 270 25% 19%; --shadow: 0 18px 45px rgba(87,63,37,.11); }
 [data-theme="high-contrast-dark"] { --background: 0 0% 4%; --foreground: 0 0% 98%; --card: 0 0% 8%; --card-foreground: 0 0% 98%; --card-border: 0 0% 40%; --border: 0 0% 40%; --input: 0 0% 12%; --primary: 52 100% 55%; --primary-foreground: 0 0% 3%; --secondary: 0 0% 14%; --secondary-foreground: 0 0% 98%; --muted: 0 0% 13%; --muted-foreground: 0 0% 82%; --accent: 155 100% 58%; --accent-foreground: 0 0% 3%; --destructive: 0 100% 68%; --destructive-foreground: 0 0% 3%; --ring: 52 100% 55%; --sidebar: 0 0% 7%; --sidebar-foreground: 0 0% 98%; --sidebar-border: 0 0% 40%; --editor: 0 0% 5%; --editor-foreground: 0 0% 98%; --shadow: none; }

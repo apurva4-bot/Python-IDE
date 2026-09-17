@@ -42,12 +42,12 @@ function AppShell({ children }: { children: ReactNode }) {
     { href: '/notes', label: 'Notes', icon: BookOpen },
     { href: '/snippets', label: 'Snippets', icon: Braces },
   ];
-  return <div className="pyde-shell grain flex min-h-[100dvh]">
+  return <div data-theme="autumn" className="pyde-shell grain flex min-h-[100dvh]">
     <button className={`fixed inset-0 z-30 bg-black/40 md:hidden ${mobileOpen ? 'block' : 'hidden'}`} onClick={() => setMobileOpen(false)} aria-label="Close navigation" />
     <aside className={`fixed inset-y-0 left-0 z-40 flex w-[245px] flex-col border-r border-[hsl(var(--sidebar-border))] bg-[hsl(var(--sidebar))] px-4 py-5 transition-transform md:static md:translate-x-0 ${mobileOpen ? 'translate-x-0' : '-translate-x-full'}`}>
       <div className="mb-8 flex items-center justify-between px-2">
         <Link href="/" data-testid="link-brand" className="flex items-center gap-3">
-          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[hsl(var(--primary))] text-[hsl(var(--primary-foreground))] shadow-[0_8px_22px_rgba(238,183,100,.16)]"><Laptop2 size={19} /></span>
+          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[hsl(var(--primary))] text-[hsl(var(--primary-foreground))] shadow-[0_8px_22px_rgba(229,126,45,.2)]"><Laptop2 size={19} /></span>
           <span><span className="studio-title block text-xl font-bold tracking-tight">pyDE</span><span className="code-text text-[10px] uppercase tracking-[.18em] text-[hsl(var(--muted-foreground))]">quietly powerful</span></span>
         </Link>
         <IconButton label="Close sidebar" className="text-[hsl(var(--muted-foreground))] md:hidden" onClick={() => setMobileOpen(false)}><X size={16} /></IconButton>
@@ -133,7 +133,7 @@ function Workspace() {
     <div className="mb-5 flex flex-wrap items-end justify-between gap-4 fade-up">
       <div><div className="mb-1 flex items-center gap-2 text-xs text-[hsl(var(--muted-foreground))]"><span className="h-1.5 w-1.5 rounded-full bg-[hsl(var(--accent))]" /> your coding studio</div><h1 className="studio-title text-3xl font-bold md:text-4xl">Make something <span className="text-[hsl(var(--primary))]">useful.</span></h1></div>
       <div className="flex items-center gap-2">
-        <select data-testid="select-project" value={projectId} onChange={e => { setProjectId(e.target.value); setFileId(''); initialized.current = ''; }} className="button-soft max-w-[190px] rounded-xl px-3 py-2 text-sm text-[hsl(var(--foreground))] outline-none"><option value="" className="bg-[#24182d]">Scratch files</option>{projects.map(p => <option key={p.id} value={p.id} className="bg-[#24182d]">{p.name}</option>)}</select>
+        <select data-testid="select-project" value={projectId} onChange={e => { setProjectId(e.target.value); setFileId(''); initialized.current = ''; }} className="button-soft max-w-[190px] rounded-xl px-3 py-2 text-sm text-[hsl(var(--foreground))] outline-none"><option value="" className="bg-[#3a241b]">Scratch files</option>{projects.map(p => <option key={p.id} value={p.id} className="bg-[#3a241b]">{p.name}</option>)}</select>
         <button data-testid="button-new-project" onClick={() => setNewProjectOpen(true)} className="button-primary flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-bold"><Plus size={16} /> <span className="hidden sm:inline">Project</span></button>
       </div>
     </div>
@@ -146,7 +146,7 @@ function Workspace() {
       </div>
       <Inspector panel={panel} setPanel={setPanel} result={result} issues={issues} stdin={stdin} setStdin={setStdin} lintCode={lintCode} />
     </div>}
-    {notice && <div className="fixed bottom-5 right-5 z-30 flex items-center gap-2 rounded-xl border border-[hsl(var(--accent))]/30 bg-[#24372f] px-4 py-3 text-xs text-[#bfe4cd] shadow-2xl fade-up"><Check size={14} />{notice}<IconButton label="Dismiss notice" onClick={() => setNotice('')} className="ml-2 p-0"><X size={13} /></IconButton></div>}
+    {notice && <div className="fixed bottom-5 right-5 z-30 flex items-center gap-2 rounded-xl border border-[hsl(var(--accent))]/30 bg-[#38402a] px-4 py-3 text-xs text-[#e1e5b8] shadow-2xl fade-up"><Check size={14} />{notice}<IconButton label="Dismiss notice" onClick={() => setNotice('')} className="ml-2 p-0"><X size={13} /></IconButton></div>}
   </div>;
 }
 
