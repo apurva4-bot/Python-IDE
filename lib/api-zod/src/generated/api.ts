@@ -146,7 +146,13 @@ export const ExecutePythonResponse = zod.object({
   "durationMs": zod.number(),
   "exitCode": zod.number(),
   "interpreter": zod.string(),
-  "runId": zod.string().nullable()
+  "runId": zod.string().nullable(),
+  "images": zod.array(zod.object({
+  "name": zod.string(),
+  "mimeType": zod.string(),
+  "dataUrl": zod.string(),
+  "sizeBytes": zod.number()
+}))
 })
 
 

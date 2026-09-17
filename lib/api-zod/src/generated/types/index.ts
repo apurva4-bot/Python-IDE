@@ -18,6 +18,7 @@ export * from './fileUpdate';
 export * from './formatResult';
 export * from './guiPreviewResult';
 export * from './healthStatus';
+export * from './imageOutput';
 export * from './lintIssue';
 export * from './listFilesParams';
 export * from './listSnippetsParams';

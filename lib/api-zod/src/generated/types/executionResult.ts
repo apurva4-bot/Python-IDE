@@ -5,6 +5,7 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { ImageOutput } from './imageOutput';
 
 export interface ExecutionResult {
   stdout: string;
@@ -14,4 +15,5 @@ export interface ExecutionResult {
   interpreter: string;
   /** @nullable */
   runId: string | null;
+  images: ImageOutput[];
 }

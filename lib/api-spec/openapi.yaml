@@ -543,7 +543,19 @@ components:
         exitCode: { type: number }
         interpreter: { type: string }
         runId: { type: ["string", "null"] }
-      required: [stdout, stderr, durationMs, exitCode, interpreter, runId]
+        images:
+          type: array
+          items:
+            $ref: "#/components/schemas/ImageOutput"
+      required: [stdout, stderr, durationMs, exitCode, interpreter, runId, images]
+    ImageOutput:
+      type: object
+      properties:
+        name: { type: string }
+        mimeType: { type: string }
+        dataUrl: { type: string }
+        sizeBytes: { type: number }
+      required: [name, mimeType, dataUrl, sizeBytes]
     ExecutionStopInput:
       type: object
       properties:

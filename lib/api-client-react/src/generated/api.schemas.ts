@@ -55,6 +55,13 @@ export interface ExecuteInput {
   runId?: string;
 }
 
+export interface ImageOutput {
+  name: string;
+  mimeType: string;
+  dataUrl: string;
+  sizeBytes: number;
+}
+
 export interface ExecutionResult {
   stdout: string;
   stderr: string;
@@ -63,6 +70,7 @@ export interface ExecutionResult {
   interpreter: string;
   /** @nullable */
   runId: string | null;
+  images: ImageOutput[];
 }
 
 export interface ExecutionStopInput {

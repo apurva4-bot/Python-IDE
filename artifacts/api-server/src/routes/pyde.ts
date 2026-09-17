@@ -26,11 +26,70 @@ import {
   UpgradePackageBody,
 } from "@workspace/api-zod";
 import { detectPython, parseTerminalCommand, runPip, runProcess, runPython, stopProcess } from "../lib/python";
-import { writeFile, mkdtemp, readFile, rm } from "node:fs/promises";
+import { writeFile, mkdtemp, readFile, rm, mkdir, readdir, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 const router: IRouter = Router();
+const workspaceOutputDir = join(process.cwd(), "output");
+const imageMimeTypes: Record<string, string> = {
+  ".png": "image/png",
+  ".jpg": "image/jpeg",
+  ".jpeg": "image/jpeg",
+  ".gif": "image/gif",
+  ".webp": "image/webp",
+};
+const maxPreviewImageBytes = 8 * 1024 * 1024;
+const maxPreviewImages = 8;
+
+type ImageSnapshot = { signature: string; name: string; mimeType: string; absolutePath: string };
+
+async function snapshotWorkspaceImages(): Promise<Map<string, ImageSnapshot>> {
+  await mkdir(workspaceOutputDir, { recursive: true });
+  const snapshots = new Map<string, ImageSnapshot>();
+  const walk = async (directory: string): Promise<void> => {
+    const entries = await readdir(directory, { withFileTypes: true });
+    for (const entry of entries) {
+      const absolutePath = join(directory, entry.name);
+      if (entry.isDirectory()) {
+        await walk(absolutePath);
+        continue;
+      }
+      if (!entry.isFile()) continue;
+      const extension = entry.name.slice(entry.name.lastIndexOf(".")).toLowerCase();
+      const mimeType = imageMimeTypes[extension];
+      if (!mimeType) continue;
+      const fileStats = await stat(absolutePath);
+      const relativeName = absolutePath.slice(workspaceOutputDir.length + 1);
+      snapshots.set(relativeName, {
+        signature: `${fileStats.size}:${fileStats.mtimeMs}`,
+        name: relativeName,
+        mimeType,
+        absolutePath,
+      });
+    }
+  };
+  await walk(workspaceOutputDir);
+  return snapshots;
+}
+
+async function encodeNewImages(before: Map<string, ImageSnapshot>, after: Map<string, ImageSnapshot>) {
+  const images = [];
+  for (const [name, image] of after) {
+    if (images.length >= maxPreviewImages) break;
+    if (before.get(name)?.signature === image.signature) continue;
+    const fileStats = await stat(image.absolutePath);
+    if (fileStats.size > maxPreviewImageBytes) continue;
+    const contents = await readFile(image.absolutePath);
+    images.push({
+      name: image.name,
+      mimeType: image.mimeType,
+      dataUrl: `data:${image.mimeType};base64,${contents.toString("base64")}`,
+      sizeBytes: fileStats.size,
+    });
+  }
+  return images;
+}
 
 router.get("/projects", async (_req, res): Promise<void> => {
   const projects = await db.select().from(projectsTable).orderBy(desc(projectsTable.createdAt));
@@ -126,7 +185,9 @@ router.post("/execute", async (req, res): Promise<void> => {
   }
   const startedAt = performance.now();
   try {
+    const imagesBefore = await snapshotWorkspaceImages();
     const { result, interpreter } = await runPython(["-c", parsed.data.code], parsed.data.stdin ?? "", 8_000, parsed.data.runId);
+    const imagesAfter = await snapshotWorkspaceImages();
     res.json({
       stdout: result.stdout,
       stderr: result.stderr,
@@ -134,6 +195,7 @@ router.post("/execute", async (req, res): Promise<void> => {
       exitCode: result.exitCode,
       interpreter,
       runId: parsed.data.runId ?? null,
+      images: await encodeNewImages(imagesBefore, imagesAfter),
     });
   } catch (error) {
     req.log.error({ err: error }, "Python execution failed");
@@ -200,7 +262,7 @@ router.post("/lint", async (req, res): Promise<void> => {
 
 router.get("/packages", async (_req, res): Promise<void> => {
   try {
-    const { result } = await runPython(["-c", "import importlib.metadata, json; print(json.dumps(sorted([{'name': d.metadata.get('Name') or d.name, 'version': d.version} for d in importlib.metadata.distributions()], key=lambda item: item['name'].lower())))"], "", 20_000);
+    const { result } = await runPython(["-c", "import importlib.metadata, json\npackages = {}\nfor distribution in importlib.metadata.distributions():\n    name = distribution.metadata.get('Name') or distribution.name\n    packages[name.lower()] = {'name': name, 'version': distribution.version}\nprint(json.dumps(sorted(packages.values(), key=lambda item: item['name'].lower())))"], "", 20_000);
     if (result.exitCode !== 0) {
       res.json([]);
       return;

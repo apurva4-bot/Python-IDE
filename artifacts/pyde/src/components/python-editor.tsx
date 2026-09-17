@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { Image as ImageIcon } from "lucide-react";
 import { autocompletion, closeBrackets, closeBracketsKeymap } from "@codemirror/autocomplete";
 import { defaultKeymap, history, historyKeymap, indentWithTab } from "@codemirror/commands";
 import { python } from "@codemirror/lang-python";
@@ -12,6 +13,13 @@ type PythonEditorProps = {
   onChange: (value: string) => void;
   placeholder?: string;
   minHeight?: number;
+};
+
+export type ExecutionImage = {
+  name: string;
+  mimeType: string;
+  dataUrl: string;
+  sizeBytes: number;
 };
 
 const editorTheme = EditorView.theme({
@@ -106,5 +114,30 @@ export function PythonEditor({ value, onChange, placeholder, minHeight = 430 }: 
       className="min-h-0 flex-1 overflow-hidden"
       style={{ minHeight }}
     />
+  );
+}
+
+export function ExecutionImagePreview({ images }: { images: ExecutionImage[] }) {
+  if (!images.length) return null;
+  return (
+    <section data-testid="execution-image-preview" className="mt-4 rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--editor))] p-3">
+      <div className="mb-3 flex items-center gap-2 text-xs font-bold">
+        <ImageIcon size={14} className="text-[hsl(var(--primary))]" />
+        Image output
+        <span className="ml-auto text-[10px] font-normal text-[hsl(var(--muted-foreground))]">
+          {images.length} {images.length === 1 ? "file" : "files"}
+        </span>
+      </div>
+      <div className="grid gap-3 sm:grid-cols-2">
+        {images.map((image) => (
+          <figure key={`${image.name}:${image.sizeBytes}`} className="overflow-hidden rounded-lg border border-[hsl(var(--border))] bg-black/20">
+            <img src={image.dataUrl} alt={`Python output ${image.name}`} className="max-h-72 w-full object-contain" />
+            <figcaption className="truncate border-t border-[hsl(var(--border))] px-2.5 py-2 text-[10px] text-[hsl(var(--muted-foreground))]" title={image.name}>
+              {image.name}
+            </figcaption>
+          </figure>
+        ))}
+      </div>
+    </section>
   );
 }
