@@ -44,7 +44,7 @@ function AppShell({ children }: { children: ReactNode }) {
   ];
   return <div data-theme="autumn" className="pyde-shell grain flex min-h-[100dvh]">
     <button className={`fixed inset-0 z-30 bg-black/40 md:hidden ${mobileOpen ? 'block' : 'hidden'}`} onClick={() => setMobileOpen(false)} aria-label="Close navigation" />
-    <aside className={`fixed inset-y-0 left-0 z-40 flex w-[245px] flex-col border-r border-[hsl(var(--sidebar-border))] bg-[hsl(var(--sidebar))] px-4 py-5 transition-transform md:static md:translate-x-0 ${mobileOpen ? 'translate-x-0' : '-translate-x-full'}`}>
+    <aside className={`sidebar-wallpaper fixed inset-y-0 left-0 z-40 flex w-[245px] flex-col border-r border-[hsl(var(--sidebar-border))] px-4 py-5 transition-transform md:static md:translate-x-0 ${mobileOpen ? 'translate-x-0' : '-translate-x-full'}`}>
       <div className="mb-8 flex items-center justify-between px-2">
         <Link href="/" data-testid="link-brand" className="flex items-center gap-3">
           <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[hsl(var(--primary))] text-[hsl(var(--primary-foreground))] shadow-[0_8px_22px_rgba(229,126,45,.2)]"><Laptop2 size={19} /></span>
