@@ -21,4 +21,9 @@ timeoutMs = 20000
 
 [nix]
 channel = "stable-25_05"
-packages = ["cairo", "ffmpeg-full", "freetype", "ghostscript", "glibcLocales", "gobject-introspection", "gtk3", "lcms2", "libimagequant", "libjpeg", "libtiff", "libwebp", "libxcrypt", "openjpeg", "pkg-config", "qhull", "tcl", "tk", "xsimd", "zlib", "python313Packages.tkinter"]
+packages = ["cairo", "ffmpeg-full", "freetype", "ghostscript", "glibcLocales", "gobject-introspection", "gtk3", "lcms2", "libimagequant", "libjpeg", "libtiff", "libwebp", "libxcrypt", "openjpeg", "pkg-config", "python313Packages.tkinter", "qhull", "tcl", "tk", "xsimd", "zlib"]
+
+[userenv]
+
+[userenv.shared]
+REPLIT_PYTHONPATH = "/nix/store/bf3x1kglzzkf7i8wmh4kqyzddv9dl1i8-python3.13-tkinter-3.13.4/lib/python3.13/site-packages"

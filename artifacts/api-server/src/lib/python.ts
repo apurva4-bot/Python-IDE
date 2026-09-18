@@ -1,5 +1,6 @@
 import { access } from "node:fs/promises";
 import { spawn } from "node:child_process";
+import path from "node:path";
 
 export type ProcessResult = {
   stdout: string;
@@ -7,9 +8,18 @@ export type ProcessResult = {
   exitCode: number;
 };
 
+const workspaceRoots = Array.from(new Set([
+  process.env.REPL_HOME,
+  process.cwd(),
+  path.resolve(process.cwd(), ".."),
+  path.resolve(process.cwd(), "../.."),
+].filter((root): root is string => Boolean(root))));
+
 const candidates = [
-  `${process.cwd()}/.pythonlibs/bin/python`,
-  `${process.cwd()}/.venv/bin/python`,
+  ...workspaceRoots.flatMap((root) => [
+    `${root}/.pythonlibs/bin/python`,
+    `${root}/.venv/bin/python`,
+  ]),
   "python3",
   "python",
 ];
