@@ -414,6 +414,182 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Note"
+  /notes/items:
+    get:
+      operationId: listNoteItems
+      tags: [notes]
+      summary: List saved notes
+      responses:
+        "200":
+          description: Saved notes
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/NoteItem"
+    post:
+      operationId: createNoteItem
+      tags: [notes]
+      summary: Create a saved note
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NoteItemInput"
+      responses:
+        "201":
+          description: Created note
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NoteItem"
+  /notes/items/{id}:
+    patch:
+      operationId: updateNoteItem
+      tags: [notes]
+      summary: Update a saved note
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NoteItemUpdate"
+      responses:
+        "200":
+          description: Updated note
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NoteItem"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    delete:
+      operationId: deleteNoteItem
+      tags: [notes]
+      summary: Delete a saved note
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      responses:
+        "204":
+          description: Note deleted
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /notes/items/{noteId}/attachments:
+    parameters:
+      - name: noteId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: listNoteAttachments
+      tags: [notes]
+      summary: List note attachments
+      responses:
+        "200":
+          description: Attachments visible to the current session
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/NoteAttachment"
+    post:
+      operationId: createNoteAttachment
+      tags: [notes]
+      summary: Save attachment metadata after upload or link creation
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NoteAttachmentInput"
+      responses:
+        "201":
+          description: Attachment saved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NoteAttachment"
+  /notes/items/{noteId}/attachments/upload-url:
+    post:
+      operationId: requestNoteAttachmentUpload
+      tags: [notes]
+      summary: Request a private upload URL for a note attachment
+      parameters:
+        - name: noteId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NoteAttachmentUploadInput"
+      responses:
+        "200":
+          description: Upload URL generated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NoteAttachmentUpload"
+        "401":
+          description: Sign-in required
+  /notes/items/{noteId}/attachments/{attachmentId}:
+    parameters:
+      - name: noteId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: attachmentId
+        in: path
+        required: true
+        schema:
+          type: string
+    delete:
+      operationId: deleteNoteAttachment
+      tags: [notes]
+      summary: Delete note attachment metadata
+      responses:
+        "204":
+          description: Attachment deleted
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /notes/items/{noteId}/attachments/{attachmentId}/file:
+    get:
+      operationId: getNoteAttachmentFile
+      tags: [notes]
+      summary: Stream a private uploaded note attachment
+      parameters:
+        - name: noteId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: attachmentId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Attachment bytes
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+        "401":
+          description: Sign-in required
+        "404":
+          $ref: "#/components/responses/NotFound"
   /snippets:
     get:
       operationId: listSnippets
@@ -651,6 +827,59 @@ components:
       properties:
         content: { type: string }
       required: [content]
+    NoteItem:
+      type: object
+      properties:
+        id: { type: string }
+        title: { type: string }
+        content: { type: string }
+        updatedAt: { type: string, format: date-time }
+      required: [id, title, content, updatedAt]
+    NoteItemInput:
+      type: object
+      properties:
+        title: { type: string, minLength: 1, maxLength: 160 }
+        content: { type: string }
+      required: [title, content]
+    NoteItemUpdate:
+      type: object
+      properties:
+        title: { type: string, minLength: 1, maxLength: 160 }
+        content: { type: string }
+    NoteAttachment:
+      type: object
+      properties:
+        id: { type: string }
+        noteId: { type: string }
+        name: { type: string }
+        mimeType: { type: string }
+        sizeBytes: { type: number }
+        objectPath: { type: ["string", "null"] }
+        externalUrl: { type: ["string", "null"] }
+        createdAt: { type: string, format: date-time }
+      required: [id, noteId, name, mimeType, sizeBytes, objectPath, externalUrl, createdAt]
+    NoteAttachmentInput:
+      type: object
+      properties:
+        name: { type: string, minLength: 1, maxLength: 255 }
+        mimeType: { type: string, minLength: 1, maxLength: 128 }
+        sizeBytes: { type: number, minimum: 0 }
+        objectPath: { type: ["string", "null"] }
+        externalUrl: { type: ["string", "null"] }
+      required: [name, mimeType, sizeBytes, objectPath, externalUrl]
+    NoteAttachmentUploadInput:
+      type: object
+      properties:
+        name: { type: string, minLength: 1, maxLength: 255 }
+        size: { type: number, minimum: 1, maximum: 26214400 }
+        contentType: { type: string, minLength: 1, maxLength: 128 }
+      required: [name, size, contentType]
+    NoteAttachmentUpload:
+      type: object
+      properties:
+        uploadURL: { type: string }
+        objectPath: { type: string }
+      required: [uploadURL, objectPath]
     Snippet:
       type: object
       properties:

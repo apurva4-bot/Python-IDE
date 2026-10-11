@@ -1,6 +1,9 @@
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { QueryClient, QueryClientProvider, useQueryClient } from '@tanstack/react-query';
-import { Link, Route, Switch, useLocation } from 'wouter';
+import { ClerkProvider, SignIn, SignUp, useClerk } from '@clerk/react';
+import { publishableKeyFromHost } from '@clerk/react/internal';
+import { shadcn } from '@clerk/themes';
+import { Link, Route, Router as WouterRouter, Switch, useLocation } from 'wouter';
 import {
   AlertCircle, Archive, BookOpen, Braces, Check, ChevronDown, ChevronRight, CircleDot,
   Code2, Command, Copy, FileCode2, FilePlus2, Folder, FolderOpen, Hash, Laptop2, List,
@@ -8,19 +11,23 @@ import {
   SquareTerminal, Trash2, WandSparkles, X, Zap, MessageSquareText,
 } from 'lucide-react';
 import {
-  getGetNotesQueryKey, getListFilesQueryKey, getListPackagesQueryKey, getListProjectsQueryKey,
+  getListFilesQueryKey, getListPackagesQueryKey, getListProjectsQueryKey,
   getListSnippetsQueryKey, useCreateFile, useCreateProject, useCreateSnippet, useDeleteFile,
-  useDeleteProject, useDeleteSnippet, useExecutePython, useFormatPython, useGetNotes, useInstallPackage,
+  useDeleteProject, useDeleteSnippet, useExecutePython, useFormatPython, useInstallPackage,
   useLintPython, useListFiles, useListPackages, useListProjects, useListSnippets, useUninstallPackage,
-  useUpdateFile, useUpdateNotes,
+  useUpdateFile,
 } from '@workspace/api-client-react';
 import type { CodeFile, LintIssue, PackageInfo, Project, Snippet } from '@workspace/api-client-react';
 import { ErrorBoundary } from '@/components/error-boundary';
 import { ExecutionImagePreview, PythonEditor, type ExecutionImage } from '@/components/python-editor';
+import NotesPage from '@/pages/notes-page';
 import NotFound from '@/pages/not-found';
 import './index.css';
 
 const queryClient = new QueryClient();
+const clerkPubKey = publishableKeyFromHost(window.location.hostname, import.meta.env.VITE_CLERK_PUBLISHABLE_KEY);
+const clerkProxyUrl = import.meta.env.VITE_CLERK_PROXY_URL;
+const basePath = import.meta.env.BASE_URL.replace(/\/$/, '');
 const starterCode = `from datetime import datetime
 
 def greet(name: str) -> str:
@@ -29,6 +36,59 @@ def greet(name: str) -> str:
     return f"Good {now}, {name}. Keep building."
 
 print(greet("developer"))`;
+
+function stripBase(path: string): string {
+  return basePath && path.startsWith(basePath) ? path.slice(basePath.length) || '/' : path;
+}
+
+const clerkAppearance = {
+  theme: shadcn,
+  cssLayerName: 'clerk',
+  options: {
+    logoPlacement: 'inside' as const,
+    logoLinkUrl: basePath || '/',
+    logoImageUrl: `${window.location.origin}${basePath}/logo.svg`,
+  },
+  variables: {
+    colorPrimary: '#c58f6e',
+    colorForeground: '#f0e7d8',
+    colorMutedForeground: '#ad9a86',
+    colorDanger: '#e77d70',
+    colorBackground: '#2b1c14',
+    colorInput: '#241811',
+    colorInputForeground: '#f0e7d8',
+    colorNeutral: '#61412f',
+    fontFamily: 'Manrope, sans-serif',
+    borderRadius: '0.85rem',
+  },
+  elements: {
+    rootBox: 'w-full flex justify-center',
+    cardBox: 'bg-[#2b1c14] rounded-2xl w-[440px] max-w-full overflow-hidden border border-[#61412f]',
+    card: '!shadow-none !border-0 !bg-transparent !rounded-none',
+    footer: '!shadow-none !border-0 !bg-transparent !rounded-none',
+    headerTitle: 'text-[#f0e7d8]',
+    headerSubtitle: 'text-[#ad9a86]',
+    socialButtonsBlockButtonText: 'text-[#f0e7d8]',
+    formFieldLabel: 'text-[#d8c5b3]',
+    footerActionLink: 'text-[#d8a486]',
+    footerActionText: 'text-[#ad9a86]',
+    dividerText: 'text-[#ad9a86]',
+    identityPreviewEditButton: 'text-[#d8a486]',
+    formFieldSuccessText: 'text-[#a7bc7a]',
+    alertText: 'text-[#e8c2b0]',
+    logoBox: 'rounded-xl',
+    logoImage: 'rounded-xl',
+    socialButtonsBlockButton: 'border-[#61412f] bg-[#241811] hover:bg-[#39261b]',
+    formButtonPrimary: 'bg-[#c58f6e] text-[#241811] hover:bg-[#d7a685]',
+    formFieldInput: 'border-[#61412f] bg-[#241811] text-[#f0e7d8]',
+    footerAction: 'border-[#61412f]',
+    dividerLine: 'bg-[#61412f]',
+    alert: 'border-[#724237] bg-[#39231c]',
+    otpCodeFieldInput: 'border-[#61412f] bg-[#241811] text-[#f0e7d8]',
+    formFieldRow: 'text-[#d8c5b3]',
+    main: 'text-[#f0e7d8]',
+  },
+};
 
 function IconButton({ label, onClick, children, className = '', disabled = false }: { label: string; onClick: () => void; children: ReactNode; className?: string; disabled?: boolean }) {
   return <button type="button" aria-label={label} title={label} data-testid={`button-${label.toLowerCase().replaceAll(' ', '-')}`} onClick={onClick} disabled={disabled} className={`inline-flex items-center justify-center rounded-lg p-2 transition ${className}`}>{children}</button>;
@@ -126,7 +186,17 @@ function Workspace() {
   const addProject = () => { if (!projectName.trim()) return; createProject.mutate({ data: { name: projectName.trim() } }, { onSuccess: p => { setProjectName(''); setNewProjectOpen(false); setProjectId(p.id); qc.invalidateQueries({ queryKey: getListProjectsQueryKey() }); } }); };
   const addFile = () => { const name = `untitled_${files.length + 1}.py`; createFile.mutate({ data: { projectId: projectId || null, name, content: starterCode } }, { onSuccess: f => { setFileId(f.id); initialized.current = f.id; setCode(f.content); qc.invalidateQueries({ queryKey: getListFilesQueryKey({ projectId: projectId || undefined }) }); } }); };
   const runCode = () => { setPanel('output'); execute.mutate({ data: { code, stdin, filePath: file?.name } }, { onSuccess: setResult, onError: () => setNotice('The interpreter could not start. Try again in a moment.') }); };
-  const formatCode = () => format.mutate({ data: { code } }, { onSuccess: r => { saveCode(r.code); setNotice(`Formatted with ${r.formatter}`); } });
+  const formatCode = () => format.mutate({ data: { code } }, { onSuccess: r => {
+    saveCode(r.code);
+    lint.mutate({ data: { code: r.code } }, {
+      onSuccess: result => {
+        setIssues(result);
+        setPanel('problems');
+        setNotice(`Formatted with ${r.formatter} · ${result.length} inspection ${result.length === 1 ? 'issue' : 'issues'}`);
+      },
+      onError: () => setNotice(`Formatted with ${r.formatter}; inspection could not finish.`),
+    });
+  }, onError: () => setNotice('Formatting failed. Check that Black or autopep8 is available.') });
   const lintCode = () => { setPanel('problems'); lint.mutate({ data: { code } }, { onSuccess: setIssues }); };
   const openChatGPT = () => {
     const fileLabel = file?.name ?? 'untitled.py';
@@ -189,24 +259,6 @@ function LoadingState({ label }: { label: string }) { return <div className="fle
 function LoadingLines() { return <div className="space-y-2">{[1, 2, 3].map(i => <div key={i} className="h-8 animate-pulse rounded-lg bg-white/[.04]" />)}</div>; }
 function ErrorState({ label, retry }: { label: string; retry: () => void }) { return <div className="mx-auto flex min-h-[60vh] max-w-md flex-col items-center justify-center text-center"><AlertCircle size={28} className="mb-4 text-[hsl(var(--destructive))]" /><h2 className="studio-title text-xl font-bold">{label}</h2><button data-testid="button-retry" onClick={retry} className="button-soft mt-5 flex items-center gap-2 rounded-xl px-4 py-2 text-xs"><RefreshCw size={14} /> Try again</button></div>; }
 
-function NotesPage() {
-  const qc = useQueryClient();
-  const notesQ = useGetNotes({ query: { queryKey: getGetNotesQueryKey() } });
-  const update = useUpdateNotes();
-  const [content, setContent] = useState('');
-  const initialized = useRef(false);
-  useEffect(() => { if (notesQ.data && !initialized.current) { initialized.current = true; setContent(notesQ.data.content); } }, [notesQ.data]);
-  useEffect(() => {
-    if (!initialized.current) return;
-    const timer = setTimeout(() => update.mutate({ data: { content } }, { onSuccess: () => qc.invalidateQueries({ queryKey: getGetNotesQueryKey() }) }), 600);
-    return () => clearTimeout(timer);
-  }, [content]);
-  const save = () => update.mutate({ data: { content } }, { onSuccess: () => qc.invalidateQueries({ queryKey: getGetNotesQueryKey() }) });
-  if (notesQ.isLoading) return <LoadingState label="Finding your notes…" />;
-  if (notesQ.isError) return <ErrorState label="Could not open notes." retry={() => notesQ.refetch()} />;
-  return <div className="mx-auto max-w-6xl p-4 md:p-8"><div className="mb-8 flex flex-wrap items-end justify-between gap-4 fade-up"><div><div className="mb-2 flex items-center gap-2 text-xs text-[hsl(var(--muted-foreground))]"><BookOpen size={14} className="text-[hsl(var(--primary))]" /> a page for the in-between thoughts</div><h1 className="studio-title text-4xl font-bold">Notes<span className="text-[hsl(var(--primary))]">.</span></h1><p className="mt-2 text-sm text-[hsl(var(--muted-foreground))]">Keep the thread. Capture what you learn.</p></div><div className="flex items-center gap-3"><span data-testid="status-notes-save" className="text-[10px] text-[hsl(var(--muted-foreground))]">{update.isPending ? 'Auto-saving…' : 'Auto-saved'}</span><button data-testid="button-save-notes" onClick={save} disabled={update.isPending} className="button-primary flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-bold"><Save size={15} />{update.isPending ? 'Saving…' : 'Save notes'}</button></div></div><div className="grid gap-5 lg:grid-cols-[minmax(0,1.15fr)_minmax(260px,.85fr)]"><div className="surface min-h-[560px] overflow-hidden rounded-2xl fade-up"><div className="flex items-center gap-2 border-b border-[hsl(var(--border))] px-5 py-3 text-xs text-[hsl(var(--muted-foreground))]"><Hash size={14} className="text-[hsl(var(--primary))]" /> scratchpad.md <span className="ml-auto code-text text-[10px]">{notesQ.data?.updatedAt ? `updated ${new Date(notesQ.data.updatedAt).toLocaleDateString()}` : 'local draft'}</span></div><textarea data-testid="textarea-notes" value={content} onChange={e => setContent(e.target.value)} placeholder="# Something worth remembering\n\nUse markdown to keep your ideas close…" className="code-text min-h-[500px] w-full resize-none bg-transparent p-5 text-sm leading-[1.8] outline-none placeholder:text-[hsl(var(--muted-foreground))]" /></div><div className="surface rounded-2xl p-6 fade-up"><div className="mb-5 flex items-center gap-2 text-sm font-bold"><WandSparkles size={16} className="text-[hsl(var(--primary))]" /> Writing cues</div><div className="space-y-4 text-sm leading-relaxed text-[hsl(var(--muted-foreground))]"><p><strong className="text-[hsl(var(--foreground))]"># Headings</strong><br />Give an idea a place to land.</p><p><strong className="text-[hsl(var(--foreground))]">`code`</strong><br />Keep the tiny details you will need later.</p><p><strong className="text-[hsl(var(--foreground))]">- Lists</strong><br />Turn the fog into a next step.</p></div><div className="mt-10 rounded-xl border border-[hsl(var(--primary))]/15 bg-[hsl(var(--primary))]/5 p-4 text-xs leading-relaxed text-[hsl(var(--muted-foreground))]">Your notes persist with pyDE. Come back when the idea is ready.</div></div></div></div>;
-}
-
 function SnippetsPage() {
   const qc = useQueryClient();
   const [, setLocation] = useLocation();
@@ -231,6 +283,52 @@ function SnippetCard({ snippet, index, copied, onCopy, onLoad, onDelete }: { sni
   return <article data-testid={`card-snippet-${snippet.id}`} className="surface group rounded-2xl p-4 transition hover:-translate-y-0.5 hover:border-[hsl(var(--primary))]/30 fade-up" style={{ animationDelay: `${index * 50}ms` }}><div className="mb-3 flex items-start justify-between gap-3"><div><div className="mb-2 flex items-center gap-2"><span className="rounded-md bg-[hsl(var(--accent))]/10 px-2 py-1 text-[10px] font-bold uppercase tracking-wider text-[hsl(var(--accent))]">{snippet.category}</span>{snippet.isCustom && <span className="text-[10px] text-[hsl(var(--muted-foreground))]">custom</span>}</div><h2 className="studio-title text-lg font-bold">{snippet.title}</h2></div><IconButton label={`Copy ${snippet.title}`} onClick={onCopy} className="button-soft text-[hsl(var(--muted-foreground))]">{copied ? <Check size={15} className="text-[hsl(var(--accent))]" /> : <Copy size={15} />}</IconButton></div><pre className="code-text scrollbar-thin max-h-44 overflow-auto whitespace-pre-wrap rounded-xl bg-[#17101e] p-3 text-[11px] leading-relaxed text-[#d6c8b8]">{snippet.code}</pre>{snippet.notes && <p className="mt-3 text-xs leading-relaxed text-[hsl(var(--muted-foreground))]">{snippet.notes}</p>}<div className="mt-4 flex items-center justify-between"><button data-testid={`button-load-snippet-${snippet.id}`} onClick={onLoad} className="button-primary flex items-center gap-1.5 rounded-lg px-3 py-2 text-[10px] font-bold"><Play size={12} fill="currentColor" /> Load into editor</button>{snippet.isCustom && <button data-testid={`button-delete-snippet-${snippet.id}`} onClick={onDelete} className="flex items-center gap-1 text-[10px] text-[hsl(var(--muted-foreground))] opacity-0 transition group-hover:opacity-100 hover:text-[hsl(var(--destructive))]"><Trash2 size={12} /> Remove</button>}</div></article>;
 }
 
-function Router() { return <ErrorBoundary resetKey={location.pathname}><AppShell><Switch><Route path="/" component={Workspace} /><Route path="/notes" component={NotesPage} /><Route path="/snippets" component={SnippetsPage} /><Route component={NotFound} /></Switch></AppShell></ErrorBoundary>; }
-function App() { return <QueryClientProvider client={queryClient}><Router /></QueryClientProvider>; }
+function SignInPage() {
+  return <div className="flex min-h-[100dvh] items-center justify-center bg-[hsl(var(--background))] px-4"><SignIn routing="path" path={`${basePath}/sign-in`} signUpUrl={`${basePath}/sign-up`} forceRedirectUrl={`${basePath}/notes`} /></div>;
+}
+
+function SignUpPage() {
+  return <div className="flex min-h-[100dvh] items-center justify-center bg-[hsl(var(--background))] px-4"><SignUp routing="path" path={`${basePath}/sign-up`} signInUrl={`${basePath}/sign-in`} forceRedirectUrl={`${basePath}/notes`} /></div>;
+}
+
+function ClerkQueryClientCacheInvalidator() {
+  const { addListener } = useClerk();
+  const qc = useQueryClient();
+  const previousUserId = useRef<string | null | undefined>(undefined);
+  useEffect(() => addListener(({ user }) => {
+    const userId = user?.id ?? null;
+    if (previousUserId.current !== undefined && previousUserId.current !== userId) qc.clear();
+    previousUserId.current = userId;
+  }), [addListener, qc]);
+  return null;
+}
+
+function ApplicationRoutes() {
+  return <Switch>
+    <Route path="/sign-in/*?" component={SignInPage} />
+    <Route path="/sign-up/*?" component={SignUpPage} />
+    <Route component={() => <ErrorBoundary resetKey={location.pathname}><AppShell><Switch><Route path="/" component={Workspace} /><Route path="/notes" component={NotesPage} /><Route path="/snippets" component={SnippetsPage} /><Route component={NotFound} /></Switch></AppShell></ErrorBoundary>} />
+  </Switch>;
+}
+
+function ClerkApplication() {
+  const [, setLocation] = useLocation();
+  if (!clerkPubKey) throw new Error('Missing VITE_CLERK_PUBLISHABLE_KEY.');
+  return <ClerkProvider
+    publishableKey={clerkPubKey}
+    proxyUrl={clerkProxyUrl}
+    routerPush={path => setLocation(stripBase(path))}
+    routerReplace={path => setLocation(stripBase(path))}
+    appearance={clerkAppearance}
+  >
+    <QueryClientProvider client={queryClient}>
+      <ClerkQueryClientCacheInvalidator />
+      <ApplicationRoutes />
+    </QueryClientProvider>
+  </ClerkProvider>;
+}
+
+function App() {
+  return <WouterRouter base={basePath}><ClerkApplication /></WouterRouter>;
+}
 export default App;

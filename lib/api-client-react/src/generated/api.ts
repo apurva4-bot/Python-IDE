@@ -36,7 +36,14 @@ import type {
   ListSnippetsParams,
   NotFoundResponse,
   Note,
+  NoteAttachment,
+  NoteAttachmentInput,
+  NoteAttachmentUpload,
+  NoteAttachmentUploadInput,
   NoteInput,
+  NoteItem,
+  NoteItemInput,
+  NoteItemUpdate,
   PackageActionResult,
   PackageInfo,
   PackageInput,
@@ -1748,6 +1755,673 @@ export const useUpdateNotes = <TError = ErrorType<unknown>,
       > => {
       return useMutation(getUpdateNotesMutationOptions(options));
     }
+
+export const getListNoteItemsUrl = () => {
+
+
+
+
+  return `/api/notes/items`
+}
+
+/**
+ * @summary List saved notes
+ */
+export const listNoteItems = async ( options?: Parameters<typeof customFetch>[1]): Promise<NoteItem[]> => {
+
+  return customFetch<NoteItem[]>(getListNoteItemsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListNoteItemsQueryKey = () => {
+    return [
+    `/api/notes/items`
+    ] as const;
+    }
+
+
+export const getListNoteItemsQueryOptions = <TData = Awaited<ReturnType<typeof listNoteItems>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listNoteItems>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListNoteItemsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listNoteItems>>> = ({ signal }) => listNoteItems({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listNoteItems>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListNoteItemsQueryResult = NonNullable<Awaited<ReturnType<typeof listNoteItems>>>
+export type ListNoteItemsQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary List saved notes
+ */
+
+export function useListNoteItems<TData = Awaited<ReturnType<typeof listNoteItems>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listNoteItems>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListNoteItemsQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getCreateNoteItemUrl = () => {
+
+
+
+
+  return `/api/notes/items`
+}
+
+/**
+ * @summary Create a saved note
+ */
+export const createNoteItem = async (noteItemInput: NoteItemInput, options?: Parameters<typeof customFetch>[1]): Promise<NoteItem> => {
+
+  return customFetch<NoteItem>(getCreateNoteItemUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(noteItemInput)
+  }
+);}
+
+
+
+
+
+export const getCreateNoteItemMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createNoteItem>>, TError,{data: BodyType<NoteItemInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createNoteItem>>, TError,{data: BodyType<NoteItemInput>}, TContext> => {
+
+const mutationKey = ['createNoteItem'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createNoteItem>>, {data: BodyType<NoteItemInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  createNoteItem(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateNoteItemMutationResult = NonNullable<Awaited<ReturnType<typeof createNoteItem>>>
+    export type CreateNoteItemMutationBody = BodyType<NoteItemInput>
+    export type CreateNoteItemMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Create a saved note
+ */
+export const useCreateNoteItem = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createNoteItem>>, TError,{data: BodyType<NoteItemInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof createNoteItem>>,
+        TError,
+        {data: BodyType<NoteItemInput>},
+        TContext
+      > => {
+      return useMutation(getCreateNoteItemMutationOptions(options));
+    }
+
+export const getUpdateNoteItemUrl = (id: string,) => {
+
+
+
+
+  return `/api/notes/items/${id}`
+}
+
+/**
+ * @summary Update a saved note
+ */
+export const updateNoteItem = async (id: string,
+    noteItemUpdate: NoteItemUpdate, options?: Parameters<typeof customFetch>[1]): Promise<NoteItem> => {
+
+  return customFetch<NoteItem>(getUpdateNoteItemUrl(id),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(noteItemUpdate)
+  }
+);}
+
+
+
+
+
+export const getUpdateNoteItemMutationOptions = <TError = ErrorType<NotFoundResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateNoteItem>>, TError,{id: string;data: BodyType<NoteItemUpdate>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateNoteItem>>, TError,{id: string;data: BodyType<NoteItemUpdate>}, TContext> => {
+
+const mutationKey = ['updateNoteItem'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateNoteItem>>, {id: string;data: BodyType<NoteItemUpdate>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  updateNoteItem(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateNoteItemMutationResult = NonNullable<Awaited<ReturnType<typeof updateNoteItem>>>
+    export type UpdateNoteItemMutationBody = BodyType<NoteItemUpdate>
+    export type UpdateNoteItemMutationError = ErrorType<NotFoundResponse>
+
+    /**
+ * @summary Update a saved note
+ */
+export const useUpdateNoteItem = <TError = ErrorType<NotFoundResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateNoteItem>>, TError,{id: string;data: BodyType<NoteItemUpdate>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof updateNoteItem>>,
+        TError,
+        {id: string;data: BodyType<NoteItemUpdate>},
+        TContext
+      > => {
+      return useMutation(getUpdateNoteItemMutationOptions(options));
+    }
+
+export const getDeleteNoteItemUrl = (id: string,) => {
+
+
+
+
+  return `/api/notes/items/${id}`
+}
+
+/**
+ * @summary Delete a saved note
+ */
+export const deleteNoteItem = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<void> => {
+
+  return customFetch<void>(getDeleteNoteItemUrl(id),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getDeleteNoteItemMutationOptions = <TError = ErrorType<NotFoundResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteNoteItem>>, TError,{id: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteNoteItem>>, TError,{id: string}, TContext> => {
+
+const mutationKey = ['deleteNoteItem'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteNoteItem>>, {id: string}> = (props) => {
+          const {id} = props ?? {};
+
+          return  deleteNoteItem(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteNoteItemMutationResult = NonNullable<Awaited<ReturnType<typeof deleteNoteItem>>>
+
+    export type DeleteNoteItemMutationError = ErrorType<NotFoundResponse>
+
+    /**
+ * @summary Delete a saved note
+ */
+export const useDeleteNoteItem = <TError = ErrorType<NotFoundResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteNoteItem>>, TError,{id: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof deleteNoteItem>>,
+        TError,
+        {id: string},
+        TContext
+      > => {
+      return useMutation(getDeleteNoteItemMutationOptions(options));
+    }
+
+export const getListNoteAttachmentsUrl = (noteId: string,) => {
+
+
+
+
+  return `/api/notes/items/${noteId}/attachments`
+}
+
+/**
+ * @summary List note attachments
+ */
+export const listNoteAttachments = async (noteId: string, options?: Parameters<typeof customFetch>[1]): Promise<NoteAttachment[]> => {
+
+  return customFetch<NoteAttachment[]>(getListNoteAttachmentsUrl(noteId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListNoteAttachmentsQueryKey = (noteId: string,) => {
+    return [
+    `/api/notes/items/${noteId}/attachments`
+    ] as const;
+    }
+
+
+export const getListNoteAttachmentsQueryOptions = <TData = Awaited<ReturnType<typeof listNoteAttachments>>, TError = ErrorType<unknown>>(noteId: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listNoteAttachments>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListNoteAttachmentsQueryKey(noteId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listNoteAttachments>>> = ({ signal }) => listNoteAttachments(noteId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: noteId !== null && noteId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listNoteAttachments>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListNoteAttachmentsQueryResult = NonNullable<Awaited<ReturnType<typeof listNoteAttachments>>>
+export type ListNoteAttachmentsQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary List note attachments
+ */
+
+export function useListNoteAttachments<TData = Awaited<ReturnType<typeof listNoteAttachments>>, TError = ErrorType<unknown>>(
+ noteId: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listNoteAttachments>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListNoteAttachmentsQueryOptions(noteId,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getCreateNoteAttachmentUrl = (noteId: string,) => {
+
+
+
+
+  return `/api/notes/items/${noteId}/attachments`
+}
+
+/**
+ * @summary Save attachment metadata after upload or link creation
+ */
+export const createNoteAttachment = async (noteId: string,
+    noteAttachmentInput: NoteAttachmentInput, options?: Parameters<typeof customFetch>[1]): Promise<NoteAttachment> => {
+
+  return customFetch<NoteAttachment>(getCreateNoteAttachmentUrl(noteId),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(noteAttachmentInput)
+  }
+);}
+
+
+
+
+
+export const getCreateNoteAttachmentMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createNoteAttachment>>, TError,{noteId: string;data: BodyType<NoteAttachmentInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createNoteAttachment>>, TError,{noteId: string;data: BodyType<NoteAttachmentInput>}, TContext> => {
+
+const mutationKey = ['createNoteAttachment'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createNoteAttachment>>, {noteId: string;data: BodyType<NoteAttachmentInput>}> = (props) => {
+          const {noteId,data} = props ?? {};
+
+          return  createNoteAttachment(noteId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateNoteAttachmentMutationResult = NonNullable<Awaited<ReturnType<typeof createNoteAttachment>>>
+    export type CreateNoteAttachmentMutationBody = BodyType<NoteAttachmentInput>
+    export type CreateNoteAttachmentMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Save attachment metadata after upload or link creation
+ */
+export const useCreateNoteAttachment = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createNoteAttachment>>, TError,{noteId: string;data: BodyType<NoteAttachmentInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof createNoteAttachment>>,
+        TError,
+        {noteId: string;data: BodyType<NoteAttachmentInput>},
+        TContext
+      > => {
+      return useMutation(getCreateNoteAttachmentMutationOptions(options));
+    }
+
+export const getRequestNoteAttachmentUploadUrl = (noteId: string,) => {
+
+
+
+
+  return `/api/notes/items/${noteId}/attachments/upload-url`
+}
+
+/**
+ * @summary Request a private upload URL for a note attachment
+ */
+export const requestNoteAttachmentUpload = async (noteId: string,
+    noteAttachmentUploadInput: NoteAttachmentUploadInput, options?: Parameters<typeof customFetch>[1]): Promise<NoteAttachmentUpload> => {
+
+  return customFetch<NoteAttachmentUpload>(getRequestNoteAttachmentUploadUrl(noteId),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(noteAttachmentUploadInput)
+  }
+);}
+
+
+
+
+
+export const getRequestNoteAttachmentUploadMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof requestNoteAttachmentUpload>>, TError,{noteId: string;data: BodyType<NoteAttachmentUploadInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof requestNoteAttachmentUpload>>, TError,{noteId: string;data: BodyType<NoteAttachmentUploadInput>}, TContext> => {
+
+const mutationKey = ['requestNoteAttachmentUpload'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof requestNoteAttachmentUpload>>, {noteId: string;data: BodyType<NoteAttachmentUploadInput>}> = (props) => {
+          const {noteId,data} = props ?? {};
+
+          return  requestNoteAttachmentUpload(noteId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RequestNoteAttachmentUploadMutationResult = NonNullable<Awaited<ReturnType<typeof requestNoteAttachmentUpload>>>
+    export type RequestNoteAttachmentUploadMutationBody = BodyType<NoteAttachmentUploadInput>
+    export type RequestNoteAttachmentUploadMutationError = ErrorType<void>
+
+    /**
+ * @summary Request a private upload URL for a note attachment
+ */
+export const useRequestNoteAttachmentUpload = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof requestNoteAttachmentUpload>>, TError,{noteId: string;data: BodyType<NoteAttachmentUploadInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof requestNoteAttachmentUpload>>,
+        TError,
+        {noteId: string;data: BodyType<NoteAttachmentUploadInput>},
+        TContext
+      > => {
+      return useMutation(getRequestNoteAttachmentUploadMutationOptions(options));
+    }
+
+export const getDeleteNoteAttachmentUrl = (noteId: string,
+    attachmentId: string,) => {
+
+
+
+
+  return `/api/notes/items/${noteId}/attachments/${attachmentId}`
+}
+
+/**
+ * @summary Delete note attachment metadata
+ */
+export const deleteNoteAttachment = async (noteId: string,
+    attachmentId: string, options?: Parameters<typeof customFetch>[1]): Promise<void> => {
+
+  return customFetch<void>(getDeleteNoteAttachmentUrl(noteId,attachmentId),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getDeleteNoteAttachmentMutationOptions = <TError = ErrorType<NotFoundResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteNoteAttachment>>, TError,{noteId: string;attachmentId: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteNoteAttachment>>, TError,{noteId: string;attachmentId: string}, TContext> => {
+
+const mutationKey = ['deleteNoteAttachment'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteNoteAttachment>>, {noteId: string;attachmentId: string}> = (props) => {
+          const {noteId,attachmentId} = props ?? {};
+
+          return  deleteNoteAttachment(noteId,attachmentId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteNoteAttachmentMutationResult = NonNullable<Awaited<ReturnType<typeof deleteNoteAttachment>>>
+
+    export type DeleteNoteAttachmentMutationError = ErrorType<NotFoundResponse>
+
+    /**
+ * @summary Delete note attachment metadata
+ */
+export const useDeleteNoteAttachment = <TError = ErrorType<NotFoundResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteNoteAttachment>>, TError,{noteId: string;attachmentId: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof deleteNoteAttachment>>,
+        TError,
+        {noteId: string;attachmentId: string},
+        TContext
+      > => {
+      return useMutation(getDeleteNoteAttachmentMutationOptions(options));
+    }
+
+export const getGetNoteAttachmentFileUrl = (noteId: string,
+    attachmentId: string,) => {
+
+
+
+
+  return `/api/notes/items/${noteId}/attachments/${attachmentId}/file`
+}
+
+/**
+ * @summary Stream a private uploaded note attachment
+ */
+export const getNoteAttachmentFile = async (noteId: string,
+    attachmentId: string, options?: Parameters<typeof customFetch>[1]): Promise<Blob> => {
+
+  return customFetch<Blob>(getGetNoteAttachmentFileUrl(noteId,attachmentId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetNoteAttachmentFileQueryKey = (noteId: string,
+    attachmentId: string,) => {
+    return [
+    `/api/notes/items/${noteId}/attachments/${attachmentId}/file`
+    ] as const;
+    }
+
+
+export const getGetNoteAttachmentFileQueryOptions = <TData = Awaited<ReturnType<typeof getNoteAttachmentFile>>, TError = ErrorType<void | NotFoundResponse>>(noteId: string,
+    attachmentId: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getNoteAttachmentFile>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetNoteAttachmentFileQueryKey(noteId,attachmentId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getNoteAttachmentFile>>> = ({ signal }) => getNoteAttachmentFile(noteId,attachmentId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: noteId !== null && noteId !== undefined && attachmentId !== null && attachmentId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getNoteAttachmentFile>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetNoteAttachmentFileQueryResult = NonNullable<Awaited<ReturnType<typeof getNoteAttachmentFile>>>
+export type GetNoteAttachmentFileQueryError = ErrorType<void | NotFoundResponse>
+
+
+/**
+ * @summary Stream a private uploaded note attachment
+ */
+
+export function useGetNoteAttachmentFile<TData = Awaited<ReturnType<typeof getNoteAttachmentFile>>, TError = ErrorType<void | NotFoundResponse>>(
+ noteId: string,
+    attachmentId: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getNoteAttachmentFile>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetNoteAttachmentFileQueryOptions(noteId,attachmentId,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 
 export const getListSnippetsUrl = (params?: ListSnippetsParams,) => {
   const normalizedParams = new URLSearchParams();

@@ -370,6 +370,176 @@ export const UpdateNotesResponse = zod.object({
 
 
 /**
+ * @summary List saved notes
+ */
+export const ListNoteItemsResponseItem = zod.object({
+  "id": zod.string(),
+  "title": zod.string(),
+  "content": zod.string(),
+  "updatedAt": zod.coerce.date()
+})
+export const ListNoteItemsResponse = zod.array(ListNoteItemsResponseItem)
+
+
+/**
+ * @summary Create a saved note
+ */
+export const createNoteItemBodyTitleMax = 160;
+
+
+
+export const CreateNoteItemBody = zod.object({
+  "title": zod.string().min(1).max(createNoteItemBodyTitleMax),
+  "content": zod.string()
+})
+
+export const CreateNoteItemResponse = zod.object({
+  "id": zod.string(),
+  "title": zod.string(),
+  "content": zod.string(),
+  "updatedAt": zod.coerce.date()
+})
+
+
+/**
+ * @summary Update a saved note
+ */
+export const UpdateNoteItemParams = zod.object({
+  "id": zod.coerce.string()
+})
+
+export const updateNoteItemBodyTitleMax = 160;
+
+
+
+export const UpdateNoteItemBody = zod.object({
+  "title": zod.string().min(1).max(updateNoteItemBodyTitleMax).optional(),
+  "content": zod.string().optional()
+})
+
+export const UpdateNoteItemResponse = zod.object({
+  "id": zod.string(),
+  "title": zod.string(),
+  "content": zod.string(),
+  "updatedAt": zod.coerce.date()
+})
+
+
+/**
+ * @summary Delete a saved note
+ */
+export const DeleteNoteItemParams = zod.object({
+  "id": zod.coerce.string()
+})
+
+export const DeleteNoteItemResponse = zod.void()
+
+
+/**
+ * @summary List note attachments
+ */
+export const ListNoteAttachmentsParams = zod.object({
+  "noteId": zod.coerce.string()
+})
+
+export const ListNoteAttachmentsResponseItem = zod.object({
+  "id": zod.string(),
+  "noteId": zod.string(),
+  "name": zod.string(),
+  "mimeType": zod.string(),
+  "sizeBytes": zod.number(),
+  "objectPath": zod.string().nullable(),
+  "externalUrl": zod.string().nullable(),
+  "createdAt": zod.coerce.date()
+})
+export const ListNoteAttachmentsResponse = zod.array(ListNoteAttachmentsResponseItem)
+
+
+/**
+ * @summary Save attachment metadata after upload or link creation
+ */
+export const CreateNoteAttachmentParams = zod.object({
+  "noteId": zod.coerce.string()
+})
+
+export const createNoteAttachmentBodyNameMax = 255;
+
+export const createNoteAttachmentBodyMimeTypeMax = 128;
+
+export const createNoteAttachmentBodySizeBytesMin = 0;
+
+
+
+export const CreateNoteAttachmentBody = zod.object({
+  "name": zod.string().min(1).max(createNoteAttachmentBodyNameMax),
+  "mimeType": zod.string().min(1).max(createNoteAttachmentBodyMimeTypeMax),
+  "sizeBytes": zod.number().min(createNoteAttachmentBodySizeBytesMin),
+  "objectPath": zod.string().nullable(),
+  "externalUrl": zod.string().nullable()
+})
+
+export const CreateNoteAttachmentResponse = zod.object({
+  "id": zod.string(),
+  "noteId": zod.string(),
+  "name": zod.string(),
+  "mimeType": zod.string(),
+  "sizeBytes": zod.number(),
+  "objectPath": zod.string().nullable(),
+  "externalUrl": zod.string().nullable(),
+  "createdAt": zod.coerce.date()
+})
+
+
+/**
+ * @summary Request a private upload URL for a note attachment
+ */
+export const RequestNoteAttachmentUploadParams = zod.object({
+  "noteId": zod.coerce.string()
+})
+
+export const requestNoteAttachmentUploadBodyNameMax = 255;
+
+export const requestNoteAttachmentUploadBodySizeMax = 26214400;
+
+export const requestNoteAttachmentUploadBodyContentTypeMax = 128;
+
+
+
+export const RequestNoteAttachmentUploadBody = zod.object({
+  "name": zod.string().min(1).max(requestNoteAttachmentUploadBodyNameMax),
+  "size": zod.number().min(1).max(requestNoteAttachmentUploadBodySizeMax),
+  "contentType": zod.string().min(1).max(requestNoteAttachmentUploadBodyContentTypeMax)
+})
+
+export const RequestNoteAttachmentUploadResponse = zod.object({
+  "uploadURL": zod.string(),
+  "objectPath": zod.string()
+})
+
+
+/**
+ * @summary Delete note attachment metadata
+ */
+export const DeleteNoteAttachmentParams = zod.object({
+  "noteId": zod.coerce.string(),
+  "attachmentId": zod.coerce.string()
+})
+
+export const DeleteNoteAttachmentResponse = zod.void()
+
+
+/**
+ * @summary Stream a private uploaded note attachment
+ */
+export const GetNoteAttachmentFileParams = zod.object({
+  "noteId": zod.coerce.string(),
+  "attachmentId": zod.coerce.string()
+})
+
+export const GetNoteAttachmentFileResponse = zod.unknown()
+
+
+/**
  * @summary List snippets
  */
 export const ListSnippetsQueryParams = zod.object({

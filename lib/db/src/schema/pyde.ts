@@ -1,5 +1,5 @@
 import { createInsertSchema } from "drizzle-zod";
-import { boolean, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import { boolean, integer, text, timestamp, uuid } from "drizzle-orm/pg-core";
 import { z } from "zod/v4";
 import { pgTable } from "drizzle-orm/pg-core";
 
@@ -20,8 +20,21 @@ export const filesTable = pgTable("pyde_files", {
 
 export const notesTable = pgTable("pyde_notes", {
   id: uuid("id").defaultRandom().primaryKey(),
+  title: text("title").notNull().default("Untitled note"),
   content: text("content").notNull().default(""),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow().$onUpdate(() => new Date()),
+});
+
+export const noteAttachmentsTable = pgTable("pyde_note_attachments", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  noteId: uuid("note_id").notNull().references(() => notesTable.id, { onDelete: "cascade" }),
+  ownerId: text("owner_id"),
+  name: text("name").notNull(),
+  mimeType: text("mime_type").notNull(),
+  sizeBytes: integer("size_bytes").notNull().default(0),
+  objectPath: text("object_path"),
+  externalUrl: text("external_url"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
 export const snippetsTable = pgTable("pyde_snippets", {
@@ -36,13 +49,16 @@ export const snippetsTable = pgTable("pyde_snippets", {
 export const insertProjectSchema = createInsertSchema(projectsTable).omit({ id: true, createdAt: true });
 export const insertFileSchema = createInsertSchema(filesTable).omit({ id: true, createdAt: true, updatedAt: true });
 export const insertNoteSchema = createInsertSchema(notesTable).omit({ id: true, updatedAt: true });
+export const insertNoteAttachmentSchema = createInsertSchema(noteAttachmentsTable).omit({ id: true, createdAt: true });
 export const insertSnippetSchema = createInsertSchema(snippetsTable).omit({ id: true });
 
 export type Project = typeof projectsTable.$inferSelect;
 export type File = typeof filesTable.$inferSelect;
 export type Note = typeof notesTable.$inferSelect;
+export type NoteAttachment = typeof noteAttachmentsTable.$inferSelect;
 export type Snippet = typeof snippetsTable.$inferSelect;
 export type InsertProject = z.infer<typeof insertProjectSchema>;
 export type InsertFile = z.infer<typeof insertFileSchema>;
 export type InsertNote = z.infer<typeof insertNoteSchema>;
+export type InsertNoteAttachment = z.infer<typeof insertNoteAttachmentSchema>;
 export type InsertSnippet = z.infer<typeof insertSnippetSchema>;

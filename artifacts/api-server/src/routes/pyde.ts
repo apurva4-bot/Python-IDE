@@ -1,7 +1,14 @@
 import { Router, type IRouter } from "express";
 import { asc, desc, eq, isNull } from "drizzle-orm";
-import { db, filesTable, notesTable, projectsTable, snippetsTable } from "@workspace/db";
+import { getAuth } from "@clerk/express";
+import { db, filesTable, noteAttachmentsTable, notesTable, projectsTable, snippetsTable } from "@workspace/db";
 import {
+  CreateNoteAttachmentBody,
+  CreateNoteAttachmentParams,
+  CreateNoteItemBody,
+  CreateNoteItemResponse,
+  DeleteNoteAttachmentParams,
+  DeleteNoteItemParams,
   CreateFileBody,
   CreateProjectBody,
   CreateSnippetBody,
@@ -11,6 +18,8 @@ import {
   ExecutePythonBody,
   GenerateRequirementsBody,
   FormatPythonBody,
+  ListNoteAttachmentsParams,
+  ListNoteItemsResponse,
   InstallPackageBody,
   InstallRequirementsBody,
   LintPythonBody,
@@ -20,12 +29,17 @@ import {
   PreviewPythonPlotBody,
   RunTerminalCommandBody,
   StopPythonExecutionBody,
+  UpdateNoteItemBody,
+  UpdateNoteItemParams,
   UpdateFileBody,
   UpdateFileParams,
   UpdateNotesBody,
+  RequestNoteAttachmentUploadBody,
+  RequestNoteAttachmentUploadParams,
   UpgradePackageBody,
 } from "@workspace/api-zod";
 import { detectPython, parseTerminalCommand, runPip, runProcess, runPython, stopProcess } from "../lib/python";
+import { createNoteUploadUrl, deleteNoteObject, getNoteObjectFile } from "../lib/note-storage";
 import { writeFile, mkdtemp, readFile, rm, mkdir, readdir, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -221,19 +235,28 @@ router.post("/format", async (req, res): Promise<void> => {
   }
   try {
     const { result } = await runPython(["-m", "black", "--quiet", "-"], parsed.data.code, 10_000);
-    if (result.exitCode === 0 && result.stdout.trim()) {
+    if (result.exitCode === 0) {
       res.json({ code: result.stdout, formatter: "black" });
       return;
     }
     const fallback = await runPython(["-m", "autopep8", "-"], parsed.data.code, 10_000);
-    if (fallback.result.exitCode === 0 && fallback.result.stdout.trim()) {
+    if (fallback.result.exitCode === 0) {
       res.json({ code: fallback.result.stdout, formatter: "autopep8" });
       return;
     }
+    req.log.error({
+      blackExitCode: result.exitCode,
+      autopep8ExitCode: fallback.result.exitCode,
+      blackError: result.stderr,
+      autopep8Error: fallback.result.stderr,
+    }, "Python formatters failed");
+    res.status(503).json({ error: "Neither Black nor autopep8 could format this code." });
+    return;
   } catch (error) {
-    req.log.warn({ err: error }, "Python formatter unavailable");
+    req.log.error({ err: error }, "Python formatter unavailable");
+    res.status(503).json({ error: "Python formatter is not available in the project runtime." });
+    return;
   }
-  res.json({ code: parsed.data.code, formatter: "none" });
 });
 
 router.post("/lint", async (req, res): Promise<void> => {
@@ -243,8 +266,11 @@ router.post("/lint", async (req, res): Promise<void> => {
     return;
   }
   try {
-    const { result } = await runPython(["-m", "pyflakes", "-"], parsed.data.code, 10_000);
-    const issues = result.stderr.split("\n").filter(Boolean).map((line) => {
+    const linter = "import io, json, sys\nfrom pyflakes.api import check\nfrom pyflakes.reporter import Reporter\nmessages, errors = io.StringIO(), io.StringIO()\ncheck(sys.stdin.read(), 'stdin', Reporter(messages, errors))\nprint(json.dumps({'messages': messages.getvalue().splitlines(), 'errors': errors.getvalue().splitlines()}))";
+    const { result } = await runPython(["-c", linter], parsed.data.code, 10_000);
+    if (result.exitCode !== 0) throw new Error(result.stderr || "pyflakes could not inspect this code.");
+    const output = JSON.parse(result.stdout) as { messages: string[]; errors: string[] };
+    const issues = [...output.messages, ...output.errors].filter((line) => /:\d+:\d+:/.test(line)).map((line) => {
       const match = line.match(/stdin:(\d+):(\d+):\s*(.*)/);
       return {
         line: Number(match?.[1] ?? 1),
@@ -255,8 +281,8 @@ router.post("/lint", async (req, res): Promise<void> => {
     });
     res.json(issues);
   } catch (error) {
-    req.log.warn({ err: error }, "Python linter unavailable");
-    res.json([]);
+    req.log.error({ err: error }, "Python linter unavailable");
+    res.status(503).json({ error: "pyflakes is not available in the project runtime." });
   }
 });
 
@@ -447,6 +473,250 @@ router.post("/plot/preview", async (req, res): Promise<void> => {
 router.get("/notes", async (_req, res): Promise<void> => {
   const [note] = await db.select().from(notesTable).orderBy(desc(notesTable.updatedAt)).limit(1);
   res.json(note ?? { id: "00000000-0000-0000-0000-000000000000", content: "", updatedAt: new Date() });
+});
+
+router.get("/notes/items", async (_req, res): Promise<void> => {
+  const notes = await db.select().from(notesTable).orderBy(desc(notesTable.updatedAt));
+  res.json(ListNoteItemsResponse.parse(notes));
+});
+
+router.post("/notes/items", async (req, res): Promise<void> => {
+  const parsed = CreateNoteItemBody.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.message });
+    return;
+  }
+  const [note] = await db.insert(notesTable).values(parsed.data).returning();
+  res.status(201).json(CreateNoteItemResponse.parse(note));
+});
+
+router.patch("/notes/items/:id", async (req, res): Promise<void> => {
+  const params = UpdateNoteItemParams.safeParse(req.params);
+  const parsed = UpdateNoteItemBody.safeParse(req.body);
+  if (!params.success || !parsed.success || !Object.keys(parsed.success ? parsed.data : {}).length) {
+    res.status(400).json({ error: "Provide a valid note id and at least one field to update." });
+    return;
+  }
+  const [note] = await db.update(notesTable)
+    .set({ ...parsed.data, updatedAt: new Date() })
+    .where(eq(notesTable.id, params.data.id))
+    .returning();
+  if (!note) {
+    res.status(404).json({ error: "Note not found." });
+    return;
+  }
+  res.json(CreateNoteItemResponse.parse(note));
+});
+
+router.delete("/notes/items/:id", async (req, res): Promise<void> => {
+  const parsed = DeleteNoteItemParams.safeParse(req.params);
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.message });
+    return;
+  }
+  const [note] = await db.select().from(notesTable).where(eq(notesTable.id, parsed.data.id));
+  if (!note) {
+    res.status(404).json({ error: "Note not found." });
+    return;
+  }
+  const attachments = await db.select().from(noteAttachmentsTable).where(eq(noteAttachmentsTable.noteId, note.id));
+  for (const attachment of attachments) {
+    if (attachment.objectPath) {
+      try {
+        await deleteNoteObject(attachment.objectPath);
+      } catch (error) {
+        req.log.warn({ err: error, attachmentId: attachment.id }, "Could not remove stored note attachment");
+      }
+    }
+  }
+  await db.delete(notesTable).where(eq(notesTable.id, note.id));
+  res.sendStatus(204);
+});
+
+router.get("/notes/items/:noteId/attachments", async (req, res): Promise<void> => {
+  const parsed = ListNoteAttachmentsParams.safeParse(req.params);
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.message });
+    return;
+  }
+  const [note] = await db.select().from(notesTable).where(eq(notesTable.id, parsed.data.noteId));
+  if (!note) {
+    res.status(404).json({ error: "Note not found." });
+    return;
+  }
+  const userId = getAuth(req).userId ?? null;
+  const attachments = await db.select().from(noteAttachmentsTable)
+    .where(eq(noteAttachmentsTable.noteId, note.id))
+    .orderBy(desc(noteAttachmentsTable.createdAt));
+  res.json(attachments.filter((attachment) => !attachment.ownerId || attachment.ownerId === userId));
+});
+
+router.post("/notes/items/:noteId/attachments/upload-url", async (req, res): Promise<void> => {
+  const params = RequestNoteAttachmentUploadParams.safeParse(req.params);
+  const parsed = RequestNoteAttachmentUploadBody.safeParse(req.body);
+  if (!params.success || !parsed.success) {
+    res.status(400).json({ error: "Invalid note id or attachment upload details." });
+    return;
+  }
+  const userId = getAuth(req).userId;
+  if (!userId) {
+    res.status(401).json({ error: "Sign in to upload note attachments." });
+    return;
+  }
+  if (!Number.isInteger(parsed.data.size) || parsed.data.size > 25 * 1024 * 1024) {
+    res.status(400).json({ error: "Attachments must be no larger than 25 MB." });
+    return;
+  }
+  const contentType = parsed.data.contentType.toLowerCase().split(";")[0].trim();
+  const allowedTypes = new Set([
+    "image/jpeg", "image/png", "image/webp",
+    "application/pdf", "application/msword",
+    "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    "text/plain", "application/rtf",
+    "application/vnd.oasis.opendocument.text",
+  ]);
+  if (!allowedTypes.has(contentType) && !contentType.startsWith("audio/")) {
+    res.status(415).json({ error: "Choose a JPEG, PNG, WebP, PDF, Word document, or audio file." });
+    return;
+  }
+  const [note] = await db.select({ id: notesTable.id }).from(notesTable)
+    .where(eq(notesTable.id, params.data.noteId));
+  if (!note) {
+    res.status(404).json({ error: "Note not found." });
+    return;
+  }
+  try {
+    res.json(await createNoteUploadUrl());
+  } catch (error) {
+    req.log.error({ err: error }, "Could not create private note attachment upload URL");
+    res.status(503).json({ error: "Note attachment storage is unavailable." });
+  }
+});
+
+router.post("/notes/items/:noteId/attachments", async (req, res): Promise<void> => {
+  const params = CreateNoteAttachmentParams.safeParse(req.params);
+  const parsed = CreateNoteAttachmentBody.safeParse(req.body);
+  if (!params.success || !parsed.success) {
+    res.status(400).json({ error: "Invalid attachment details." });
+    return;
+  }
+  const [note] = await db.select({ id: notesTable.id }).from(notesTable)
+    .where(eq(notesTable.id, params.data.noteId));
+  if (!note) {
+    res.status(404).json({ error: "Note not found." });
+    return;
+  }
+  const input = parsed.data;
+  if (Number.isInteger(input.sizeBytes) === false || input.sizeBytes < 0
+    || Boolean(input.objectPath) === Boolean(input.externalUrl)) {
+    res.status(400).json({ error: "Choose either one uploaded file or one external URL." });
+    return;
+  }
+  const userId = getAuth(req).userId ?? null;
+  if (input.objectPath && !userId) {
+    res.status(401).json({ error: "Sign in to save uploaded attachments." });
+    return;
+  }
+  if (input.externalUrl) {
+    try {
+      const external = new URL(input.externalUrl);
+      if (!["http:", "https:"].includes(external.protocol)) throw new Error("Unsupported URL protocol");
+    } catch {
+      res.status(400).json({ error: "Enter a valid http or https link." });
+      return;
+    }
+  }
+  if (input.objectPath) {
+    try {
+      const file = await getNoteObjectFile(input.objectPath);
+      const [metadata] = await file.getMetadata();
+      const storedSize = Number(metadata.size ?? -1);
+      const storedType = metadata.contentType?.split(";")[0].trim().toLowerCase();
+      if (storedSize !== input.sizeBytes || storedSize > 25 * 1024 * 1024
+        || (storedType && storedType !== input.mimeType.toLowerCase())) {
+        await deleteNoteObject(input.objectPath);
+        res.status(400).json({ error: "Uploaded file size or type did not match the attachment details." });
+        return;
+      }
+    } catch {
+      res.status(400).json({ error: "Uploaded file could not be found in private storage." });
+      return;
+    }
+  }
+  const [attachment] = await db.insert(noteAttachmentsTable).values({
+    noteId: note.id,
+    ownerId: input.objectPath ? userId : null,
+    name: input.name,
+    mimeType: input.mimeType,
+    sizeBytes: input.sizeBytes,
+    objectPath: input.objectPath,
+    externalUrl: input.externalUrl,
+  }).returning();
+  res.status(201).json(attachment);
+});
+
+router.get("/notes/items/:noteId/attachments/:attachmentId/file", async (req, res): Promise<void> => {
+  const parsed = DeleteNoteAttachmentParams.safeParse(req.params);
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.message });
+    return;
+  }
+  const userId = getAuth(req).userId;
+  if (!userId) {
+    res.status(401).json({ error: "Sign in to view this uploaded file." });
+    return;
+  }
+  const [attachment] = await db.select().from(noteAttachmentsTable)
+    .where(eq(noteAttachmentsTable.id, parsed.data.attachmentId));
+  if (!attachment || attachment.noteId !== parsed.data.noteId
+    || attachment.ownerId !== userId || !attachment.objectPath) {
+    res.status(404).json({ error: "Attachment not found." });
+    return;
+  }
+  try {
+    const file = await getNoteObjectFile(attachment.objectPath);
+    const [metadata] = await file.getMetadata();
+    res.setHeader("Content-Type", metadata.contentType || attachment.mimeType);
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    res.setHeader("Content-Length", String(metadata.size || attachment.sizeBytes));
+    res.setHeader("Content-Disposition", `inline; filename*=UTF-8''${encodeURIComponent(attachment.name)}`);
+    file.createReadStream().on("error", (error) => {
+      req.log.error({ err: error, attachmentId: attachment.id }, "Note attachment stream failed");
+      if (!res.headersSent) res.status(500);
+      res.end();
+    }).pipe(res);
+  } catch (error) {
+    req.log.warn({ err: error, attachmentId: attachment.id }, "Note attachment was not found in storage");
+    res.status(404).json({ error: "Attachment file not found." });
+  }
+});
+
+router.delete("/notes/items/:noteId/attachments/:attachmentId", async (req, res): Promise<void> => {
+  const parsed = DeleteNoteAttachmentParams.safeParse(req.params);
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.message });
+    return;
+  }
+  const [attachment] = await db.select().from(noteAttachmentsTable)
+    .where(eq(noteAttachmentsTable.id, parsed.data.attachmentId));
+  if (!attachment || attachment.noteId !== parsed.data.noteId) {
+    res.status(404).json({ error: "Attachment not found." });
+    return;
+  }
+  const userId = getAuth(req).userId ?? null;
+  if (attachment.ownerId && attachment.ownerId !== userId) {
+    res.status(403).json({ error: "You cannot remove another user's attachment." });
+    return;
+  }
+  if (attachment.objectPath) {
+    try {
+      await deleteNoteObject(attachment.objectPath);
+    } catch (error) {
+      req.log.warn({ err: error, attachmentId: attachment.id }, "Could not remove stored note attachment");
+    }
+  }
+  await db.delete(noteAttachmentsTable).where(eq(noteAttachmentsTable.id, attachment.id));
+  res.sendStatus(204);
 });
 
 router.put("/notes", async (req, res): Promise<void> => {

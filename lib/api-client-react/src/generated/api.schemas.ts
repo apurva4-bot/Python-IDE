@@ -161,6 +161,86 @@ export interface NoteInput {
   content: string;
 }
 
+export interface NoteItem {
+  id: string;
+  title: string;
+  content: string;
+  updatedAt: string;
+}
+
+export interface NoteItemInput {
+  /**
+     * @minLength 1
+     * @maxLength 160
+     */
+  title: string;
+  content: string;
+}
+
+export interface NoteItemUpdate {
+  /**
+     * @minLength 1
+     * @maxLength 160
+     */
+  title?: string;
+  content?: string;
+}
+
+export interface NoteAttachment {
+  id: string;
+  noteId: string;
+  name: string;
+  mimeType: string;
+  sizeBytes: number;
+  /** @nullable */
+  objectPath: string | null;
+  /** @nullable */
+  externalUrl: string | null;
+  createdAt: string;
+}
+
+export interface NoteAttachmentInput {
+  /**
+     * @minLength 1
+     * @maxLength 255
+     */
+  name: string;
+  /**
+     * @minLength 1
+     * @maxLength 128
+     */
+  mimeType: string;
+  /** @minimum 0 */
+  sizeBytes: number;
+  /** @nullable */
+  objectPath: string | null;
+  /** @nullable */
+  externalUrl: string | null;
+}
+
+export interface NoteAttachmentUploadInput {
+  /**
+     * @minLength 1
+     * @maxLength 255
+     */
+  name: string;
+  /**
+     * @minimum 1
+     * @maximum 26214400
+     */
+  size: number;
+  /**
+     * @minLength 1
+     * @maxLength 128
+     */
+  contentType: string;
+}
+
+export interface NoteAttachmentUpload {
+  uploadURL: string;
+  objectPath: string;
+}
+
 export interface Snippet {
   id: string;
   title: string;
