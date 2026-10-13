@@ -1,2 +1,3 @@
 - [Python runtime environment](python-runtime.md) — pyDE uses uv-managed `.pythonlibs`; use `importlib.metadata` and `uv pip`, not `python -m pip`.
 - [Python runtime discovery](python-runtime-discovery.md) — artifact services may need workspace-root resolution before falling back to system Python.
+- [pyDE React resolution](pyde-react-resolution.md) — keep React resolution and Vite's dependency cache local when pyDE needs a different React pair than the workspace.
