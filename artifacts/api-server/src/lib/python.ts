@@ -19,6 +19,8 @@ const candidates = [
   ...workspaceRoots.flatMap((root) => [
     `${root}/.pythonlibs/bin/python`,
     `${root}/.venv/bin/python`,
+    // Windows virtualenv layout
+    `${root}/.venv/Scripts/python.exe`,
   ]),
   "python3",
   "python",
@@ -115,14 +117,33 @@ export async function runPython(
   return { result: await runProcess(interpreter, args, input, timeoutMs, runId), interpreter };
 }
 
+let uvAvailable: boolean | undefined;
+async function hasUv(): Promise<boolean> {
+  if (uvAvailable !== undefined) return uvAvailable;
+  try {
+    uvAvailable = (await runProcess("uv", ["--version"], "", 5_000)).exitCode === 0;
+  } catch {
+    uvAvailable = false;
+  }
+  return uvAvailable;
+}
+
 export async function runPip(
   args: string[],
   input = "",
   timeoutMs = 120_000,
 ): Promise<{ result: ProcessResult; interpreter: string }> {
   const interpreter = await detectPython();
+  if (await hasUv()) {
+    return {
+      result: await runProcess("uv", ["pip", ...args, "--python", interpreter], input, timeoutMs),
+      interpreter,
+    };
+  }
+  // Fallback when uv is not installed (e.g. local Windows setup): use the interpreter's pip.
+  const pipArgs = args[0] === "uninstall" && !args.includes("-y") ? [...args, "-y"] : args;
   return {
-    result: await runProcess("uv", ["pip", ...args, "--python", interpreter], input, timeoutMs),
+    result: await runProcess(interpreter, ["-m", "pip", ...pipArgs], input, timeoutMs),
     interpreter,
   };
 }

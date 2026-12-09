@@ -1,6 +1,11 @@
 import { Router, type IRouter } from "express";
 import { asc, desc, eq, isNull } from "drizzle-orm";
-import { getAuth } from "@clerk/express";
+import { getAuth as clerkGetAuth } from "@clerk/express";
+
+function getAuth(req: Parameters<typeof clerkGetAuth>[0]): { userId: string | null } {
+  if (!process.env.CLERK_SECRET_KEY) return { userId: null };
+  return clerkGetAuth(req);
+}
 import { db, filesTable, noteAttachmentsTable, notesTable, projectsTable, snippetsTable } from "@workspace/db";
 import {
   CreateNoteAttachmentBody,
@@ -407,7 +412,12 @@ router.post("/terminal", async (req, res): Promise<void> => {
     return;
   }
   const startedAt = performance.now();
-  const result = await runProcess(parsedCommand.executable, parsedCommand.args, "", 20_000);
+  // Run against the same interpreter the IDE uses (e.g. the project .venv), not whatever is on PATH.
+  const interpreter = await detectPython();
+  const [command, args] = parsedCommand.executable.startsWith("pip")
+    ? [interpreter, ["-m", "pip", ...parsedCommand.args]]
+    : [interpreter, parsedCommand.args];
+  const result = await runProcess(command, args, "", 20_000);
   res.json({
     stdout: result.stdout,
     stderr: result.stderr,

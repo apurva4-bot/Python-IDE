@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { useUser } from '@clerk/react';
+import { useIsSignedIn } from '@/lib/auth';
 import { useQueryClient } from '@tanstack/react-query';
 import { Link } from 'wouter';
 import {
@@ -125,7 +125,7 @@ function IconAction({ label, onClick, children, className = '', disabled = false
 
 export default function NotesPage() {
   const qc = useQueryClient();
-  const { isSignedIn } = useUser();
+  const isSignedIn = useIsSignedIn();
   const notesQ = useListNoteItems({ query: { queryKey: getListNoteItemsQueryKey() } });
   const notes = notesQ.data ?? [];
   const createNote = useCreateNoteItem();

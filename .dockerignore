@@ -1,0 +1,9 @@
+**/node_modules
+**/dist
+**/.tsbuildinfo
+**/*.tsbuildinfo
+.git
+.venv
+local-db
+screenshots
+attached_assets

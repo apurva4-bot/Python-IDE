@@ -1,7 +1,7 @@
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { QueryClient, QueryClientProvider, useQueryClient } from '@tanstack/react-query';
 import { ClerkProvider, SignIn, SignUp, useClerk } from '@clerk/react';
-import { publishableKeyFromHost } from '@clerk/react/internal';
+import { clerkEnabled, clerkPubKey } from '@/lib/auth';
 import { shadcn } from '@clerk/themes';
 import { Link, Route, Router as WouterRouter, Switch, useLocation } from 'wouter';
 import {
@@ -25,7 +25,6 @@ import NotFound from '@/pages/not-found';
 import './index.css';
 
 const queryClient = new QueryClient();
-const clerkPubKey = publishableKeyFromHost(window.location.hostname, import.meta.env.VITE_CLERK_PUBLISHABLE_KEY);
 const clerkProxyUrl = import.meta.env.VITE_CLERK_PROXY_URL;
 const basePath = import.meta.env.BASE_URL.replace(/\/$/, '');
 const starterCode = `from datetime import datetime
@@ -283,11 +282,17 @@ function SnippetCard({ snippet, index, copied, onCopy, onLoad, onDelete }: { sni
   return <article data-testid={`card-snippet-${snippet.id}`} className="surface group rounded-2xl p-4 transition hover:-translate-y-0.5 hover:border-[hsl(var(--primary))]/30 fade-up" style={{ animationDelay: `${index * 50}ms` }}><div className="mb-3 flex items-start justify-between gap-3"><div><div className="mb-2 flex items-center gap-2"><span className="rounded-md bg-[hsl(var(--accent))]/10 px-2 py-1 text-[10px] font-bold uppercase tracking-wider text-[hsl(var(--accent))]">{snippet.category}</span>{snippet.isCustom && <span className="text-[10px] text-[hsl(var(--muted-foreground))]">custom</span>}</div><h2 className="studio-title text-lg font-bold">{snippet.title}</h2></div><IconButton label={`Copy ${snippet.title}`} onClick={onCopy} className="button-soft text-[hsl(var(--muted-foreground))]">{copied ? <Check size={15} className="text-[hsl(var(--accent))]" /> : <Copy size={15} />}</IconButton></div><pre className="code-text scrollbar-thin max-h-44 overflow-auto whitespace-pre-wrap rounded-xl bg-[#17101e] p-3 text-[11px] leading-relaxed text-[#d6c8b8]">{snippet.code}</pre>{snippet.notes && <p className="mt-3 text-xs leading-relaxed text-[hsl(var(--muted-foreground))]">{snippet.notes}</p>}<div className="mt-4 flex items-center justify-between"><button data-testid={`button-load-snippet-${snippet.id}`} onClick={onLoad} className="button-primary flex items-center gap-1.5 rounded-lg px-3 py-2 text-[10px] font-bold"><Play size={12} fill="currentColor" /> Load into editor</button>{snippet.isCustom && <button data-testid={`button-delete-snippet-${snippet.id}`} onClick={onDelete} className="flex items-center gap-1 text-[10px] text-[hsl(var(--muted-foreground))] opacity-0 transition group-hover:opacity-100 hover:text-[hsl(var(--destructive))]"><Trash2 size={12} /> Remove</button>}</div></article>;
 }
 
+function SignInDisabled() {
+  return <div className="flex min-h-[100dvh] items-center justify-center bg-[hsl(var(--background))] px-4 text-center text-sm text-[hsl(var(--muted-foreground))]">Sign-in is disabled in local mode (no Clerk key configured). <Link href="/" className="ml-1 underline">Back to the editor</Link></div>;
+}
+
 function SignInPage() {
+  if (!clerkEnabled) return <SignInDisabled />;
   return <div className="flex min-h-[100dvh] items-center justify-center bg-[hsl(var(--background))] px-4"><SignIn routing="path" path={`${basePath}/sign-in`} signUpUrl={`${basePath}/sign-up`} forceRedirectUrl={`${basePath}/notes`} /></div>;
 }
 
 function SignUpPage() {
+  if (!clerkEnabled) return <SignInDisabled />;
   return <div className="flex min-h-[100dvh] items-center justify-center bg-[hsl(var(--background))] px-4"><SignUp routing="path" path={`${basePath}/sign-up`} signInUrl={`${basePath}/sign-in`} forceRedirectUrl={`${basePath}/notes`} /></div>;
 }
 
@@ -328,7 +333,13 @@ function ClerkApplication() {
   </ClerkProvider>;
 }
 
+function LocalApplication() {
+  return <QueryClientProvider client={queryClient}>
+    <ApplicationRoutes />
+  </QueryClientProvider>;
+}
+
 function App() {
-  return <WouterRouter base={basePath}><ClerkApplication /></WouterRouter>;
+  return <WouterRouter base={basePath}>{clerkEnabled ? <ClerkApplication /> : <LocalApplication />}</WouterRouter>;
 }
 export default App;

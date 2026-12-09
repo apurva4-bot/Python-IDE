@@ -72,6 +72,10 @@ export default defineConfig({
     strictPort: true,
     host: '0.0.0.0',
     allowedHosts: true,
+    // Local (non-Replit) development: forward API calls to the Express server.
+    proxy: {
+      '/api': `http://127.0.0.1:${process.env.API_PORT ?? '8080'}`,
+    },
     fs: {
       strict: true,
     },

@@ -1,0 +1,7 @@
+{
+  "name": "pyde-local-db",
+  "private": true,
+  "type": "module",
+  "scripts": { "start": "node start-db.mjs" },
+  "dependencies": { "embedded-postgres": "17.12.0-beta.19" }
+}
