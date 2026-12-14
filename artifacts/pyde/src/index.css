@@ -37,6 +37,32 @@
   --sidebar: 25 34% 10%; --sidebar-foreground: 38 39% 91%; --sidebar-border: 25 25% 21%;
   --editor: 24 31% 10%; --editor-foreground: 38 34% 87%; --shadow: 0 18px 55px rgba(19,8,2,.4);
 }
+/* Autumn Light: the same warm autumn look on a cream background. */
+[data-theme="autumn-light"] {
+  color-scheme: light;
+  --background: 36 38% 94%; --foreground: 25 32% 15%; --card: 38 45% 98%; --card-foreground: 25 32% 15%;
+  --card-border: 28 26% 82%; --border: 28 24% 82%; --input: 36 35% 96%;
+  --primary: 22 48% 44%; --primary-foreground: 38 45% 98%; --secondary: 30 32% 89%; --secondary-foreground: 25 28% 22%;
+  --muted: 32 30% 90%; --muted-foreground: 28 16% 40%; --accent: 78 38% 32%; --accent-foreground: 38 45% 98%;
+  --destructive: 7 68% 45%; --destructive-foreground: 38 45% 98%; --ring: 22 48% 44%;
+  --sidebar: 34 38% 92%; --sidebar-foreground: 25 32% 15%; --sidebar-border: 28 24% 80%;
+  --editor: 38 42% 97%; --editor-foreground: 25 30% 18%; --shadow: 0 18px 45px rgba(90,55,30,.12);
+  /* Light replacements for colors hard-coded in the dark design (dark keeps its originals) */
+  --pd-overlay: #5a3a22; --pd-code-bg: rgba(90,58,34,.08);
+  --pd-bg-170f0b: #f9f5f1; --pd-bg-17101e: #f7f0e8; --pd-bg-180f0b: #f9f5f1; --pd-bg-21150f: #f7f1ec;
+  --pd-bg-211710: #f5ede4; --pd-bg-241710: #f7f0ea; --pd-bg-271811: #f6eee7; --pd-bg-291a13: #f3e9df;
+  --pd-bg-38402a: #e4e8dd; --pd-bg-3a241b: #efe2d8; --pd-bg-3a251a: #efe2d8; --pd-bg-b4a66f: #9d8e52; --pd-bg-c58f6e: #b47148;
+  --pd-border-72503b: #d9c3b5; --pd-border-8c6447: #cdb09c; --pd-border-b4a66f: #b0a268; --pd-border-c58f6e: #b57853;
+  --pd-text-a48a73: #8f735a; --pd-text-a88e77: #8d6f56; --pd-text-ad927a: #8a6c51; --pd-text-ad9a86: #7d6852;
+  --pd-text-b79c83: #85664a; --pd-text-c2b47c: #85762f; --pd-text-c58f6e: #a4633b; --pd-text-c6a98e: #7d5a3b;
+  --pd-text-c8b778: #8a7829; --pd-text-d2b89d: #735332; --pd-text-d5a27d: #94562a; --pd-text-d6c8b8: #5f4b34;
+  --pd-text-d7d0c5: #514636; --pd-text-e1e5b8: #5f6521; --pd-text-e4d0bc: #5c3f22; --pd-text-ead7c2: #593c1c; --pd-text-f0e7d8: #3f2f17;
+}
+/* Text without its own color inherits from <body> (dark-theme cream), so set it for light */
+[data-theme="autumn-light"].pyde-shell { color: hsl(var(--foreground)); }
+[data-theme="autumn-light"] .sidebar-wallpaper {
+  background-image: linear-gradient(hsl(var(--sidebar) / .84), hsl(var(--sidebar) / .84)), url('/girls-lockscreen-wallpaper.jpg');
+}
 [data-theme="dark"] { --background: 222 22% 10%; --foreground: 213 25% 92%; --card: 222 20% 14%; --card-foreground: 213 25% 92%; --card-border: 222 17% 24%; --border: 222 17% 24%; --input: 222 17% 19%; --primary: 188 74% 62%; --primary-foreground: 222 28% 10%; --secondary: 222 18% 20%; --secondary-foreground: 213 22% 84%; --muted: 222 18% 18%; --muted-foreground: 214 12% 63%; --accent: 145 52% 60%; --accent-foreground: 222 28% 10%; --destructive: 2 76% 68%; --destructive-foreground: 222 28% 10%; --ring: 188 74% 62%; --sidebar: 223 25% 12%; --sidebar-foreground: 213 25% 92%; --sidebar-border: 222 17% 23%; --editor: 222 25% 12%; --editor-foreground: 213 25% 90%; --shadow: 0 18px 55px rgba(2,8,18,.34); }
 [data-theme="light"] { --background: 36 30% 94%; --foreground: 270 25% 16%; --card: 36 40% 98%; --card-foreground: 270 25% 16%; --card-border: 34 22% 82%; --border: 34 22% 82%; --input: 36 28% 96%; --primary: 278 39% 42%; --primary-foreground: 36 40% 98%; --secondary: 34 27% 88%; --secondary-foreground: 270 25% 21%; --muted: 34 25% 89%; --muted-foreground: 270 12% 45%; --accent: 163 45% 35%; --accent-foreground: 36 40% 98%; --destructive: 4 67% 48%; --destructive-foreground: 36 40% 98%; --ring: 278 39% 42%; --sidebar: 34 30% 91%; --sidebar-foreground: 270 25% 16%; --sidebar-border: 34 22% 80%; --editor: 36 33% 97%; --editor-foreground: 270 25% 19%; --shadow: 0 18px 45px rgba(87,63,37,.11); }
 [data-theme="high-contrast-dark"] { --background: 0 0% 4%; --foreground: 0 0% 98%; --card: 0 0% 8%; --card-foreground: 0 0% 98%; --card-border: 0 0% 40%; --border: 0 0% 40%; --input: 0 0% 12%; --primary: 52 100% 55%; --primary-foreground: 0 0% 3%; --secondary: 0 0% 14%; --secondary-foreground: 0 0% 98%; --muted: 0 0% 13%; --muted-foreground: 0 0% 82%; --accent: 155 100% 58%; --accent-foreground: 0 0% 3%; --destructive: 0 100% 68%; --destructive-foreground: 0 0% 3%; --ring: 52 100% 55%; --sidebar: 0 0% 7%; --sidebar-foreground: 0 0% 98%; --sidebar-border: 0 0% 40%; --editor: 0 0% 5%; --editor-foreground: 0 0% 98%; --shadow: none; }
