@@ -42,7 +42,8 @@ function services(): Service[] {
   }
   if (groq) {
     // Groq counts the reply limit against a small per-minute allowance, so it gets a shorter one.
-    list.push({
+    // It goes second: when one Gemini model is struggling, the other often is too.
+    list.splice(1, 0, {
       name: "Groq", url: process.env.GROQ_BASE_URL ?? "https://api.groq.com/openai/v1", key: groq,
       model: process.env.GROQ_MODEL || "openai/gpt-oss-120b", maxTokens: 3_000,
     });
@@ -187,6 +188,7 @@ router.post("/assistant", async (req, res): Promise<void> => {
   let shownFrom = -1; // which attempt the text on screen came from
   let sawLimit = false;
   let sawBadKey = false;
+  const failed: string[] = [];
   try {
     // Free services sometimes go silent or stop mid-answer, so those count as failures too.
     // After one round, the ones that failed that way get a second try with the whole answer sent at once, which can't break off halfway.
@@ -199,12 +201,14 @@ router.post("/assistant", async (req, res): Promise<void> => {
         send({ text });
       });
       if (result.end) {
-        send(result.end);
+        // Which models were tried, so a backup that never works can be noticed.
+        send({ ...result.end, model: service.model, failed });
         res.end();
         return;
       }
       if (abort.signal.aborted) break;
       req.log.warn({ service: service.name, model: service.model, status: result.status, detail: result.detail }, "Assistant service failed");
+      failed.push(`${service.model}: ${result.status ?? "no full answer"}`);
       if (result.status === 429) sawLimit = true;
       else if (result.status === 401 || result.status === 403 || (result.status === 400 && /api.?key/i.test(result.detail))) sawBadKey = true;
       else if (retry) queue.push({ service, retry: false });
