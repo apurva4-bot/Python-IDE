@@ -12,7 +12,6 @@ type PythonEditorProps = {
   value: string;
   onChange: (value: string) => void;
   placeholder?: string;
-  minHeight?: number;
 };
 
 const editorTheme = EditorView.theme({
@@ -53,7 +52,7 @@ const codeColors = HighlightStyle.define([
   { tag: t.invalid, color: "hsl(var(--destructive))" },
 ]);
 
-export function PythonEditor({ value, onChange, placeholder, minHeight = 430 }: PythonEditorProps) {
+export function PythonEditor({ value, onChange, placeholder }: PythonEditorProps) {
   const hostRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<EditorView | null>(null);
   const onChangeRef = useRef(onChange);
@@ -118,8 +117,7 @@ export function PythonEditor({ value, onChange, placeholder, minHeight = 430 }: 
       ref={hostRef}
       data-testid="code-editor"
       aria-label={placeholder ?? "Python code editor"}
-      className="min-h-0 flex-1 overflow-hidden"
-      style={{ minHeight }}
+      className="h-full overflow-hidden"
     />
   );
 }

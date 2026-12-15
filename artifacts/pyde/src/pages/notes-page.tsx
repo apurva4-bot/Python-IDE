@@ -5,7 +5,7 @@ import { apiOrigin } from '@/lib/api-origin';
 import { useQueryClient } from '@tanstack/react-query';
 import { Link } from 'wouter';
 import {
-  AlertCircle, ArrowUpRight, Bold, Check, CheckSquare, ChevronRight, Clock3,
+  AlertCircle, ArrowUpRight, Bold, Check, CheckSquare, ChevronDown, ChevronRight, Clock3,
   Code2, Download, Eye, File, FileImage, FilePlus2, FileText,
   Headphones, Heading2, Italic, Link2, List, ListOrdered, LoaderCircle,
   Palette, Plus, Search, Strikethrough, Trash2, Underline, X,
@@ -125,6 +125,8 @@ function IconAction({ label, onClick, children, className = '', disabled = false
     className={`inline-flex h-9 w-9 items-center justify-center rounded-xl text-[color:var(--pd-text-ad9a86,#ad9a86)] transition hover:bg-[color:var(--pd-overlay,#fff)]/[.06] hover:text-[color:var(--pd-text-f0e7d8,#f0e7d8)] disabled:opacity-40 ${className}`}>{children}</button>;
 }
 
+const TOOLS_KEY = 'pyde:note-tools';
+
 export default function NotesPage() {
   const qc = useQueryClient();
   const canAttach = useCanAttachFiles();
@@ -147,7 +149,14 @@ export default function NotesPage() {
   const [linkUrl, setLinkUrl] = useState('');
   const [uploading, setUploading] = useState(false);
   const [pendingDelete, setPendingDelete] = useState(false);
+  const [toolsOpen, setToolsOpen] = useState(() => { try { return localStorage.getItem(TOOLS_KEY) !== 'closed'; } catch { return true; } });
+  const toggleTools = () => {
+    try { localStorage.setItem(TOOLS_KEY, toolsOpen ? 'closed' : 'open'); } catch { /* storage unavailable */ }
+    setToolsOpen(!toolsOpen);
+  };
+  const wordCount = bodyText.trim() ? bodyText.trim().split(/\s+/).length : 0;
   const editorRef = useRef<HTMLDivElement>(null);
+  const pageRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const activeNote = notes.find(note => note.id === selectedId);
   const initializedId = useRef('');
@@ -182,6 +191,7 @@ export default function NotesPage() {
     savedValues.current = { id: activeNote.id, title: activeNote.title, content };
     setSaveState('saved');
     setPendingDelete(false);
+    pageRef.current?.scrollTo(0, 0);
   }, [activeNote]);
 
   const commitPendingSave = (expectedId?: string, updateStatus = true) => {
@@ -371,9 +381,9 @@ export default function NotesPage() {
     ? safeHref(attachment.externalUrl)
     : attachment.objectPath ? `${apiOrigin}/api/notes/items/${encodeURIComponent(attachment.noteId)}/attachments/${encodeURIComponent(attachment.id)}/file` : null;
 
-  return <div className="min-h-[calc(100dvh-62px)] p-4 md:p-7">
-    <div className="mx-auto max-w-[1450px]">
-      <header className="mb-6 flex flex-wrap items-end justify-between gap-4 fade-up">
+  return <div className="panel-page flex min-h-[calc(100dvh-62px)] flex-col p-4 md:p-6">
+    <div className="mx-auto flex min-h-0 w-full max-w-[1450px] flex-1 flex-col">
+      <header className="mb-5 flex shrink-0 flex-wrap items-end justify-between gap-4 fade-up">
         <div>
           <div className="mb-2 flex items-center gap-2 text-[11px] uppercase tracking-[.16em] text-[hsl(var(--muted-foreground))]"><BookOpenMark /> personal reference</div>
           <h1 className="studio-title text-3xl font-bold tracking-tight md:text-[38px]">A place to <span className="text-[hsl(var(--primary))]">keep things.</span></h1>
@@ -385,8 +395,8 @@ export default function NotesPage() {
         </div>
       </header>
 
-      <div className="grid min-h-[600px] items-stretch gap-4 xl:grid-cols-[250px_minmax(0,1fr)_320px]">
-        <aside className="surface flex min-h-[250px] flex-col overflow-hidden rounded-2xl xl:min-h-[650px] fade-up">
+      <div className="grid min-h-0 flex-1 items-stretch gap-4 xl:grid-cols-[250px_minmax(0,1fr)_320px] xl:grid-rows-[minmax(0,1fr)]">
+        <aside className="surface flex max-h-[420px] min-h-[250px] flex-col overflow-hidden rounded-2xl xl:max-h-none xl:min-h-0 fade-up">
           <div className="border-b border-[hsl(var(--border))] p-4">
             <div className="mb-3 flex items-center justify-between"><span className="text-xs font-bold tracking-wide">Your notebook</span><span className="code-text text-[10px] text-[hsl(var(--muted-foreground))]">{String(notes.length).padStart(2, '0')}</span></div>
             <label className="flex items-center gap-2 rounded-xl border border-[hsl(var(--border))] bg-[color:var(--pd-bg-211710,#211710)] px-3 py-2.5 text-[hsl(var(--muted-foreground))] focus-within:border-[hsl(var(--primary))]/60">
@@ -394,7 +404,7 @@ export default function NotesPage() {
               {search && <IconAction label="Clear search" onClick={() => setSearch('')} className="h-6 w-6"><X size={12} /></IconAction>}
             </label>
           </div>
-          <div className="mobile-scroll flex-1 overflow-auto p-2 scrollbar-thin">
+          <div className="panel-scroll min-h-0 flex-1 p-2 scrollbar-thin">
             {notesQ.isLoading ? <div className="space-y-2 p-2">{[1, 2, 3, 4].map(n => <div key={n} className="h-[72px] animate-pulse rounded-xl bg-[color:var(--pd-overlay,#fff)]/[.04]" />)}</div>
               : notesQ.isError ? <div className="p-4 text-center"><AlertCircle size={18} className="mx-auto mb-2 text-[hsl(var(--destructive))]" /><p className="text-xs text-[hsl(var(--muted-foreground))]">Notes could not be opened.</p><button onClick={() => notesQ.refetch()} className="mt-3 text-xs text-[hsl(var(--primary))]">Try again</button></div>
                 : filteredNotes.length ? <div className="space-y-1">{filteredNotes.map((note, index) => <button key={note.id} onClick={() => selectNote(note.id)} className={`group w-full rounded-xl border p-3 text-left transition ${selectedId === note.id ? 'border-[hsl(var(--primary))]/25 bg-[hsl(var(--primary))]/[.075]' : 'border-transparent hover:border-[hsl(var(--border))] hover:bg-[color:var(--pd-overlay,#fff)]/[.025]'}`}>
@@ -407,39 +417,42 @@ export default function NotesPage() {
           <button onClick={addNote} disabled={createNote.isPending} className="flex items-center gap-2 border-t border-[hsl(var(--border))] px-4 py-3 text-xs font-semibold text-[hsl(var(--muted-foreground))] transition hover:bg-[color:var(--pd-overlay,#fff)]/[.025] hover:text-[hsl(var(--primary))]"><Plus size={14} /> Add a note</button>
         </aside>
 
-        <section className="surface flex min-h-[540px] min-w-0 flex-col overflow-hidden rounded-2xl fade-up xl:min-h-[650px]">
+        <section className="surface flex h-[78dvh] min-h-[420px] min-w-0 flex-col overflow-hidden rounded-2xl fade-up xl:h-auto xl:min-h-0">
           {activeNote ? <>
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[hsl(var(--border))] px-4 py-3 md:px-6">
+            <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-[hsl(var(--border))] px-4 py-2.5 md:px-6">
               <div className="flex items-center gap-2 text-[10px] text-[hsl(var(--muted-foreground))]"><span className="code-text text-[hsl(var(--primary))]">notes</span><ChevronRight size={12} /><span className="max-w-[220px] truncate">{activeNote.title || 'Untitled note'}</span></div>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-3">
+                <button type="button" aria-expanded={toolsOpen} aria-controls="note-tools" title={toolsOpen ? 'Hide the formatting bar' : 'Show the formatting bar'} onMouseDown={event => event.preventDefault()} onClick={toggleTools} className="button-soft flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[hsl(var(--primary))]"><Palette size={13} /><span className="text-[11px] font-semibold">Format</span><ChevronDown size={13} className={`transition-transform ${toolsOpen ? 'rotate-180' : ''}`} /></button>
+                <span className="whitespace-nowrap text-[10px] text-[hsl(var(--muted-foreground))]"><span className="code-text">{wordCount}</span> {wordCount === 1 ? 'word' : 'words'}</span>
                 <span className="flex items-center gap-1.5 text-[10px] text-[hsl(var(--muted-foreground))]" aria-live="polite">{saveState === 'saving' ? <LoaderCircle size={12} className="animate-spin" /> : saveState === 'error' ? <AlertCircle size={12} className="text-[hsl(var(--destructive))]" /> : <Check size={12} className="text-[hsl(var(--accent))]" />}{saveState === 'saving' ? 'Saving' : saveState === 'error' ? 'Not saved' : 'Saved'}</span>
                 {pendingDelete ? <><span className="text-[10px] text-[hsl(var(--destructive))]">Delete this note?</span><button onClick={removeNote} disabled={deleteNote.isPending} className="rounded-lg bg-[hsl(var(--destructive))]/15 px-2.5 py-1.5 text-[10px] font-bold text-[hsl(var(--destructive))]">{deleteNote.isPending ? 'Deleting…' : 'Confirm'}</button><IconAction label="Cancel delete" onClick={() => setPendingDelete(false)}><X size={14} /></IconAction></>
                   : <IconAction label="Delete note" onClick={removeNote}><Trash2 size={15} /></IconAction>}
               </div>
             </div>
-            <div className="mx-auto flex w-full max-w-[900px] flex-1 flex-col px-5 py-7 md:px-12 md:py-9">
+            {toolsOpen && <div id="note-tools" role="toolbar" aria-label="Text formatting" onMouseDownCapture={rememberSelection} className="flex shrink-0 flex-wrap items-center gap-1 border-b border-[hsl(var(--border))] bg-[color:var(--pd-overlay,#fff)]/[.018] px-3 py-1.5">
+              <ToolbarButton label="Bold" onClick={() => runFormat('bold')}><Bold size={15} /></ToolbarButton>
+              <ToolbarButton label="Italic" onClick={() => runFormat('italic')}><Italic size={15} /></ToolbarButton>
+              <ToolbarButton label="Underline" onClick={() => runFormat('underline')}><Underline size={15} /></ToolbarButton>
+              <ToolbarButton label="Strikethrough" onClick={() => runFormat('strikeThrough')}><Strikethrough size={15} /></ToolbarButton>
+              <span className="mx-1 h-5 w-px bg-[hsl(var(--border))]" />
+              <label title="Highlight selected text" className="flex h-8 items-center gap-1 rounded-lg px-1.5 text-[hsl(var(--muted-foreground))] transition hover:bg-[hsl(var(--primary))]/10 hover:text-[hsl(var(--primary))]"><Palette size={14} /><input aria-label="Highlight color" type="color" defaultValue="#d99b58" onFocus={rememberSelection} onChange={event => applyInlineStyle('hiliteColor', event.target.value)} className="h-5 w-5 cursor-pointer rounded border-0 bg-transparent p-0" /></label>
+              <label title="Text color" className="flex h-8 items-center gap-1 rounded-lg px-1.5 text-[hsl(var(--muted-foreground))] transition hover:bg-[hsl(var(--primary))]/10 hover:text-[hsl(var(--primary))]"><span className="text-[11px] font-bold">A</span><input aria-label="Text color" type="color" defaultValue="#ead6be" onFocus={rememberSelection} onChange={event => applyInlineStyle('foreColor', event.target.value)} className="h-5 w-5 cursor-pointer rounded border-0 bg-transparent p-0" /></label>
+              <label className="flex h-8 items-center gap-1 rounded-lg px-2 text-[hsl(var(--muted-foreground))]" title="Text style"><Heading2 size={14} /><select aria-label="Text style" defaultValue="p" onChange={event => runFormat('formatBlock', event.target.value)} style={{ fontSize: 12 }} className="max-w-[74px] bg-transparent text-[10px] text-[hsl(var(--foreground))] outline-none"><option value="p">Text</option><option value="h1">Heading 1</option><option value="h2">Heading 2</option><option value="h3">Heading 3</option></select></label>
+              <select aria-label="Font family" defaultValue="" onChange={event => { if (event.target.value) applyFontFamily(event.target.value); event.currentTarget.value = ''; }} style={{ fontSize: 12 }} className="h-8 max-w-[84px] rounded-lg bg-transparent px-1 text-[10px] text-[hsl(var(--muted-foreground))] outline-none" title="Font family"><option value="">Typeface</option><option value="Manrope, sans-serif">Studio sans</option><option value="Georgia, serif">Book serif</option><option value="DM Mono, monospace">Code mono</option></select>
+              <ToolbarButton label="Bulleted list" onClick={() => runFormat('insertUnorderedList')}><List size={15} /></ToolbarButton>
+              <ToolbarButton label="Numbered list" onClick={() => runFormat('insertOrderedList')}><ListOrdered size={15} /></ToolbarButton>
+            <ToolbarButton label="Checklist" onClick={() => { restoreSelection(); editorRef.current?.focus(); document.execCommand('insertHTML', false, '<ul><li><input type="checkbox"> Task item</li></ul>'); changeBody(); }}><CheckSquare size={15} /></ToolbarButton>
+              <ToolbarButton label="Code block" onClick={() => runFormat('formatBlock', 'pre')}><Code2 size={15} /></ToolbarButton>
+            </div>}
+            <div ref={pageRef} data-testid="note-page" className="panel-scroll min-h-0 flex-1 scrollbar-thin">
+            <div className="mx-auto flex min-h-full w-full max-w-[900px] flex-col px-5 py-6 md:px-10 md:py-7">
               <div className="mb-3 flex items-center gap-2 text-[10px] uppercase tracking-[.16em] text-[hsl(var(--muted-foreground))]"><Clock3 size={12} /> Last tended {formatDate(activeNote.updatedAt)}</div>
               <input aria-label="Note title" value={title} onChange={e => changeTitle(e.target.value)} maxLength={160} placeholder="Untitled note" className="studio-title mb-5 w-full bg-transparent text-3xl font-bold leading-tight tracking-tight text-[hsl(var(--foreground))] outline-none placeholder:text-[hsl(var(--muted-foreground))]/50 md:text-[40px]" />
-              <div onMouseDownCapture={rememberSelection} className="mb-4 flex flex-wrap items-center gap-1 rounded-xl border border-[hsl(var(--border))] bg-[color:var(--pd-overlay,#fff)]/[.018] p-1">
-                <ToolbarButton label="Bold" onClick={() => runFormat('bold')}><Bold size={15} /></ToolbarButton>
-                <ToolbarButton label="Italic" onClick={() => runFormat('italic')}><Italic size={15} /></ToolbarButton>
-                <ToolbarButton label="Underline" onClick={() => runFormat('underline')}><Underline size={15} /></ToolbarButton>
-                <ToolbarButton label="Strikethrough" onClick={() => runFormat('strikeThrough')}><Strikethrough size={15} /></ToolbarButton>
-                <span className="mx-1 h-5 w-px bg-[hsl(var(--border))]" />
-                <label title="Highlight selected text" className="flex h-8 items-center gap-1 rounded-lg px-1.5 text-[hsl(var(--muted-foreground))] transition hover:bg-[hsl(var(--primary))]/10 hover:text-[hsl(var(--primary))]"><Palette size={14} /><input aria-label="Highlight color" type="color" defaultValue="#d99b58" onFocus={rememberSelection} onChange={event => applyInlineStyle('hiliteColor', event.target.value)} className="h-5 w-5 cursor-pointer rounded border-0 bg-transparent p-0" /></label>
-                <label title="Text color" className="flex h-8 items-center gap-1 rounded-lg px-1.5 text-[hsl(var(--muted-foreground))] transition hover:bg-[hsl(var(--primary))]/10 hover:text-[hsl(var(--primary))]"><span className="text-[11px] font-bold">A</span><input aria-label="Text color" type="color" defaultValue="#ead6be" onFocus={rememberSelection} onChange={event => applyInlineStyle('foreColor', event.target.value)} className="h-5 w-5 cursor-pointer rounded border-0 bg-transparent p-0" /></label>
-                <label className="flex h-8 items-center gap-1 rounded-lg px-2 text-[hsl(var(--muted-foreground))]" title="Text style"><Heading2 size={14} /><select aria-label="Text style" defaultValue="p" onChange={event => runFormat('formatBlock', event.target.value)} className="max-w-[82px] bg-transparent text-[10px] text-[hsl(var(--foreground))] outline-none"><option value="p">Text</option><option value="h1">Heading 1</option><option value="h2">Heading 2</option><option value="h3">Heading 3</option></select></label>
-                <select aria-label="Font family" defaultValue="" onChange={event => { if (event.target.value) applyFontFamily(event.target.value); event.currentTarget.value = ''; }} className="h-8 max-w-[108px] rounded-lg bg-transparent px-1 text-[10px] text-[hsl(var(--muted-foreground))] outline-none" title="Font family"><option value="">Typeface</option><option value="Manrope, sans-serif">Studio sans</option><option value="Georgia, serif">Book serif</option><option value="DM Mono, monospace">Code mono</option></select>
-                <ToolbarButton label="Bulleted list" onClick={() => runFormat('insertUnorderedList')}><List size={15} /></ToolbarButton>
-                <ToolbarButton label="Numbered list" onClick={() => runFormat('insertOrderedList')}><ListOrdered size={15} /></ToolbarButton>
-              <ToolbarButton label="Checklist" onClick={() => { restoreSelection(); editorRef.current?.focus(); document.execCommand('insertHTML', false, '<ul><li><input type="checkbox"> Task item</li></ul>'); changeBody(); }}><CheckSquare size={15} /></ToolbarButton>
-                <ToolbarButton label="Code block" onClick={() => runFormat('formatBlock', 'pre')}><Code2 size={15} /></ToolbarButton>
-                <div className="ml-auto flex items-center gap-1 px-2 text-[10px] text-[hsl(var(--muted-foreground))]"><span className="code-text">{bodyText.trim() ? bodyText.trim().split(/\s+/).length : 0}</span> words</div>
-              </div>
               <div ref={editorRef} contentEditable suppressContentEditableWarning role="textbox" aria-label="Note body" aria-multiline="true" data-placeholder="Start with a thought, a useful pattern, or the question you want to come back to…" onInput={changeBody} onClick={event => { if ((event.target as HTMLElement).tagName === 'INPUT') setTimeout(changeBody, 0); }} onMouseUp={rememberSelection} onKeyUp={rememberSelection}
                 onBlur={changeBody} className="note-rich-editor min-h-[250px] flex-1 bg-transparent text-[14px] leading-[1.9] text-[hsl(var(--secondary-foreground))] outline-none md:text-[15px]" />
             </div>
-          </> : <div className="flex min-h-[600px] flex-col items-center justify-center p-8 text-center">
+            </div>
+          </> : <div className="flex h-full flex-col items-center justify-center overflow-y-auto p-8 text-center">
             <div className="mb-5 rounded-[22px] border border-[hsl(var(--primary))]/20 bg-[hsl(var(--primary))]/[.08] p-4 text-[hsl(var(--primary))]"><FileText size={25} /></div>
             <h2 className="studio-title text-2xl font-bold">{notesQ.isLoading ? 'Opening your notebook…' : 'A little room for remembering.'}</h2>
             <p className="mt-2 max-w-sm text-sm leading-relaxed text-[hsl(var(--muted-foreground))]">{notesQ.isLoading ? 'Your notes are on their way.' : 'Save the things you learn, so your next session can start a little further along.'}</p>
@@ -478,7 +491,7 @@ function AttachmentHub({ note, attachments, isLoading, linkOpen, setLinkOpen, li
   removeAttachment: (attachment: NoteAttachment) => void;
   attachmentHref: (attachment: NoteAttachment) => string | null;
 }) {
-  return <aside className="note-media-panel relative flex min-h-[420px] flex-col overflow-hidden rounded-2xl border border-[color:var(--pd-border-72503b,#72503b)]/55 p-4 shadow-[0_18px_45px_rgba(15,7,3,.28)] xl:min-h-[650px]">
+  return <aside className="note-media-panel relative flex min-h-[420px] flex-col overflow-hidden rounded-2xl border border-[color:var(--pd-border-72503b,#72503b)]/55 p-4 shadow-[0_18px_45px_rgba(15,7,3,.28)] xl:min-h-0">
     <div className="relative z-[1] mb-4 flex items-start justify-between gap-3">
       <div><div className="mb-1 flex items-center gap-2 text-[10px] uppercase tracking-[.18em] text-[color:var(--pd-text-c6a98e,#c6a98e)]"><span className="h-1.5 w-1.5 rounded-full bg-[color:var(--pd-bg-b4a66f,#b4a66f)]" /> Reference cabinet</div>
         <h2 className="studio-title text-lg font-bold text-[color:var(--pd-text-f0e7d8,#f0e7d8)]">Attachment &amp; Media Hub</h2>
@@ -498,7 +511,7 @@ function AttachmentHub({ note, attachments, isLoading, linkOpen, setLinkOpen, li
       <input aria-label="Link address" value={linkUrl} onChange={event => setLinkUrl(event.target.value)} onKeyDown={event => event.key === 'Enter' && addLink()} placeholder="https://…" className="w-full rounded-lg border border-[color:var(--pd-border-72503b,#72503b)]/60 bg-[color:var(--pd-bg-170f0b,#170f0b)]/90 px-3 py-2 text-[11px] text-[color:var(--pd-text-f0e7d8,#f0e7d8)] outline-none placeholder:text-[color:var(--pd-text-a48a73,#a48a73)] focus:border-[color:var(--pd-border-c58f6e,#c58f6e)]/70" />
       <button onClick={addLink} disabled={linkPending || !note} className="button-primary w-full rounded-lg py-2 text-[10px] font-bold">{linkPending ? 'Saving link…' : 'Save reference'}</button>
     </div>}
-    <div className="relative z-[1] min-h-0 flex-1 space-y-3 overflow-y-auto pr-1 scrollbar-thin">
+    <div data-testid="attachments" className="panel-scroll relative z-[1] min-h-0 flex-1 space-y-3 pr-1 scrollbar-thin">
       {!note ? <div className="flex min-h-[230px] flex-col items-center justify-center rounded-xl border border-dashed border-[color:var(--pd-border-8c6447,#8c6447)]/35 bg-[color:var(--pd-bg-241710,#241710)]/45 px-4 text-center"><FileText size={21} className="mb-3 text-[color:var(--pd-text-c58f6e,#c58f6e)]" /><p className="text-xs font-semibold text-[color:var(--pd-text-ead7c2,#ead7c2)]">Choose a note first</p><p className="mt-1 text-[10px] leading-relaxed text-[color:var(--pd-text-ad927a,#ad927a)]">Your saved files will gather here.</p></div>
         : isLoading ? <div className="space-y-3">{[1, 2].map(index => <div key={index} className="h-28 animate-pulse rounded-xl border border-[color:var(--pd-border-8c6447,#8c6447)]/20 bg-[color:var(--pd-bg-241710,#241710)]/55" />)}</div>
           : attachments.length ? attachments.map(attachment => {

@@ -14,6 +14,7 @@ const USER_DAILY_LIMIT = limitFrom("ASSISTANT_USER_DAILY_LIMIT", 40);
 const SITE_DAILY_LIMIT = limitFrom("ASSISTANT_SITE_DAILY_LIMIT", 300);
 const TOTAL_MS = 90_000;
 const STALL_MS = limitFrom("ASSISTANT_STALL_MS", 15_000);
+const WHOLE_MS = limitFrom("ASSISTANT_WHOLE_MS", 40_000);
 const MAX_MESSAGES = 8;
 const MAX_MESSAGE_CHARS = 5_000;
 const MAX_CODE_CHARS = 24_000;
@@ -77,10 +78,10 @@ async function countUse(who: string): Promise<number> {
 
 type Outcome = { end: object } | { end?: undefined; status?: number; detail: string };
 
-/** Streams one service's answer. Without an `end`, the answer is missing or incomplete and another service should try. */
-async function askService(service: Service, messages: object[], signal: AbortSignal, onText: (text: string) => void): Promise<Outcome> {
+/** Gets one service's answer, streamed or all at once. Without an `end`, the answer is missing or incomplete and another service should try. */
+async function askService(service: Service, messages: object[], signal: AbortSignal, stream: boolean, onText: (text: string) => void): Promise<Outcome> {
   const stalled = new AbortController();
-  let stallTimer = setTimeout(() => stalled.abort(), STALL_MS);
+  let stallTimer = setTimeout(() => stalled.abort(), stream ? STALL_MS : WHOLE_MS);
   let end: object | undefined;
   let detail = "";
   let gotText = false;
@@ -91,14 +92,15 @@ async function askService(service: Service, messages: object[], signal: AbortSig
     const data = line.slice(5).trim();
     if (!data) return;
     if (data === "[DONE]") { if (gotText) end = { done: true }; return; }
-    const event = JSON.parse(data) as { error?: unknown; choices?: { delta?: { content?: string | null }; finish_reason?: string | null }[] };
+    const event = JSON.parse(data) as { error?: unknown; choices?: { delta?: { content?: string | null }; message?: { content?: string | null }; finish_reason?: string | null }[] };
     if (event.error) throw new Error(JSON.stringify(event.error));
     const choice = event.choices?.[0];
-    if (choice?.delta?.content) {
+    const text = choice?.delta?.content ?? choice?.message?.content;
+    if (text) {
       gotText = true;
       clearTimeout(stallTimer);
       stallTimer = setTimeout(() => stalled.abort(), STALL_MS);
-      onText(choice.delta.content);
+      onText(text);
     }
     const reason = choice?.finish_reason;
     if (!reason) return;
@@ -110,10 +112,14 @@ async function askService(service: Service, messages: object[], signal: AbortSig
     const reply = await fetch(`${service.url}/chat/completions`, {
       method: "POST",
       headers: { Authorization: `Bearer ${service.key}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ model: service.model, messages, reasoning_effort: "low", max_tokens: service.maxTokens, stream: true }),
+      body: JSON.stringify({ model: service.model, messages, reasoning_effort: "low", max_tokens: service.maxTokens, stream }),
       signal: AbortSignal.any([signal, stalled.signal]),
     });
     if (!reply.ok || !reply.body) return { status: reply.status, detail: (await reply.text()).slice(0, 400) };
+    if (!stream) {
+      readLine(`data: ${JSON.stringify(await reply.json())}`);
+      return end ? { end } : { detail: "Empty answer." };
+    }
     const decoder = new TextDecoder();
     let buffer = "";
     for await (const chunk of reply.body) {
@@ -183,11 +189,11 @@ router.post("/assistant", async (req, res): Promise<void> => {
   let sawBadKey = false;
   try {
     // Free services sometimes go silent or stop mid-answer, so those count as failures too.
-    // After one round, the ones that failed that way get a second try.
+    // After one round, the ones that failed that way get a second try with the whole answer sent at once, which can't break off halfway.
     const queue = available.map(service => ({ service, retry: true }));
     for (let attempt = 0; attempt < queue.length && !abort.signal.aborted; attempt++) {
       const { service, retry } = queue[attempt];
-      const result = await askService(service, chat, abort.signal, text => {
+      const result = await askService(service, chat, abort.signal, retry, text => {
         if (shownFrom >= 0 && shownFrom !== attempt) send({ reset: true });
         shownFrom = attempt;
         send({ text });

@@ -39,13 +39,13 @@
 }
 /* Code font and colours: soft pastels on the dark editor, deep tones on the light one. */
 :root {
-  --app-font-mono: 'JetBrains Mono', 'Cascadia Code', Consolas, monospace; --editor-font-size: 15px;
+  --app-font-mono: 'JetBrains Mono', 'Cascadia Code', Consolas, monospace; --editor-font-size: 14px;
   --syn-keyword: #f0a8cf; --syn-string: #bfdc9c; --syn-number: #f6c48c; --syn-constant: #d8b8f5; --syn-comment: #b39f89;
   --syn-function: #a5d0f0; --syn-class: #f4da92; --syn-property: #a9e0d2; --syn-operator: #e2cbb5;
 }
 /* Autumn Light: the same warm autumn look on a cream background. */
 [data-theme="autumn-light"] {
-  color-scheme: light; scrollbar-color: #a98566 transparent;
+  color-scheme: light; --scrollbar: #a98566;
   --background: 30 33% 79%; --foreground: 22 38% 13%; --card: 33 40% 87%; --card-foreground: 22 38% 13%;
   --card-border: 26 27% 66%; --border: 26 26% 67%; --input: 34 42% 90%;
   --primary: 19 56% 35%; --primary-foreground: 36 60% 94%; --secondary: 29 32% 77%; --secondary-foreground: 22 34% 18%;
@@ -74,8 +74,6 @@
   background-image: linear-gradient(hsl(var(--sidebar) / .45), hsl(var(--sidebar) / .45)), url('/sidebar-stars-light.jpg');
   background-position: center;
 }
-/* Stay one screen tall, so a long page doesn't stretch the picture. */
-@media (min-width: 768px) { [data-theme="autumn-light"] .sidebar-wallpaper { position: sticky; top: 0; height: 100dvh; } }
 [data-theme="autumn-light"] .sidebar-wallpaper .sidebar-note { background: hsl(var(--sidebar) / .72); }
 [data-theme="dark"] { --background: 222 22% 10%; --foreground: 213 25% 92%; --card: 222 20% 14%; --card-foreground: 213 25% 92%; --card-border: 222 17% 24%; --border: 222 17% 24%; --input: 222 17% 19%; --primary: 188 74% 62%; --primary-foreground: 222 28% 10%; --secondary: 222 18% 20%; --secondary-foreground: 213 22% 84%; --muted: 222 18% 18%; --muted-foreground: 214 12% 63%; --accent: 145 52% 60%; --accent-foreground: 222 28% 10%; --destructive: 2 76% 68%; --destructive-foreground: 222 28% 10%; --ring: 188 74% 62%; --sidebar: 223 25% 12%; --sidebar-foreground: 213 25% 92%; --sidebar-border: 222 17% 23%; --editor: 222 25% 12%; --editor-foreground: 213 25% 90%; --shadow: 0 18px 55px rgba(2,8,18,.34); }
 [data-theme="light"] { --background: 36 30% 94%; --foreground: 270 25% 16%; --card: 36 40% 98%; --card-foreground: 270 25% 16%; --card-border: 34 22% 82%; --border: 34 22% 82%; --input: 36 28% 96%; --primary: 278 39% 42%; --primary-foreground: 36 40% 98%; --secondary: 34 27% 88%; --secondary-foreground: 270 25% 21%; --muted: 34 25% 89%; --muted-foreground: 270 12% 45%; --accent: 163 45% 35%; --accent-foreground: 36 40% 98%; --destructive: 4 67% 48%; --destructive-foreground: 36 40% 98%; --ring: 278 39% 42%; --sidebar: 34 30% 91%; --sidebar-foreground: 270 25% 16%; --sidebar-border: 34 22% 80%; --editor: 36 33% 97%; --editor-foreground: 270 25% 19%; --shadow: 0 18px 45px rgba(87,63,37,.11); }
@@ -87,6 +85,7 @@ html, body, #root { min-height: 100%; }
 body { margin: 0; background: hsl(var(--background)); color: hsl(var(--foreground)); font-family: var(--app-font-sans); -webkit-font-smoothing: antialiased; }
 button, input, textarea, select { font: inherit; } button { cursor: pointer; } button:disabled { cursor: not-allowed; opacity: .52; }
 .pyde-shell { min-height: 100dvh; background: radial-gradient(ellipse at 80% 0%, hsl(var(--primary) / .09), transparent 38%), hsl(var(--background)); }
+.pyde-shell { scrollbar-color: var(--scrollbar, hsl(var(--primary) / .38)) transparent; } .pyde-shell * { scrollbar-width: thin; }
 .sidebar-wallpaper {
   background-color: hsl(var(--sidebar));
   background-image: linear-gradient(hsl(var(--sidebar) / .45), hsl(var(--sidebar) / .45)), url('/girls-lockscreen-wallpaper.jpg');
@@ -101,13 +100,19 @@ button, input, textarea, select { font: inherit; } button { cursor: pointer; } b
 .button-soft:hover { background: hsl(var(--secondary)); border-color: hsl(var(--primary) / .45); transform: translateY(-1px); }
 .button-primary { background: hsl(var(--primary)); color: hsl(var(--primary-foreground)); transition: transform .18s ease, filter .18s ease; } .button-primary:hover { filter: brightness(1.06); transform: translateY(-1px); }
 .scrollbar-thin::-webkit-scrollbar { width: 7px; height: 7px; } .scrollbar-thin::-webkit-scrollbar-thumb { background: hsl(var(--primary) / .28); border-radius: 99px; }
-.cm-editor { height: 100%; min-height: 410px; background: hsl(var(--editor)); color: hsl(var(--editor-foreground)); font-family: var(--app-font-mono); font-size: var(--editor-font-size, 13px); font-weight: 500; }
+.cm-editor { height: 100%; background: hsl(var(--editor)); color: hsl(var(--editor-foreground)); font-family: var(--app-font-mono); font-size: var(--editor-font-size, 13px); font-weight: 500; }
 .cm-editor .cm-scroller { line-height: 1.6; overflow: auto; font-family: var(--app-font-mono); } .cm-editor .cm-content { padding: 18px 0 40px; min-height: 100%; }
 .cm-editor .cm-gutters { background: hsl(var(--editor)); border-right: 1px solid hsl(var(--border)); color: hsl(var(--muted-foreground)); }
 .cm-editor .cm-activeLine, .cm-editor .cm-activeLineGutter { background: hsl(var(--primary) / .12); } .cm-editor .cm-selectionBackground { background: hsl(var(--primary) / .25) !important; }
 .cm-editor .cm-foldPlaceholder { background: hsl(var(--secondary)); border: 1px solid hsl(var(--border)); }
 .cm-editor .cm-tooltip { background: hsl(var(--card)); border: 1px solid hsl(var(--border)); color: hsl(var(--foreground)); }
 .cm-editor .cm-diagnostic-error { border-bottom: 2px wavy hsl(var(--destructive)); } .cm-editor .cm-search { background: hsl(var(--card)); border: 1px solid hsl(var(--border)); }
+/* Side by side, the panels fill one screen and each scrolls by itself. Stacked on small screens, the page scrolls. */
+@media (min-width: 1280px) {
+  .panel-page { height: calc(100dvh - 62px); min-height: 520px; }
+  .panel-scroll { overflow-y: auto; overscroll-behavior: contain; }
+}
+@media (max-width: 1279px) { .panel-scroll { overflow-y: auto; } }
 .panel-divider { cursor: ns-resize; height: 5px; background: hsl(var(--border)); transition: background-color .18s ease; } .panel-divider:hover { background: hsl(var(--primary)); }
 .fade-up { animation: fade-up .4s ease both; } @keyframes fade-up { from { opacity: 0; transform: translateY(7px); } to { opacity: 1; transform: translateY(0); } }
-@media (max-width: 767px) { .mobile-scroll { overflow-x: auto; } .mobile-scroll > * { min-width: 700px; } .cm-editor { min-height: 360px; } }
+@media (max-width: 767px) { .mobile-scroll { overflow-x: auto; } .mobile-scroll > * { min-width: 700px; } }
