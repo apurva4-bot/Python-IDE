@@ -12,6 +12,8 @@ const limitFrom = (name: string, fallback: number) => {
 };
 const USER_DAILY_LIMIT = limitFrom("ASSISTANT_USER_DAILY_LIMIT", 40);
 const SITE_DAILY_LIMIT = limitFrom("ASSISTANT_SITE_DAILY_LIMIT", 300);
+const TOTAL_MS = 90_000;
+const STALL_MS = limitFrom("ASSISTANT_STALL_MS", 15_000);
 const MAX_MESSAGES = 8;
 const MAX_MESSAGE_CHARS = 5_000;
 const MAX_CODE_CHARS = 24_000;
@@ -73,6 +75,63 @@ async function countUse(who: string): Promise<number> {
   return row.count;
 }
 
+type Outcome = { end: object } | { end?: undefined; status?: number; detail: string };
+
+/** Streams one service's answer. Without an `end`, the answer is missing or incomplete and another service should try. */
+async function askService(service: Service, messages: object[], signal: AbortSignal, onText: (text: string) => void): Promise<Outcome> {
+  const stalled = new AbortController();
+  let stallTimer = setTimeout(() => stalled.abort(), STALL_MS);
+  let end: object | undefined;
+  let detail = "";
+  let gotText = false;
+  const readLine = (raw: string) => {
+    const line = raw.trim();
+    if (end || !line) return;
+    if (!line.startsWith("data:")) { detail ||= line.slice(0, 400); return; }
+    const data = line.slice(5).trim();
+    if (!data) return;
+    if (data === "[DONE]") { if (gotText) end = { done: true }; return; }
+    const event = JSON.parse(data) as { error?: unknown; choices?: { delta?: { content?: string | null }; finish_reason?: string | null }[] };
+    if (event.error) throw new Error(JSON.stringify(event.error));
+    const choice = event.choices?.[0];
+    if (choice?.delta?.content) {
+      gotText = true;
+      clearTimeout(stallTimer);
+      stallTimer = setTimeout(() => stalled.abort(), STALL_MS);
+      onText(choice.delta.content);
+    }
+    const reason = choice?.finish_reason;
+    if (!reason) return;
+    if (reason === "length") end = { error: "The answer was cut short because it got too long." };
+    else if (reason !== "stop") end = { error: "The Assistant couldn't answer that. Try asking in a different way." };
+    else if (gotText) end = { done: true };
+  };
+  try {
+    const reply = await fetch(`${service.url}/chat/completions`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${service.key}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ model: service.model, messages, reasoning_effort: "low", max_tokens: service.maxTokens, stream: true }),
+      signal: AbortSignal.any([signal, stalled.signal]),
+    });
+    if (!reply.ok || !reply.body) return { status: reply.status, detail: (await reply.text()).slice(0, 400) };
+    const decoder = new TextDecoder();
+    let buffer = "";
+    for await (const chunk of reply.body) {
+      buffer += decoder.decode(chunk as Uint8Array, { stream: true });
+      const lines = buffer.split("\n");
+      buffer = lines.pop() ?? "";
+      lines.forEach(readLine);
+      if (end) return { end };
+    }
+    readLine(buffer);
+    return end ? { end } : { detail: `Ended without finishing. ${detail}` };
+  } catch (error) {
+    return { detail: stalled.signal.aborted ? "Went silent." : String(error).slice(0, 400) };
+  } finally {
+    clearTimeout(stallTimer);
+  }
+}
+
 router.post("/assistant", async (req, res): Promise<void> => {
   const userId = currentUserId(req);
   if (!userId) {
@@ -107,86 +166,49 @@ router.post("/assistant", async (req, res): Promise<void> => {
 
   const abort = new AbortController();
   res.on("close", () => abort.abort());
-  const timer = setTimeout(() => abort.abort(), 90_000);
+  const timer = setTimeout(() => abort.abort(), TOTAL_MS);
   // The reply is sent as one JSON object per line: {"text"}, then {"done"} or {"error"}.
-  const send = (event: object) => { res.write(`${JSON.stringify(event)}\n`); };
+  // {"reset"} means the text so far came from a service that broke off, and a full answer follows.
+  const send = (event: object) => {
+    if (!res.headersSent) {
+      res.setHeader("Content-Type", "application/x-ndjson; charset=utf-8");
+      res.setHeader("Cache-Control", "no-cache, no-transform");
+      res.setHeader("X-Accel-Buffering", "no");
+    }
+    res.write(`${JSON.stringify(event)}\n`);
+  };
+  const chat = [{ role: "system", content: instructions }, ...messages.slice(0, -1), { role: "user", content: context }];
+  let shownFrom = -1; // which attempt the text on screen came from
+  let sawLimit = false;
+  let sawBadKey = false;
   try {
-    let upstream: Response | undefined;
-    let sawLimit = false;
-    let sawBadKey = false;
-    for (const service of available) {
-      const reply = await fetch(`${service.url}/chat/completions`, {
-        method: "POST",
-        headers: { Authorization: `Bearer ${service.key}`, "Content-Type": "application/json" },
-        body: JSON.stringify({
-          model: service.model,
-          messages: [{ role: "system", content: instructions }, ...messages.slice(0, -1), { role: "user", content: context }],
-          reasoning_effort: "low",
-          max_tokens: service.maxTokens,
-          stream: true,
-        }),
-        signal: abort.signal,
-      }).catch((error: unknown) => {
-        if (abort.signal.aborted) throw error;
-        req.log.error({ err: error, service: service.name }, "Assistant service unreachable");
-        return undefined;
+    // Free services sometimes go silent or stop mid-answer, so those count as failures too.
+    // After one round, the ones that failed that way get a second try.
+    const queue = available.map(service => ({ service, retry: true }));
+    for (let attempt = 0; attempt < queue.length && !abort.signal.aborted; attempt++) {
+      const { service, retry } = queue[attempt];
+      const result = await askService(service, chat, abort.signal, text => {
+        if (shownFrom >= 0 && shownFrom !== attempt) send({ reset: true });
+        shownFrom = attempt;
+        send({ text });
       });
-      if (reply?.ok && reply.body) {
-        upstream = reply;
-        break;
+      if (result.end) {
+        send(result.end);
+        res.end();
+        return;
       }
-      if (!reply) continue;
-      const detail = (await reply.text().catch(() => "")).slice(0, 400);
-      req.log.warn({ status: reply.status, service: service.name, model: service.model, detail }, "Assistant service refused");
-      if (reply.status === 429) sawLimit = true;
-      else if (reply.status === 401 || reply.status === 403 || /api.?key/i.test(detail)) sawBadKey = true;
+      if (abort.signal.aborted) break;
+      req.log.warn({ service: service.name, model: service.model, status: result.status, detail: result.detail }, "Assistant service failed");
+      if (result.status === 429) sawLimit = true;
+      else if (result.status === 401 || result.status === 403 || (result.status === 400 && /api.?key/i.test(result.detail))) sawBadKey = true;
+      else if (retry) queue.push({ service, retry: false });
     }
-    if (!upstream?.body) {
-      const error = sawLimit ? "The Assistant has used up its free questions for now. Please try again later."
-        : sawBadKey ? "The site's AI key isn't working. The site owner needs to check it."
-        : "The Assistant couldn't answer. Please try again.";
-      res.status(502).json({ error });
-      return;
-    }
-    res.setHeader("Content-Type", "application/x-ndjson; charset=utf-8");
-    res.setHeader("Cache-Control", "no-cache, no-transform");
-    res.setHeader("X-Accel-Buffering", "no");
-    const decoder = new TextDecoder();
-    let buffer = "";
-    let finished = false;
-    const readLine = (line: string) => {
-      if (finished || !line.startsWith("data:")) return;
-      const data = line.slice(5).trim();
-      if (!data) return;
-      if (data === "[DONE]") { finished = true; send({ done: true }); return; }
-      const event = JSON.parse(data) as { error?: unknown; choices?: { delta?: { content?: string | null }; finish_reason?: string | null }[] };
-      const choice = event.choices?.[0];
-      if (choice?.delta?.content) send({ text: choice.delta.content });
-      if (event.error) {
-        finished = true;
-        req.log.error({ error: event.error }, "Assistant response failed");
-        send({ error: "The Assistant couldn't finish. Please try again." });
-      } else if (choice?.finish_reason) {
-        finished = true;
-        send(choice.finish_reason === "stop" ? { done: true }
-          : choice.finish_reason === "length" ? { error: "The answer was cut short because it got too long." }
-          : { error: "The Assistant couldn't answer that. Try asking in a different way." });
-      }
-    };
-    for await (const chunk of upstream.body) {
-      buffer += decoder.decode(chunk as Uint8Array, { stream: true });
-      const lines = buffer.split("\n");
-      buffer = lines.pop() ?? "";
-      lines.forEach(readLine);
-    }
-    readLine(buffer);
-    if (!finished) send({ error: "The answer stopped early. Please try again." });
-    res.end();
-  } catch (error) {
     if (res.destroyed) return;
-    req.log.error({ err: error }, "Assistant request failed");
-    const message = "The Assistant couldn't be reached. Please try again.";
-    if (res.headersSent) { send({ error: message }); res.end(); } else res.status(502).json({ error: message });
+    const error = shownFrom >= 0 ? "The answer stopped early. Please try again."
+      : sawLimit ? "The Assistant has used up its free questions for now. Please try again later."
+      : sawBadKey ? "The site's AI key isn't working. The site owner needs to check it."
+      : "The free AI service is busy right now. Please try again in a minute.";
+    if (res.headersSent) { send({ error }); res.end(); } else res.status(502).json({ error });
   } finally {
     clearTimeout(timer);
   }

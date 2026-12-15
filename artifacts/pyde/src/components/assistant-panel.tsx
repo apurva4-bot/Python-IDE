@@ -52,7 +52,8 @@ export function AssistantPanel({ fileName, code, output, failed, onUseCode, onCl
         const lines = buffer.split('\n');
         buffer = lines.pop() ?? '';
         for (const line of lines.filter(Boolean)) {
-          const event = JSON.parse(line) as { text?: string; error?: string; done?: boolean };
+          const event = JSON.parse(line) as { text?: string; error?: string; done?: boolean; reset?: boolean };
+          if (event.reset) update(message => ({ ...message, content: '' }));
           if (event.text) update(message => ({ ...message, content: message.content + event.text }));
           if (event.error) update(message => ({ ...message, error: event.error }));
           if (event.error || event.done) finished = true;
