@@ -1,28 +1,40 @@
 # pyDE
 
-A small Python IDE that runs in the browser. You write code, hit Run, and it actually runs on a real Python interpreter on the server, not a fake one in the browser. Your projects and files are saved in a database, so they're still there the next time you open it.
+A small Python IDE that runs in the browser. You write code, hit Run, and the output, charts and tables show up right there. Nothing to install, and your projects are still there the next time you log in.
 
-I wanted something lighter than PyCharm for quick scripts and practice, but nicer to look at than most online editors. It ended up with a warm brown "autumn" look, and now there's a light version too.
+I wanted one place to practise Python and machine learning without jumping between PyCharm, Colab and a notes app, and I wanted it to look cosy instead of like office software. So it has a warm brown theme, a light version of it, cats for profile pictures, and it meows when your code works.
 
 **Live:** https://pyde-phi.vercel.app
 
-![pyDE studio, dark theme](screenshots/studio-dark.png)
+![pyDE studio, dark theme](screenshots/studio-dark.jpg)
 
-![pyDE studio, light theme](screenshots/studio-light.png)
+![pyDE studio, light theme](screenshots/studio-light.jpg)
 
 ## What it can do
 
-- Write Python with syntax highlighting, line numbers, code folding, bracket matching and search/replace
-- Run code and see stdout, errors, exit code and how long it took. You can give it input for `input()` too
-- Format code with **black** (falls back to autopep8) and check it with **pyflakes**. Problems show up in their own tab
-- Plots: if your code uses matplotlib, the chart shows up under the output
-- Install or remove pip packages from inside the app, plus a small terminal for `python` and `pip` commands
-- Organise files into projects. Everything autosaves
-- A notes page with basic formatting (headings, lists, checkboxes, code blocks) and a place to keep links
-- A snippets page for saving bits of code you keep reusing
-- Dark and light themes. The sun/moon button in the top bar switches between them and it remembers your choice
+**Coding**
 
-![Notes page, light theme](screenshots/notes-light.png)
+- An editor with syntax colours, line numbers, code folding and search/replace
+- Output appears while the code is still running, and a Stop button ends endless loops
+- Input for `input()`, formatting with **black** and checking with **pyflakes**
+- Files sorted into projects, saved automatically
+
+**Charts and machine learning**
+
+- matplotlib, seaborn, plotly, OpenCV and pandas results show up under the editor. Click a picture to enlarge it or save it
+- pandas, scikit-learn, XGBoost, LightGBM, SciPy, statsmodels and more load by themselves when you import them
+- Add your own CSV or Excel files and open them by name. Files your code saves can be downloaded
+
+**Everything else**
+
+- An Assistant that can see your open file and last output, so you can ask why something broke. It uses the OpenAI API
+- Notes with headings, checklists, code blocks, links and attached files
+- A snippets page for code you keep reusing
+- Accounts, so your projects and notes stay private, with cat profile pictures to pick from
+- A meow when a run works and a hiss when it doesn't. The speaker button turns that off
+- Dark and light themes
+
+![Notes page, light theme](screenshots/notes-light.jpg)
 
 ## How it's built
 
@@ -31,14 +43,17 @@ I wanted something lighter than PyCharm for quick scripts and practice, but nice
 | Frontend | React, Vite, Tailwind CSS, CodeMirror 6 |
 | Backend | Node.js + Express 5 |
 | Database | PostgreSQL with Drizzle ORM |
-| Running code | Python 3 in a virtual environment, started as a separate process for each run |
+| Running code | [Pyodide](https://pyodide.org) (Python compiled for the browser) in a web worker, or Python 3 on the server |
+| Assistant | OpenAI Responses API, called from the backend |
 | API | Written as an OpenAPI spec, then the client hooks and Zod validators are generated from it with Orval |
+
+Code runs in your own browser by default. The free server is tiny, so training a model there would take forever, while your laptop handles it fine. You can switch to the server in the Packages tab if you need it.
 
 It's a pnpm workspace. The parts that matter most:
 
 ```
 artifacts/pyde/          the React app
-artifacts/api-server/    the Express API (routes are in src/routes/pyde.ts)
+artifacts/api-server/    the Express API (routes are in src/routes)
 lib/db/                  database schema
 lib/api-spec/            openapi.yaml
 lib/api-client-react/    generated API hooks used by the frontend
@@ -55,7 +70,7 @@ pnpm install
 # Python tools the IDE uses
 python -m venv .venv
 .venv\Scripts\python -m pip install black autopep8 pyflakes matplotlib numpy   # Windows
-# .venv/bin/python -m pip install ...                                          # Mac/Linux
+# .venv/bin/python -m pip install ...                                          # Linux
 
 # local database (only needed once)
 cd local-db && npm install && cd ..
@@ -63,41 +78,65 @@ cd local-db && npm install && cd ..
 
 On Windows, after that you can just double-click **`start-local.bat`**. It opens three windows (database, API, website) and then opens http://127.0.0.1:5173 in your browser. Close the windows to stop it.
 
-If you'd rather start things by hand:
+If you'd rather start things by hand, open three terminals in the project folder. These commands are for Git Bash or a Linux shell:
 
 ```bash
-# 1. database, runs on port 5433
+# terminal 1: database, port 5433
 node local-db/start-db.mjs
-
-# 2. API, runs on port 8080
-DATABASE_URL=postgres://postgres:postgres@127.0.0.1:5433/pyde
-cd lib/db && npx drizzle-kit push --config ./drizzle.config.ts --force   # creates the tables
-cd artifacts/api-server && node build.mjs && PORT=8080 node dist/index.mjs
-
-# 3. website, runs on port 5173
-cd artifacts/pyde && PORT=5173 BASE_PATH=/ npx vite --config vite.config.ts
 ```
 
-> If you use Git Bash on Windows, put `MSYS_NO_PATHCONV=1` in front of the last command, otherwise Git Bash turns `BASE_PATH=/` into a Windows folder path.
+```bash
+# terminal 2: API, port 8080
+export DATABASE_URL=postgres://postgres:postgres@127.0.0.1:5433/pyde
+(cd lib/db && npx drizzle-kit push --config ./drizzle.config.ts --force)   # creates the tables
+cd artifacts/api-server
+node build.mjs
+PORT=8080 node dist/index.mjs
+```
+
+```bash
+# terminal 3: website, port 5173
+cd artifacts/pyde
+MSYS_NO_PATHCONV=1 PORT=5173 BASE_PATH=/ npx vite --config vite.config.ts --host 127.0.0.1
+```
+
+`MSYS_NO_PATHCONV=1` only matters in Git Bash, which otherwise turns `BASE_PATH=/` into a Windows folder path.
+
+Macs won't work as is: `pnpm-workspace.yaml` skips the Mac builds of esbuild, rollup and Tailwind. Remove the `darwin` lines there and run `pnpm install` again.
+
+### Turning on the Assistant
+
+The Assistant stays off until the API server has an OpenAI key in `OPENAI_API_KEY`. Set it as an environment variable, never in the code. These are optional:
+
+| Variable | Default | What it does |
+|---|---|---|
+| `OPENAI_MODEL` | `gpt-6-luna` | which model answers |
+| `ASSISTANT_USER_DAILY_LIMIT` | 40 | questions per person per day |
+| `ASSISTANT_SITE_DAILY_LIMIT` | 300 | questions per day for the whole site |
 
 ## Deployment
 
 The live version is split across two hosts:
 
-- **Render** runs the API and the Postgres database. It uses the `Dockerfile` (Node plus Python, with black, pyflakes and matplotlib installed) and `render.yaml`, so in Render you just make a new Blueprint from this repo.
+- **Render** runs the API and the Postgres database. It uses the `Dockerfile` (Node plus Python, with black, pyflakes and matplotlib installed) and `render.yaml`, so in Render you just make a new Blueprint from this repo. Add `OPENAI_API_KEY` under the service's Environment page if you want the Assistant.
 - **Vercel** hosts the website. The build settings are in `vercel.json`. Set one environment variable there, `VITE_API_URL`, to your Render address (for example `https://pyde-api.onrender.com`).
 
 Both deploy from the `pyde` branch and update automatically when it changes.
 
 ## Things to know
 
-- **There's no login right now.** Anyone who has the link can run code on the server, so don't share it widely as is. Clerk sign-in is still in the code and turns back on if you set `VITE_CLERK_PUBLISHABLE_KEY` (frontend) and `CLERK_SECRET_KEY` (backend).
+- You can use pyDE without logging in, but then your projects and notes are shared with everyone else who isn't logged in. Log in to keep them private.
+- There's no password reset yet, so don't forget yours.
+- The first run of a library downloads it, which can take up to a minute. After that it's quick.
+- TensorFlow and PyTorch don't run in the browser, and they're too big for the free server.
+- Data files you add for your code stay on your computer and are gone when you refresh the page.
+- Questions to the Assistant are sent to OpenAI together with the open file and its last output.
 - The free Render plan puts the API to sleep after about 15 minutes without use. The first thing you do after that can take a minute while it wakes up.
 - The free Render database expires after 30 days unless you upgrade it.
-- File uploads in notes need Replit's object storage, so they don't work outside Replit. Adding links works everywhere.
-- Code that opens windows (tkinter, PyQt and so on) can't run here because there's no screen on the server. pyDE tells you when it spots that.
-- Each run has a time limit, so a script that never finishes gets stopped.
+- Files attached to notes are stored in the Postgres database: 25 MB per file, 500 MB in total.
+- Code that opens windows (tkinter, turtle, pygame) can't run on a web page.
+- On the server, each run is stopped after 30 seconds. In the browser there's no limit.
 
 ## Background
 
-pyDE started on Replit. I later moved it so it could run on my own Windows laptop and deployed it on Render and Vercel. Getting there meant making Clerk optional, putting back the Windows builds of esbuild/rollup/Tailwind, fixing a couple of Windows path issues, and adding the local database script.
+pyDE started on Replit. I later moved it so it could run on my own Windows laptop, put it online with Render and Vercel, and kept adding the things I missed while practising.

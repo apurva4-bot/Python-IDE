@@ -2,10 +2,11 @@ import { useEffect, useRef } from "react";
 import { autocompletion, closeBrackets, closeBracketsKeymap } from "@codemirror/autocomplete";
 import { defaultKeymap, history, historyKeymap, indentWithTab } from "@codemirror/commands";
 import { python } from "@codemirror/lang-python";
-import { bracketMatching, defaultHighlightStyle, foldGutter, indentOnInput, syntaxHighlighting } from "@codemirror/language";
+import { bracketMatching, HighlightStyle, foldGutter, indentOnInput, syntaxHighlighting } from "@codemirror/language";
 import { search, searchKeymap, highlightSelectionMatches } from "@codemirror/search";
 import { EditorState } from "@codemirror/state";
 import { EditorView, highlightActiveLine, highlightActiveLineGutter, keymap, lineNumbers } from "@codemirror/view";
+import { tags as t } from "@lezer/highlight";
 
 type PythonEditorProps = {
   value: string;
@@ -34,9 +35,23 @@ const editorTheme = EditorView.theme({
     borderRight: "1px solid hsl(var(--border))",
   },
   ".cm-activeLine, .cm-activeLineGutter": {
-    backgroundColor: "hsl(var(--primary) / .07)",
+    backgroundColor: "hsl(var(--primary) / .12)",
   },
 }, { dark: true });
+
+// The colours live in index.css: soft ones for the dark theme, deep ones for the light theme.
+const codeColors = HighlightStyle.define([
+  { tag: [t.keyword, t.controlKeyword, t.definitionKeyword, t.moduleKeyword, t.operatorKeyword], color: "var(--syn-keyword)", fontWeight: "700" },
+  { tag: [t.string, t.special(t.string), t.character, t.escape], color: "var(--syn-string)" },
+  { tag: t.number, color: "var(--syn-number)" },
+  { tag: [t.bool, t.null, t.self], color: "var(--syn-constant)" },
+  { tag: [t.comment, t.lineComment, t.blockComment], color: "var(--syn-comment)", fontStyle: "italic" },
+  { tag: [t.function(t.variableName), t.function(t.definition(t.variableName)), t.function(t.propertyName)], color: "var(--syn-function)" },
+  { tag: [t.className, t.definition(t.className), t.typeName], color: "var(--syn-class)" },
+  { tag: t.propertyName, color: "var(--syn-property)" },
+  { tag: [t.operator, t.meta, t.punctuation, t.bracket], color: "var(--syn-operator)" },
+  { tag: t.invalid, color: "hsl(var(--destructive))" },
+]);
 
 export function PythonEditor({ value, onChange, placeholder, minHeight = 430 }: PythonEditorProps) {
   const hostRef = useRef<HTMLDivElement>(null);
@@ -59,7 +74,7 @@ export function PythonEditor({ value, onChange, placeholder, minHeight = 430 }: 
         closeBrackets(),
         indentOnInput(),
         python(),
-        syntaxHighlighting(defaultHighlightStyle, { fallback: true }),
+        syntaxHighlighting(codeColors),
         search(),
         highlightSelectionMatches(),
         autocompletion(),

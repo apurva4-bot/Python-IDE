@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=JetBrains+Mono:ital,wght@0,400;0,500;0,700;1,500&family=Manrope:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap');
 @layer theme, base, clerk, components, utilities;
 @import '@clerk/themes/shadcn.css';
 @import 'tailwindcss';
@@ -37,6 +37,12 @@
   --sidebar: 25 34% 10%; --sidebar-foreground: 38 39% 91%; --sidebar-border: 25 25% 21%;
   --editor: 24 31% 10%; --editor-foreground: 38 34% 87%; --shadow: 0 18px 55px rgba(19,8,2,.4);
 }
+/* Code font and colours: soft pastels on the dark editor, deep tones on the light one. */
+:root {
+  --app-font-mono: 'JetBrains Mono', 'Cascadia Code', Consolas, monospace; --editor-font-size: 15px;
+  --syn-keyword: #f0a8cf; --syn-string: #bfdc9c; --syn-number: #f6c48c; --syn-constant: #d8b8f5; --syn-comment: #b39f89;
+  --syn-function: #a5d0f0; --syn-class: #f4da92; --syn-property: #a9e0d2; --syn-operator: #e2cbb5;
+}
 /* Autumn Light: the same warm autumn look on a cream background. */
 [data-theme="autumn-light"] {
   color-scheme: light; scrollbar-color: #a98566 transparent;
@@ -47,6 +53,8 @@
   --destructive: 6 68% 37%; --destructive-foreground: 36 60% 94%; --ring: 19 56% 35%;
   --sidebar: 28 32% 73%; --sidebar-foreground: 22 38% 13%; --sidebar-border: 26 26% 62%;
   --editor: 35 45% 90%; --editor-foreground: 22 36% 15%; --shadow: 0 16px 38px rgba(84,48,24,.2);
+  --syn-keyword: #8a1456; --syn-string: #2c5410; --syn-number: #8f3600; --syn-constant: #552590; --syn-comment: #6b4e34;
+  --syn-function: #0c437a; --syn-class: #6e4400; --syn-property: #0a524d; --syn-operator: #53290f;
   /* Light replacements for colors hard-coded in the dark design (dark keeps its originals) */
   --pd-overlay: #5a3a22; --pd-code-bg: rgba(90,58,34,.13);
   --pd-bg-170f0b: #efe2d1; --pd-bg-17101e: #ecdcc8; --pd-bg-180f0b: #efe2d1; --pd-bg-21150f: #ebdbc8;
@@ -61,8 +69,14 @@
 /* Text without its own color inherits from <body> (dark-theme cream), so set it for light */
 [data-theme="autumn-light"].pyde-shell { color: hsl(var(--foreground)); }
 [data-theme="autumn-light"] .sidebar-wallpaper {
-  background-image: linear-gradient(hsl(var(--sidebar) / .8), hsl(var(--sidebar) / .8)), url('/girls-lockscreen-wallpaper.jpg');
+  --foreground: 20 68% 14%; --muted-foreground: 20 68% 14%; --primary: 18 66% 23%;
+  color: hsl(var(--foreground)); font-weight: 700; text-shadow: 0 0 6px hsl(var(--sidebar)), 0 0 2px hsl(var(--sidebar));
+  background-image: linear-gradient(hsl(var(--sidebar) / .45), hsl(var(--sidebar) / .45)), url('/sidebar-stars-light.jpg');
+  background-position: center;
 }
+/* Stay one screen tall, so a long page doesn't stretch the picture. */
+@media (min-width: 768px) { [data-theme="autumn-light"] .sidebar-wallpaper { position: sticky; top: 0; height: 100dvh; } }
+[data-theme="autumn-light"] .sidebar-wallpaper .sidebar-note { background: hsl(var(--sidebar) / .72); }
 [data-theme="dark"] { --background: 222 22% 10%; --foreground: 213 25% 92%; --card: 222 20% 14%; --card-foreground: 213 25% 92%; --card-border: 222 17% 24%; --border: 222 17% 24%; --input: 222 17% 19%; --primary: 188 74% 62%; --primary-foreground: 222 28% 10%; --secondary: 222 18% 20%; --secondary-foreground: 213 22% 84%; --muted: 222 18% 18%; --muted-foreground: 214 12% 63%; --accent: 145 52% 60%; --accent-foreground: 222 28% 10%; --destructive: 2 76% 68%; --destructive-foreground: 222 28% 10%; --ring: 188 74% 62%; --sidebar: 223 25% 12%; --sidebar-foreground: 213 25% 92%; --sidebar-border: 222 17% 23%; --editor: 222 25% 12%; --editor-foreground: 213 25% 90%; --shadow: 0 18px 55px rgba(2,8,18,.34); }
 [data-theme="light"] { --background: 36 30% 94%; --foreground: 270 25% 16%; --card: 36 40% 98%; --card-foreground: 270 25% 16%; --card-border: 34 22% 82%; --border: 34 22% 82%; --input: 36 28% 96%; --primary: 278 39% 42%; --primary-foreground: 36 40% 98%; --secondary: 34 27% 88%; --secondary-foreground: 270 25% 21%; --muted: 34 25% 89%; --muted-foreground: 270 12% 45%; --accent: 163 45% 35%; --accent-foreground: 36 40% 98%; --destructive: 4 67% 48%; --destructive-foreground: 36 40% 98%; --ring: 278 39% 42%; --sidebar: 34 30% 91%; --sidebar-foreground: 270 25% 16%; --sidebar-border: 34 22% 80%; --editor: 36 33% 97%; --editor-foreground: 270 25% 19%; --shadow: 0 18px 45px rgba(87,63,37,.11); }
 [data-theme="high-contrast-dark"] { --background: 0 0% 4%; --foreground: 0 0% 98%; --card: 0 0% 8%; --card-foreground: 0 0% 98%; --card-border: 0 0% 40%; --border: 0 0% 40%; --input: 0 0% 12%; --primary: 52 100% 55%; --primary-foreground: 0 0% 3%; --secondary: 0 0% 14%; --secondary-foreground: 0 0% 98%; --muted: 0 0% 13%; --muted-foreground: 0 0% 82%; --accent: 155 100% 58%; --accent-foreground: 0 0% 3%; --destructive: 0 100% 68%; --destructive-foreground: 0 0% 3%; --ring: 52 100% 55%; --sidebar: 0 0% 7%; --sidebar-foreground: 0 0% 98%; --sidebar-border: 0 0% 40%; --editor: 0 0% 5%; --editor-foreground: 0 0% 98%; --shadow: none; }
@@ -87,10 +101,10 @@ button, input, textarea, select { font: inherit; } button { cursor: pointer; } b
 .button-soft:hover { background: hsl(var(--secondary)); border-color: hsl(var(--primary) / .45); transform: translateY(-1px); }
 .button-primary { background: hsl(var(--primary)); color: hsl(var(--primary-foreground)); transition: transform .18s ease, filter .18s ease; } .button-primary:hover { filter: brightness(1.06); transform: translateY(-1px); }
 .scrollbar-thin::-webkit-scrollbar { width: 7px; height: 7px; } .scrollbar-thin::-webkit-scrollbar-thumb { background: hsl(var(--primary) / .28); border-radius: 99px; }
-.cm-editor { height: 100%; min-height: 410px; background: hsl(var(--editor)); color: hsl(var(--editor-foreground)); font-family: var(--app-font-mono); font-size: var(--editor-font-size, 13px); }
-.cm-editor .cm-scroller { overflow: auto; font-family: var(--app-font-mono); } .cm-editor .cm-content { padding: 18px 0 40px; min-height: 100%; }
+.cm-editor { height: 100%; min-height: 410px; background: hsl(var(--editor)); color: hsl(var(--editor-foreground)); font-family: var(--app-font-mono); font-size: var(--editor-font-size, 13px); font-weight: 500; }
+.cm-editor .cm-scroller { line-height: 1.6; overflow: auto; font-family: var(--app-font-mono); } .cm-editor .cm-content { padding: 18px 0 40px; min-height: 100%; }
 .cm-editor .cm-gutters { background: hsl(var(--editor)); border-right: 1px solid hsl(var(--border)); color: hsl(var(--muted-foreground)); }
-.cm-editor .cm-activeLine, .cm-editor .cm-activeLineGutter { background: hsl(var(--primary) / .07); } .cm-editor .cm-selectionBackground { background: hsl(var(--primary) / .25) !important; }
+.cm-editor .cm-activeLine, .cm-editor .cm-activeLineGutter { background: hsl(var(--primary) / .12); } .cm-editor .cm-selectionBackground { background: hsl(var(--primary) / .25) !important; }
 .cm-editor .cm-foldPlaceholder { background: hsl(var(--secondary)); border: 1px solid hsl(var(--border)); }
 .cm-editor .cm-tooltip { background: hsl(var(--card)); border: 1px solid hsl(var(--border)); color: hsl(var(--foreground)); }
 .cm-editor .cm-diagnostic-error { border-bottom: 2px wavy hsl(var(--destructive)); } .cm-editor .cm-search { background: hsl(var(--card)); border: 1px solid hsl(var(--border)); }

@@ -71,6 +71,9 @@ async function prepare(py: any, { code, packages }: RunRequest): Promise<string[
   const has = (name: string) => imports.includes(name);
 
   const extra: string[] = [];
+  // scikit-learn uses these behind the scenes without the code importing them.
+  if (has('sklearn')) extra.push('pandas');
+  if (has('sklearn') && /Display\b|plot_tree/.test(code)) extra.push('matplotlib');
   if ((has('pandas') || has('seaborn')) && /\.(plot|hist|boxplot)\b/.test(code)) extra.push('matplotlib');
   if (/\.style\b/.test(code) && has('pandas')) extra.push('jinja2');
   if (/read_html\b/.test(code)) extra.push('lxml');
