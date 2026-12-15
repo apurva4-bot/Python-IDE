@@ -1,5 +1,5 @@
 import { createInsertSchema } from "drizzle-zod";
-import { boolean, integer, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import { boolean, integer, primaryKey, text, timestamp, uuid } from "drizzle-orm/pg-core";
 import { z } from "zod/v4";
 import { customType, pgTable } from "drizzle-orm/pg-core";
 
@@ -75,6 +75,13 @@ export const sessionsTable = pgTable("pyde_sessions", {
   userId: uuid("user_id").notNull().references(() => usersTable.id, { onDelete: "cascade" }),
   expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
 });
+
+// Assistant questions per UTC day; who is a user id, or "*" for the whole site.
+export const assistantUsageTable = pgTable("pyde_assistant_usage", {
+  day: text("day").notNull(),
+  who: text("who").notNull(),
+  count: integer("count").notNull(),
+}, (table) => [primaryKey({ columns: [table.day, table.who] })]);
 
 export const insertProjectSchema = createInsertSchema(projectsTable).omit({ id: true, createdAt: true });
 export const insertFileSchema = createInsertSchema(filesTable).omit({ id: true, createdAt: true, updatedAt: true });

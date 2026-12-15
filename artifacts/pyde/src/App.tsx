@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider, useQueryClient } from '@tanstack/reac
 import { ClerkProvider, SignIn, SignUp, useClerk } from '@clerk/react';
 import { clerkEnabled, clerkPubKey } from '@/lib/auth';
 import { AccountProvider, useAccount } from '@/lib/account';
+import { AssistantPanel } from '@/components/assistant-panel';
 import { AccountDialog, AccountMenu } from '@/components/account-menu';
 import { shadcn } from '@clerk/themes';
 import { Link, Route, Router as WouterRouter, Switch, useLocation } from 'wouter';
@@ -154,6 +155,9 @@ function AppShell({ children }: { children: ReactNode }) {
   </div>;
 }
 
+// Logging in reloads the workspace; this keeps the Assistant open when that happens.
+let assistantWasOpen = false;
+
 function Workspace() {
   const qc = useQueryClient();
   const projectsQ = useListProjects({ query: { queryKey: getListProjectsQueryKey() } });
@@ -177,6 +181,8 @@ function Workspace() {
   const [issues, setIssues] = useState<LintIssue[]>([]);
   const [stdin, setStdin] = useState('');
   const [notice, setNotice] = useState('');
+  const [assistantOpen, setAssistantOpen] = useState(assistantWasOpen);
+  useEffect(() => { assistantWasOpen = assistantOpen; }, [assistantOpen]);
   const createProject = useCreateProject();
   const deleteProject = useDeleteProject();
   const createFile = useCreateFile();
@@ -218,10 +224,11 @@ function Workspace() {
     });
   }, onError: () => setNotice('Formatting failed. Check that Black or autopep8 is available.') });
   const lintCode = () => { setPanel('problems'); lint.mutate({ data: { code } }, { onSuccess: setIssues }); };
-  const openChatGPT = () => {
-    const fileLabel = file?.name ?? 'untitled.py';
-    const prompt = `Review this Python file named ${fileLabel}. Explain any bugs, suggest improvements, and show corrected code where useful.\n\n${code || '# No code has been written yet.'}`;
-    window.open(`https://chatgpt.com/?q=${encodeURIComponent(prompt)}`, '_blank', 'noopener,noreferrer');
+  const applyAssistantCode = (next: string) => {
+    if (!file) { setNotice('Add a file first, then use this code.'); return; }
+    if (code.trim() && !confirm(`Replace everything in ${file.name} with this code?`)) return;
+    saveCode(next);
+    setNotice('Code placed in the editor');
   };
   if (projectsQ.isLoading) return <LoadingState label="Opening your studio…" />;
   if (projectsQ.isError) return <ErrorState label="Could not load your projects." retry={() => projectsQ.refetch()} />;
@@ -237,11 +244,12 @@ function Workspace() {
     {!project && !files.length ? <EmptyProjects onCreate={() => setNewProjectOpen(true)} /> : <div className={`grid min-h-0 flex-1 gap-4 transition-[grid-template-columns] duration-200 ${fileRailCollapsed ? 'xl:grid-cols-[56px_minmax(0,1fr)_275px]' : 'xl:grid-cols-[190px_minmax(0,1fr)_275px]'}`}>
       <FileRail project={project} files={files} activeId={fileId} collapsed={fileRailCollapsed} onToggleCollapse={() => setFileRailCollapsed(value => !value)} onSelect={id => { setFileId(id); initialized.current = ''; }} onAdd={addFile} onDelete={id => { if (confirm('Delete this file?')) deleteFile.mutate({ id }, { onSuccess: () => { qc.invalidateQueries({ queryKey: getListFilesQueryKey({ projectId }) }); setFileId(''); } }); }} loading={filesQ.isLoading} onDeleteProject={() => { if (!projectId) return; if (confirm(`Delete ${project?.name ?? 'this project'}?`)) deleteProject.mutate({ id: projectId }, { onSuccess: () => { setProjectId(''); qc.invalidateQueries({ queryKey: getListProjectsQueryKey() }); } }); }} />
       <div className="surface flex min-h-[530px] min-w-0 flex-col overflow-hidden rounded-2xl fade-up">
-         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[hsl(var(--border))] bg-[color:var(--pd-overlay,#fff)]/[.018] px-3 py-2.5"><div className="flex items-center gap-3 text-xs"><FileCode2 size={15} className="text-[hsl(var(--primary))]" /><span data-testid="text-active-file" className="code-text">{file?.name ?? 'no_file.py'}</span>{file && <span className="rounded-md bg-[hsl(var(--accent))]/10 px-1.5 py-0.5 text-[10px] text-[hsl(var(--accent))]">python</span>}</div><div className="flex items-center gap-1"><span data-testid="status-save" className="mr-2 hidden items-center gap-1 text-[10px] text-[hsl(var(--muted-foreground))] sm:flex">{updateFile.isPending ? <LoaderCircle size={11} className="animate-spin" /> : <Check size={11} className="text-[hsl(var(--accent))]" />} {updateFile.isPending ? 'saving' : 'saved'}</span><IconButton label="Format code" onClick={formatCode} disabled={!file || format.isPending} className="text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--primary))]"><WandSparkles size={15} /></IconButton><IconButton label="Ask ChatGPT to review code" onClick={openChatGPT} disabled={!code.trim()} className="button-soft flex items-center gap-1.5 px-2.5 text-[hsl(var(--primary))]"><MessageSquareText size={15} /><span className="hidden text-xs font-bold sm:inline">ChatGPT</span></IconButton><IconButton label="Run Python" onClick={runCode} disabled={!file || execute.isPending} className="button-primary px-3"><Play size={15} fill="currentColor" /><span className="ml-1 hidden text-xs font-bold sm:inline">{execute.isPending ? 'Running' : 'Run'}</span></IconButton></div></div>
+         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[hsl(var(--border))] bg-[color:var(--pd-overlay,#fff)]/[.018] px-3 py-2.5"><div className="flex items-center gap-3 text-xs"><FileCode2 size={15} className="text-[hsl(var(--primary))]" /><span data-testid="text-active-file" className="code-text">{file?.name ?? 'no_file.py'}</span>{file && <span className="rounded-md bg-[hsl(var(--accent))]/10 px-1.5 py-0.5 text-[10px] text-[hsl(var(--accent))]">python</span>}</div><div className="flex items-center gap-1"><span data-testid="status-save" className="mr-2 hidden items-center gap-1 text-[10px] text-[hsl(var(--muted-foreground))] sm:flex">{updateFile.isPending ? <LoaderCircle size={11} className="animate-spin" /> : <Check size={11} className="text-[hsl(var(--accent))]" />} {updateFile.isPending ? 'saving' : 'saved'}</span><IconButton label="Format code" onClick={formatCode} disabled={!file || format.isPending} className="text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--primary))]"><WandSparkles size={15} /></IconButton><IconButton label="Open Assistant" onClick={() => setAssistantOpen(open => !open)} className="button-soft flex items-center gap-1.5 px-2.5 text-[hsl(var(--primary))]"><MessageSquareText size={15} /><span className="hidden text-xs font-bold sm:inline">Assistant</span></IconButton><IconButton label="Run Python" onClick={runCode} disabled={!file || execute.isPending} className="button-primary px-3"><Play size={15} fill="currentColor" /><span className="ml-1 hidden text-xs font-bold sm:inline">{execute.isPending ? 'Running' : 'Run'}</span></IconButton></div></div>
          <div className="mobile-scroll min-h-0 flex-1 overflow-auto scrollbar-thin"><PythonEditor value={code} onChange={saveCode} placeholder="Python code editor" minHeight={430} /></div>
       </div>
       <Inspector panel={panel} setPanel={setPanel} result={result} issues={issues} stdin={stdin} setStdin={setStdin} lintCode={lintCode} />
     </div>}
+    {assistantOpen && <AssistantPanel fileName={file?.name ?? 'untitled.py'} code={code} output={result ? `${result.stdout}\n${result.stderr}`.trim() : ''} failed={!!result && result.exitCode !== 0} onUseCode={applyAssistantCode} onClose={() => setAssistantOpen(false)} />}
     {notice && <div className="fixed bottom-5 right-5 z-30 flex items-center gap-2 rounded-xl border border-[hsl(var(--accent))]/30 bg-[color:var(--pd-bg-38402a,#38402a)] px-4 py-3 text-xs text-[color:var(--pd-text-e1e5b8,#e1e5b8)] shadow-2xl fade-up"><Check size={14} />{notice}<IconButton label="Dismiss notice" onClick={() => setNotice('')} className="ml-2 p-0"><X size={13} /></IconButton></div>}
   </div>;
 }
