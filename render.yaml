@@ -13,7 +13,7 @@ services:
           name: pyde-db
           property: connectionString
       # Turns on the built-in Assistant. Set the value in the Render dashboard, never here.
-      - key: OPENAI_API_KEY
+      - key: GEMINI_API_KEY
         sync: false
 
 databases:

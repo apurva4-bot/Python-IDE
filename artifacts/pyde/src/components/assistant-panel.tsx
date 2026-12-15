@@ -101,7 +101,7 @@ export function AssistantPanel({ fileName, code, output, failed, onUseCode, onCl
         {busy ? <button type="button" aria-label="Stop" title="Stop" onClick={() => abortRef.current?.abort()} className="button-soft rounded-xl p-3"><Square size={15} /></button>
           : <button type="submit" aria-label="Send" title="Send" disabled={!draft.trim()} className="button-primary rounded-xl p-3"><SendHorizontal size={15} /></button>}
       </div>
-      <p className="mt-2 text-[10px] text-[hsl(var(--muted-foreground))]">Your question, open file and last output are sent to OpenAI. Answers can be wrong.</p>
+      <p className="mt-2 text-[10px] text-[hsl(var(--muted-foreground))]">Your question, open file and last output go to a free AI service (Google Gemini or Groq). Google may use them to improve its products, so leave out anything private. Answers can be wrong.</p>
     </form>}
   </aside>;
 }

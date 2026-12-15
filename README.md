@@ -27,7 +27,7 @@ I wanted one place to practise Python and machine learning without jumping betwe
 
 **Everything else**
 
-- An Assistant that can see your open file and last output, so you can ask why something broke. It uses the OpenAI API
+- An Assistant that can see your open file and last output, so you can ask why something broke. It runs on free AI services
 - Notes with headings, checklists, code blocks, links and attached files
 - A snippets page for code you keep reusing
 - Accounts, so your projects and notes stay private, with cat profile pictures to pick from
@@ -44,7 +44,7 @@ I wanted one place to practise Python and machine learning without jumping betwe
 | Backend | Node.js + Express 5 |
 | Database | PostgreSQL with Drizzle ORM |
 | Running code | [Pyodide](https://pyodide.org) (Python compiled for the browser) in a web worker, or Python 3 on the server |
-| Assistant | OpenAI Responses API, called from the backend |
+| Assistant | Google Gemini, with Groq as a backup, called from the backend |
 | API | Written as an OpenAPI spec, then the client hooks and Zod validators are generated from it with Orval |
 
 Code runs in your own browser by default. The free server is tiny, so training a model there would take forever, while your laptop handles it fine. You can switch to the server in the Packages tab if you need it.
@@ -106,11 +106,14 @@ Macs won't work as is: `pnpm-workspace.yaml` skips the Mac builds of esbuild, ro
 
 ### Turning on the Assistant
 
-The Assistant stays off until the API server has an OpenAI key in `OPENAI_API_KEY`. Set it as an environment variable, never in the code. These are optional:
+The Assistant stays off until the API server has a Gemini key, which is free from [Google AI Studio](https://aistudio.google.com/apikey). Set it as an environment variable, never in the code. Everything except the first one is optional:
 
 | Variable | Default | What it does |
 |---|---|---|
-| `OPENAI_MODEL` | `gpt-6-luna` | which model answers |
+| `GEMINI_API_KEY` | | turns the Assistant on |
+| `GROQ_API_KEY` | | backup for when Gemini's free limit runs out |
+| `GEMINI_MODELS` | `gemini-3.8-flash,gemini-3.5-flash-lite` | Gemini models, tried in this order |
+| `GROQ_MODEL` | `openai/gpt-oss-120b` | which Groq model to use |
 | `ASSISTANT_USER_DAILY_LIMIT` | 40 | questions per person per day |
 | `ASSISTANT_SITE_DAILY_LIMIT` | 300 | questions per day for the whole site |
 
@@ -118,7 +121,7 @@ The Assistant stays off until the API server has an OpenAI key in `OPENAI_API_KE
 
 The live version is split across two hosts:
 
-- **Render** runs the API and the Postgres database. It uses the `Dockerfile` (Node plus Python, with black, pyflakes and matplotlib installed) and `render.yaml`, so in Render you just make a new Blueprint from this repo. Add `OPENAI_API_KEY` under the service's Environment page if you want the Assistant.
+- **Render** runs the API and the Postgres database. It uses the `Dockerfile` (Node plus Python, with black, pyflakes and matplotlib installed) and `render.yaml`, so in Render you just make a new Blueprint from this repo. Add `GEMINI_API_KEY` under the service's Environment page if you want the Assistant.
 - **Vercel** hosts the website. The build settings are in `vercel.json`. Set one environment variable there, `VITE_API_URL`, to your Render address (for example `https://pyde-api.onrender.com`).
 
 Both deploy from the `pyde` branch and update automatically when it changes.
@@ -130,7 +133,7 @@ Both deploy from the `pyde` branch and update automatically when it changes.
 - The first run of a library downloads it, which can take up to a minute. After that it's quick.
 - TensorFlow and PyTorch don't run in the browser, and they're too big for the free server.
 - Data files you add for your code stay on your computer and are gone when you refresh the page.
-- Questions to the Assistant are sent to OpenAI together with the open file and its last output.
+- Questions to the Assistant are sent to Google Gemini or Groq together with the open file and its last output. On Gemini's free tier Google may use them to improve its products, so don't send anything private.
 - The free Render plan puts the API to sleep after about 15 minutes without use. The first thing you do after that can take a minute while it wakes up.
 - The free Render database expires after 30 days unless you upgrade it.
 - Files attached to notes are stored in the Postgres database: 25 MB per file, 500 MB in total.
