@@ -1,0 +1,131 @@
+// Python (Pyodide) running in a background thread, so long training never freezes the page.
+import runnerSource from './pyde_runner.py?raw';
+import backendSource from './pyde_backend.py?raw';
+
+const PYODIDE = 'https://cdn.jsdelivr.net/pyodide/v314.0.8/full/';
+const MAX_TEXT = 200_000;
+const scope = self as unknown as { postMessage: (message: unknown, transfer?: Transferable[]) => void; onmessage: ((event: MessageEvent) => void) | null };
+
+export type RunRequest = { code: string; stdin: string; fileName: string; files: { name: string; data: Uint8Array }[]; packages: string[] };
+
+// Import names whose package on PyPI is called something else, or needs company.
+const pipNames: Record<string, string[]> = {
+  plotly: ['plotly', 'numpy', 'pandas'], imblearn: ['imbalanced-learn'], bs4: ['beautifulsoup4'], mpl_toolkits: ['matplotlib'],
+  yaml: ['pyyaml'], skimage: ['scikit-image'], dateutil: ['python-dateutil'], docx: ['python-docx'],
+};
+const tooBig = 'needs native code that browsers cannot run, and the free server is too small for it. scikit-learn, XGBoost and LightGBM work here.';
+const noWindow = 'opens a desktop window, which a web page cannot do. Use matplotlib or plotly to draw here.';
+const unsupported: Record<string, string> = {
+  torch: tooBig, torchvision: tooBig, tensorflow: tooBig, keras: tooBig, jax: tooBig, transformers: tooBig, catboost: tooBig,
+  tkinter: noWindow, turtle: noWindow, pygame: noWindow, PyQt5: noWindow, PyQt6: noWindow, PySide6: noWindow, wx: noWindow,
+};
+
+let sent = 0;
+let preparing = false; // the package installer's own chatter is not the user's output
+const write = (stream: 'stdout' | 'stderr', text: string) => {
+  if (!text || sent > MAX_TEXT) return;
+  sent += text.length;
+  scope.postMessage({ type: 'text', stream, text });
+  if (sent > MAX_TEXT) scope.postMessage({ type: 'text', stream: 'stderr', text: '\n… output cut here because there was too much of it.\n' });
+};
+const status = (text: string) => scope.postMessage({ type: 'status', text });
+const writer = (stream: 'stdout' | 'stderr') => {
+  const decoder = new TextDecoder();
+  return { isatty: true, write: (bytes: Uint8Array) => { if (!preparing) write(stream, decoder.decode(bytes, { stream: true })); return bytes.length; } };
+};
+// Python hands over bytes as a proxy; copy them out before it is released.
+const toBytes = (value: any): Uint8Array => { const bytes: Uint8Array = value.toJs ? value.toJs() : value; return bytes.slice(); };
+
+async function boot() {
+  status('Getting Python ready… the first time takes a little longer.');
+  const { loadPyodide } = await import(/* @vite-ignore */ `${PYODIDE}pyodide.mjs`);
+  const py = await loadPyodide({ indexURL: PYODIDE, env: { HOME: '/home/pyodide', MPLBACKEND: 'module://pyde_backend', MPLCONFIGDIR: '/tmp/matplotlib' } });
+  py.registerJsModule('_pyde', {
+    image: (name: string, data: any) => scope.postMessage({ type: 'image', name, data: toBytes(data) }),
+    file: (name: string, data: any) => scope.postMessage({ type: 'file', name, data: toBytes(data) }),
+    html: (html: string) => scope.postMessage({ type: 'html', html }),
+  });
+  py.FS.mkdirTree('/opt/pyde');
+  py.FS.writeFile('/opt/pyde/pyde_runner.py', runnerSource);
+  py.FS.writeFile('/opt/pyde/pyde_backend.py', backendSource);
+  py.runPython('import sys; sys.path.append("/opt/pyde"); import pyde_runner');
+  py.setStdout(writer('stdout'));
+  py.setStderr(writer('stderr'));
+  return py;
+}
+
+async function pipInstall(py: any, names: string[]) {
+  await py.loadPackage('micropip', { messageCallback: () => {} });
+  const micropip = py.pyimport('micropip');
+  try { await micropip.install(names); } finally { micropip.destroy(); }
+}
+
+const shortReason = (error: unknown) => (error instanceof Error ? error.message : String(error)).trim().split('\n').at(-1) ?? '';
+const installed = new Set<string>();
+
+async function prepare(py: any, { code, packages }: RunRequest): Promise<string[]> {
+  let imports: string[] = [];
+  const find = py.pyimport('pyodide.code').find_imports(code); // empty when the code has a syntax error
+  imports = [...new Set<string>(find.toJs().map((name: string) => name.split('.')[0]))];
+  find.destroy();
+  const has = (name: string) => imports.includes(name);
+
+  const extra: string[] = [];
+  if ((has('pandas') || has('seaborn')) && /\.(plot|hist|boxplot)\b/.test(code)) extra.push('matplotlib');
+  if (/\.style\b/.test(code) && has('pandas')) extra.push('jinja2');
+  if (/read_html\b/.test(code)) extra.push('lxml');
+  if (/https?:\/\/|load_dataset|fetch_|nltk/.test(code)) extra.push('pyodide-http');
+  const quiet = { messageCallback: () => {}, errorCallback: () => {} };
+  const missing = (names: string[]): string[] => {
+    const check = py.runPython('import importlib.util\ndef _missing(names):\n    importlib.invalidate_caches()\n    return [n for n in names if n not in sys.modules and importlib.util.find_spec(n) is None]\nimport sys\n_missing');
+    const list = check(py.toPy(names));
+    const result: string[] = list.toJs();
+    list.destroy(); check.destroy();
+    return result;
+  };
+  let needed = missing(imports);
+  if (needed.length) status(`Loading ${needed.slice(0, 4).join(', ')}…`);
+  await py.loadPackagesFromImports(code, quiet);
+  if (extra.length) await py.loadPackage(extra, quiet);
+  if (extra.includes('pyodide-http')) py.runPython('import pyodide_http; pyodide_http.patch_urllib()');
+
+  needed = missing(imports);
+  for (const name of needed) if (unsupported[name]) write('stderr', `Note: ${name} ${unsupported[name]}\n`);
+  const wanted = needed.filter(name => !unsupported[name]).map(name => pipNames[name] ?? [name]);
+  if (/(read|to)_excel\b/.test(code)) wanted.push(['openpyxl']);
+  wanted.push(...packages.map(name => [name]));
+  for (const names of wanted) {
+    const key = names.join();
+    if (installed.has(key)) continue;
+    status(`Installing ${names[0]}…`);
+    try { await pipInstall(py, names); installed.add(key); }
+    catch (error) { write('stderr', `Note: could not install ${names[0]}. ${shortReason(error)}\n`); }
+  }
+  return imports;
+}
+
+let python: Promise<any> | undefined;
+scope.onmessage = async ({ data }: MessageEvent<RunRequest>) => {
+  sent = 0;
+  try {
+    const py = await (python ??= boot());
+    preparing = true;
+    const imports = await prepare(py, data).finally(() => { preparing = false; });
+    for (const file of data.files) py.FS.writeFile(`/home/pyodide/${file.name}`, file.data);
+    const lines = data.stdin ? data.stdin.replace(/\n$/, '').split('\n') : [];
+    py.setStdin({ stdin: () => lines.shift(), autoEOF: true });
+    status('Running…');
+    const runner = py.pyimport('pyde_runner');
+    const startedAt = performance.now();
+    // Where the browser supports it, let Python pause for async code (asyncio.run).
+    const exitCode = 'Suspending' in WebAssembly
+      ? await runner.run.callPromising(data.code, data.fileName, py.toPy(imports))
+      : runner.run(data.code, data.fileName, py.toPy(imports));
+    const durationMs = Math.round(performance.now() - startedAt);
+    runner.destroy();
+    scope.postMessage({ type: 'done', exitCode, durationMs, version: py.runPython('import sys; sys.version.split()[0]') });
+  } catch (error) {
+    // Only Pyodide itself failing lands here (a download problem or out of memory), not errors in the user's code.
+    scope.postMessage({ type: 'crash', message: shortReason(error) });
+  }
+};

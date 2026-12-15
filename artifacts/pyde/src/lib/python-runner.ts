@@ -1,0 +1,70 @@
+import type { RunRequest } from './python-worker';
+
+export type SavedFile = { name: string; url: string; sizeBytes: number };
+export type RunResult = {
+  stdout: string; stderr: string; durationMs: number; exitCode: number; interpreter: string; runId: string | null;
+  images: { name: string; mimeType: string; dataUrl: string; sizeBytes: number }[];
+  pages: string[]; files: SavedFile[];
+};
+export const STOPPED = 130;
+
+const imageTypes: Record<string, string> = { jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp' };
+const emptyResult = (): RunResult => ({ stdout: '', stderr: '', durationMs: 0, exitCode: 0, interpreter: 'Python in your browser', runId: null, images: [], pages: [], files: [] });
+
+let worker: Worker | null = null;
+let finish: ((exitCode: number, note?: string) => void) | null = null;
+let urls: string[] = [];
+
+/** Runs code in the visitor's own browser. `onUpdate` gets the output as it appears. */
+export function runInBrowser(request: RunRequest, onUpdate: (result: RunResult, status: string) => void): Promise<RunResult> {
+  urls.forEach(url => URL.revokeObjectURL(url));
+  urls = [];
+  const result = emptyResult();
+  let status = 'Getting Python ready…';
+  let frame = 0;
+  const update = () => { frame ||= requestAnimationFrame(() => { frame = 0; if (finish) onUpdate({ ...result }, status); }); };
+  const link = (data: Uint8Array, type: string) => { const url = URL.createObjectURL(new Blob([data as BlobPart], { type })); urls.push(url); return url; };
+  const current = worker ??= new Worker(new URL('./python-worker.ts', import.meta.url), { type: 'module' });
+
+  return new Promise(resolve => {
+    finish = (exitCode, note) => {
+      finish = null;
+      cancelAnimationFrame(frame);
+      result.exitCode = exitCode;
+      if (note) result.stderr += `${result.stderr ? '\n' : ''}${note}`;
+      resolve({ ...result });
+    };
+    const crash = (message: string) => {
+      if (worker !== current) return; // an older run that was already stopped
+      current.terminate();
+      worker = null;
+      finish?.(1, `Python stopped: ${message || 'it may have run out of memory.'}\nCheck your connection and run again. Very large data may not fit in a browser tab.`);
+    };
+    current.onerror = event => crash(event.message);
+    current.onmessage = ({ data }) => {
+      if (!finish || worker !== current) return;
+      if (data.type === 'status') status = data.text;
+      else if (data.type === 'text') result[data.stream === 'stderr' ? 'stderr' : 'stdout'] += data.text;
+      else if (data.type === 'image') {
+        const mimeType = imageTypes[String(data.name).split('.').at(-1)!.toLowerCase()] ?? 'image/png';
+        result.images = [...result.images, { name: data.name, mimeType, dataUrl: link(data.data, mimeType), sizeBytes: data.data.length }];
+      } else if (data.type === 'html') result.pages = [...result.pages, data.html].slice(0, 12);
+      else if (data.type === 'file') result.files = [...result.files, { name: data.name, url: link(data.data, 'application/octet-stream'), sizeBytes: data.data.length }];
+      else if (data.type === 'crash') return crash(data.message);
+      else if (data.type === 'done') {
+        result.durationMs = data.durationMs;
+        result.interpreter = `Python ${data.version} in your browser`;
+        return finish(data.exitCode);
+      }
+      update();
+    };
+    current.postMessage(request);
+  });
+}
+
+/** Ends the run straight away, even in an endless loop. */
+export function stopInBrowser(): void {
+  worker?.terminate();
+  worker = null;
+  finish?.(STOPPED, 'Stopped.');
+}

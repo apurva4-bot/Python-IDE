@@ -11,18 +11,21 @@ import {
   AlertCircle, Archive, BookOpen, Braces, Check, ChevronDown, ChevronRight, CircleDot,
   Code2, Command, Copy, FileCode2, FilePlus2, Folder, FolderOpen, Hash, Laptop2, List,
   LoaderCircle, Menu, Package, Play, Plus, RefreshCw, Save, Search, Settings2, Sparkles,
-  SquareTerminal, Trash2, WandSparkles, X, Zap, MessageSquareText, Sun, Moon,
+  SquareTerminal, Trash2, WandSparkles, X, Zap, MessageSquareText, Sun, Moon, Square, Upload, Volume2, VolumeX,
 } from 'lucide-react';
 import {
   getListFilesQueryKey, getListPackagesQueryKey, getListProjectsQueryKey,
   getListSnippetsQueryKey, useCreateFile, useCreateProject, useCreateSnippet, useDeleteFile,
-  useDeleteProject, useDeleteSnippet, useExecutePython, useFormatPython, useInstallPackage,
+  useDeleteProject, useDeleteSnippet, useExecutePython, useStopPythonExecution, useFormatPython, useInstallPackage,
   useLintPython, useListFiles, useListPackages, useListProjects, useListSnippets, useUninstallPackage,
   useUpdateFile,
 } from '@workspace/api-client-react';
 import type { CodeFile, LintIssue, PackageInfo, Project, Snippet } from '@workspace/api-client-react';
 import { ErrorBoundary } from '@/components/error-boundary';
-import { ExecutionImagePreview, PythonEditor, type ExecutionImage } from '@/components/python-editor';
+import { PythonEditor } from '@/components/python-editor';
+import { VisualOutput } from '@/components/visual-output';
+import { runInBrowser, stopInBrowser, STOPPED, type RunResult } from '@/lib/python-runner';
+import { playCat, setSoundOn, soundOn, wakeSound } from '@/lib/cat-sounds';
 import NotesPage from '@/pages/notes-page';
 import NotFound from '@/pages/not-found';
 import './index.css';
@@ -158,6 +161,13 @@ function AppShell({ children }: { children: ReactNode }) {
 // Logging in reloads the workspace; this keeps the Assistant open when that happens.
 let assistantWasOpen = false;
 
+type RunPlace = 'browser' | 'server';
+const RUN_PLACE_KEY = 'pyde:run-on';
+type DataFile = { name: string; data: Uint8Array };
+// Kept while the tab is open, like a Colab session. They never leave this computer.
+let dataFilesInTab: DataFile[] = [];
+let packagesInTab: string[] = [];
+
 function Workspace() {
   const qc = useQueryClient();
   const projectsQ = useListProjects({ query: { queryKey: getListProjectsQueryKey() } });
@@ -177,7 +187,16 @@ function Workspace() {
   const file = files.find(f => f.id === fileId);
   const [panel, setPanel] = useState<'output' | 'problems' | 'terminal' | 'packages'>('output');
   const [fileRailCollapsed, setFileRailCollapsed] = useState(false);
-  const [result, setResult] = useState<{ stdout: string; stderr: string; durationMs: number; exitCode: number; interpreter: string; runId: string | null; images: ExecutionImage[] } | null>(null);
+  const [result, setResult] = useState<RunResult | null>(null);
+  const [running, setRunning] = useState(false);
+  const [runStatus, setRunStatus] = useState('');
+  const [runPlace, setRunPlaceState] = useState<RunPlace>(() => { try { return localStorage.getItem(RUN_PLACE_KEY) === 'server' ? 'server' : 'browser'; } catch { return 'browser'; } });
+  const setRunPlace = (place: RunPlace) => { setRunPlaceState(place); try { localStorage.setItem(RUN_PLACE_KEY, place); } catch { /* storage unavailable */ } };
+  const [dataFiles, setDataFilesState] = useState(dataFilesInTab);
+  const setDataFiles = (next: DataFile[]) => { dataFilesInTab = next; setDataFilesState(next); };
+  const [sound, setSound] = useState(soundOn);
+  const serverRunId = useRef('');
+  useEffect(() => () => stopInBrowser(), []);
   const [issues, setIssues] = useState<LintIssue[]>([]);
   const [stdin, setStdin] = useState('');
   const [notice, setNotice] = useState('');
@@ -189,6 +208,7 @@ function Workspace() {
   const updateFile = useUpdateFile();
   const deleteFile = useDeleteFile();
   const execute = useExecutePython();
+  const stopExecution = useStopPythonExecution();
   const format = useFormatPython();
   const lint = useLintPython();
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -211,7 +231,41 @@ function Workspace() {
   };
   const addProject = () => { if (!projectName.trim()) return; createProject.mutate({ data: { name: projectName.trim() } }, { onSuccess: p => { setProjectName(''); setNewProjectOpen(false); setProjectId(p.id); qc.invalidateQueries({ queryKey: getListProjectsQueryKey() }); } }); };
   const addFile = () => { const name = `untitled_${files.length + 1}.py`; createFile.mutate({ data: { projectId: projectId || null, name, content: starterCode } }, { onSuccess: f => { setFileId(f.id); initialized.current = f.id; setCode(f.content); qc.invalidateQueries({ queryKey: getListFilesQueryKey({ projectId: projectId || undefined }) }); } }); };
-  const runCode = () => { setPanel('output'); execute.mutate({ data: { code, stdin, filePath: file?.name } }, { onSuccess: setResult, onError: () => setNotice('The interpreter could not start. Try again in a moment.') }); };
+  const runCode = async () => {
+    if (running) return;
+    setPanel('output');
+    setRunning(true);
+    setResult(null);
+    wakeSound();
+    try {
+      let finished: RunResult;
+      if (runPlace === 'browser') {
+        setRunStatus('Getting Python ready…');
+        finished = await runInBrowser({ code, stdin, fileName: file?.name ?? 'main.py', files: dataFiles, packages: packagesInTab }, (partial, status) => { setResult(partial); setRunStatus(status); });
+      } else {
+        setRunStatus('Running on the server…');
+        serverRunId.current = crypto.randomUUID();
+        const runId = serverRunId.current;
+        const reply = await execute.mutateAsync({ data: { code, stdin, filePath: file?.name, runId } });
+        const stopped = serverRunId.current !== runId;
+        finished = { ...reply, runId, exitCode: stopped ? STOPPED : reply.exitCode, pages: [], files: [] };
+      }
+      setResult(finished);
+      if (finished.exitCode !== STOPPED) playCat(finished.exitCode === 0 ? 'meow' : 'hiss');
+    } catch {
+      setNotice('The interpreter could not start. Try again in a moment.');
+      playCat('hiss');
+    } finally {
+      setRunning(false);
+    }
+  };
+  const stopCode = () => {
+    if (runPlace === 'browser') { stopInBrowser(); return; }
+    const runId = serverRunId.current;
+    serverRunId.current = '';
+    if (runId) stopExecution.mutate({ data: { runId } });
+  };
+  const toggleSound = () => { const next = !sound; setSound(next); setSoundOn(next); if (next) playCat('meow'); };
   const formatCode = () => format.mutate({ data: { code } }, { onSuccess: r => {
     saveCode(r.code);
     lint.mutate({ data: { code: r.code } }, {
@@ -243,13 +297,13 @@ function Workspace() {
     {newProjectOpen && <div className="surface mb-4 flex max-w-xl items-center gap-2 rounded-xl p-3 fade-up"><input autoFocus data-testid="input-project-name" value={projectName} onChange={e => setProjectName(e.target.value)} onKeyDown={e => e.key === 'Enter' && addProject()} placeholder="Name your next project" className="min-w-0 flex-1 bg-transparent px-2 text-sm outline-none placeholder:text-[hsl(var(--muted-foreground))]" /><button data-testid="button-create-project" onClick={addProject} className="button-primary rounded-lg px-3 py-2 text-xs font-bold">{createProject.isPending ? 'Creating…' : 'Create'}</button><IconButton label="Cancel new project" onClick={() => setNewProjectOpen(false)} className="text-[hsl(var(--muted-foreground))]"><X size={15} /></IconButton></div>}
     {!project && !files.length ? <EmptyProjects onCreate={() => setNewProjectOpen(true)} /> : <div className={`grid min-h-0 flex-1 gap-4 transition-[grid-template-columns] duration-200 ${fileRailCollapsed ? 'xl:grid-cols-[56px_minmax(0,1fr)_275px]' : 'xl:grid-cols-[190px_minmax(0,1fr)_275px]'}`}>
       <FileRail project={project} files={files} activeId={fileId} collapsed={fileRailCollapsed} onToggleCollapse={() => setFileRailCollapsed(value => !value)} onSelect={id => { setFileId(id); initialized.current = ''; }} onAdd={addFile} onDelete={id => { if (confirm('Delete this file?')) deleteFile.mutate({ id }, { onSuccess: () => { qc.invalidateQueries({ queryKey: getListFilesQueryKey({ projectId }) }); setFileId(''); } }); }} loading={filesQ.isLoading} onDeleteProject={() => { if (!projectId) return; if (confirm(`Delete ${project?.name ?? 'this project'}?`)) deleteProject.mutate({ id: projectId }, { onSuccess: () => { setProjectId(''); qc.invalidateQueries({ queryKey: getListProjectsQueryKey() }); } }); }} />
-      <div className="surface flex min-h-[530px] min-w-0 flex-col overflow-hidden rounded-2xl fade-up">
-         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[hsl(var(--border))] bg-[color:var(--pd-overlay,#fff)]/[.018] px-3 py-2.5"><div className="flex items-center gap-3 text-xs"><FileCode2 size={15} className="text-[hsl(var(--primary))]" /><span data-testid="text-active-file" className="code-text">{file?.name ?? 'no_file.py'}</span>{file && <span className="rounded-md bg-[hsl(var(--accent))]/10 px-1.5 py-0.5 text-[10px] text-[hsl(var(--accent))]">python</span>}</div><div className="flex items-center gap-1"><span data-testid="status-save" className="mr-2 hidden items-center gap-1 text-[10px] text-[hsl(var(--muted-foreground))] sm:flex">{updateFile.isPending ? <LoaderCircle size={11} className="animate-spin" /> : <Check size={11} className="text-[hsl(var(--accent))]" />} {updateFile.isPending ? 'saving' : 'saved'}</span><IconButton label="Format code" onClick={formatCode} disabled={!file || format.isPending} className="text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--primary))]"><WandSparkles size={15} /></IconButton><IconButton label="Open Assistant" onClick={() => setAssistantOpen(open => !open)} className="button-soft flex items-center gap-1.5 px-2.5 text-[hsl(var(--primary))]"><MessageSquareText size={15} /><span className="hidden text-xs font-bold sm:inline">Assistant</span></IconButton><IconButton label="Run Python" onClick={runCode} disabled={!file || execute.isPending} className="button-primary px-3"><Play size={15} fill="currentColor" /><span className="ml-1 hidden text-xs font-bold sm:inline">{execute.isPending ? 'Running' : 'Run'}</span></IconButton></div></div>
+      <div className="flex min-w-0 flex-col gap-4"><div className="surface flex min-h-[530px] min-w-0 flex-1 flex-col overflow-hidden rounded-2xl fade-up">
+         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[hsl(var(--border))] bg-[color:var(--pd-overlay,#fff)]/[.018] px-3 py-2.5"><div className="flex items-center gap-3 text-xs"><FileCode2 size={15} className="text-[hsl(var(--primary))]" /><span data-testid="text-active-file" className="code-text">{file?.name ?? 'no_file.py'}</span>{file && <span className="rounded-md bg-[hsl(var(--accent))]/10 px-1.5 py-0.5 text-[10px] text-[hsl(var(--accent))]">python</span>}</div><div className="flex items-center gap-1"><span data-testid="status-save" className="mr-2 hidden items-center gap-1 text-[10px] text-[hsl(var(--muted-foreground))] sm:flex">{updateFile.isPending ? <LoaderCircle size={11} className="animate-spin" /> : <Check size={11} className="text-[hsl(var(--accent))]" />} {updateFile.isPending ? 'saving' : 'saved'}</span><IconButton label="Format code" onClick={formatCode} disabled={!file || format.isPending} className="text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--primary))]"><WandSparkles size={15} /></IconButton><IconButton label="Open Assistant" onClick={() => setAssistantOpen(open => !open)} className="button-soft flex items-center gap-1.5 px-2.5 text-[hsl(var(--primary))]"><MessageSquareText size={15} /><span className="hidden text-xs font-bold sm:inline">Assistant</span></IconButton><IconButton label={sound ? 'Turn cat sounds off' : 'Turn cat sounds on'} onClick={toggleSound} className="text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--primary))]">{sound ? <Volume2 size={15} /> : <VolumeX size={15} />}</IconButton>{running ? <IconButton label="Stop Python" onClick={stopCode} className="button-primary px-3"><Square size={13} fill="currentColor" /><span className="ml-1 hidden text-xs font-bold sm:inline">Stop</span></IconButton> : <IconButton label="Run Python" onClick={runCode} disabled={!file} className="button-primary px-3"><Play size={15} fill="currentColor" /><span className="ml-1 hidden text-xs font-bold sm:inline">Run</span></IconButton>}</div></div>
          <div className="mobile-scroll min-h-0 flex-1 overflow-auto scrollbar-thin"><PythonEditor value={code} onChange={saveCode} placeholder="Python code editor" minHeight={430} /></div>
-      </div>
-      <Inspector panel={panel} setPanel={setPanel} result={result} issues={issues} stdin={stdin} setStdin={setStdin} lintCode={lintCode} />
+      </div>{result && <VisualOutput result={result} running={running} />}</div>
+      <Inspector panel={panel} setPanel={setPanel} result={result} issues={issues} stdin={stdin} setStdin={setStdin} lintCode={lintCode} runStatus={running ? runStatus : ''} runPlace={runPlace} setRunPlace={setRunPlace} dataFiles={dataFiles} setDataFiles={setDataFiles} />
     </div>}
-    {assistantOpen && <AssistantPanel fileName={file?.name ?? 'untitled.py'} code={code} output={result ? `${result.stdout}\n${result.stderr}`.trim() : ''} failed={!!result && result.exitCode !== 0} onUseCode={applyAssistantCode} onClose={() => setAssistantOpen(false)} />}
+    {assistantOpen && <AssistantPanel fileName={file?.name ?? 'untitled.py'} code={code} output={result ? `${result.stdout}\n${result.stderr}`.trim() : ''} failed={!running && !!result && result.exitCode !== 0} onUseCode={applyAssistantCode} onClose={() => setAssistantOpen(false)} />}
     {notice && <div className="fixed bottom-5 right-5 z-30 flex items-center gap-2 rounded-xl border border-[hsl(var(--accent))]/30 bg-[color:var(--pd-bg-38402a,#38402a)] px-4 py-3 text-xs text-[color:var(--pd-text-e1e5b8,#e1e5b8)] shadow-2xl fade-up"><Check size={14} />{notice}<IconButton label="Dismiss notice" onClick={() => setNotice('')} className="ml-2 p-0"><X size={13} /></IconButton></div>}
   </div>;
 }
@@ -266,19 +320,31 @@ function FileRail({ project, files, activeId, collapsed, onToggleCollapse, onSel
   </div>;
 }
 
-function Inspector({ panel, setPanel, result, issues, stdin, setStdin, lintCode }: { panel: string; setPanel: (p: 'output' | 'problems' | 'terminal' | 'packages') => void; result: { stdout: string; stderr: string; durationMs: number; exitCode: number; interpreter: string; runId: string | null; images: ExecutionImage[] } | null; issues: LintIssue[]; stdin: string; setStdin: (s: string) => void; lintCode: () => void }) {
+function Inspector({ panel, setPanel, result, issues, stdin, setStdin, lintCode, runStatus, runPlace, setRunPlace, dataFiles, setDataFiles }: { panel: string; setPanel: (p: 'output' | 'problems' | 'terminal' | 'packages') => void; result: RunResult | null; issues: LintIssue[]; stdin: string; setStdin: (s: string) => void; lintCode: () => void; runStatus: string; runPlace: RunPlace; setRunPlace: (place: RunPlace) => void; dataFiles: DataFile[]; setDataFiles: (files: DataFile[]) => void }) {
   const packagesQ = useListPackages({ query: { queryKey: getListPackagesQueryKey() } });
   const install = useInstallPackage();
   const uninstall = useUninstallPackage();
   const qc = useQueryClient();
   const [packageName, setPackageName] = useState('');
+  const [browserPackages, setBrowserPackagesState] = useState(packagesInTab);
+  const setBrowserPackages = (next: string[]) => { packagesInTab = next; setBrowserPackagesState(next); };
+  const addBrowserPackage = () => { const name = packageName.trim(); if (name && !browserPackages.includes(name)) setBrowserPackages([...browserPackages, name]); setPackageName(''); };
+  const addDataFiles = async (chosen: FileList | null) => {
+    const added = await Promise.all(Array.from(chosen ?? []).map(async item => ({ name: item.name, data: new Uint8Array(await item.arrayBuffer()) })));
+    setDataFiles([...dataFiles.filter(old => !added.some(item => item.name === old.name)), ...added]);
+  };
   const panels = [{ id: 'output', label: 'Output', icon: SquareTerminal }, { id: 'problems', label: 'Problems', icon: AlertCircle }, { id: 'terminal', label: 'Input', icon: List }, { id: 'packages', label: 'Packages', icon: Package }];
   const packages = packagesQ.data ?? [];
-  return <div className="surface flex min-h-[300px] flex-col overflow-hidden rounded-2xl xl:min-h-[530px] fade-up"><div className="flex overflow-x-auto border-b border-[hsl(var(--border))]">{panels.map(({ id, label, icon: Icon }) => <button data-testid={`button-panel-${id}`} key={id} onClick={() => setPanel(id as 'output')} className={`flex items-center gap-1.5 whitespace-nowrap border-b-2 px-3 py-3 text-[11px] transition ${panel === id ? 'border-[hsl(var(--primary))] text-[hsl(var(--primary))]' : 'border-transparent text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--foreground))]'}`}><Icon size={13} />{label}{id === 'problems' && issues.length > 0 && <span className="rounded-full bg-[hsl(var(--destructive))]/15 px-1.5 text-[9px]">{issues.length}</span>}</button>)}</div><div className="min-h-0 flex-1 p-4">
-    {panel === 'output' && <div className="h-full"><div className="mb-3 flex items-center justify-between"><span className="text-xs font-bold">Run output</span>{result && <span data-testid="status-exit-code" className={`code-text text-[10px] ${result.exitCode === 0 ? 'text-[hsl(var(--accent))]' : 'text-[hsl(var(--destructive))]'}`}>{result.exitCode === 0 ? 'finished cleanly' : `exit ${result.exitCode}`}</span>}</div>{result ? <><pre data-testid="text-stdout" className="code-text min-h-[150px] whitespace-pre-wrap rounded-xl bg-[color:var(--pd-bg-17101e,#17101e)] p-3 text-xs leading-relaxed text-[color:var(--pd-text-d7d0c5,#d7d0c5)]">{result.stdout || <span className="text-[hsl(var(--muted-foreground))]">No stdout</span>}{result.stderr && <span className="text-[hsl(var(--destructive))]">{`\n${result.stderr}`}</span>}</pre><ExecutionImagePreview images={result.images} /><div className="mt-3 flex gap-3 text-[10px] text-[hsl(var(--muted-foreground))]"><span>{result.durationMs}ms</span><span>{result.interpreter}</span></div></> : <div className="flex min-h-[220px] flex-col items-center justify-center text-center"><div className="mb-3 rounded-2xl bg-[hsl(var(--primary))]/10 p-3 text-[hsl(var(--primary))]"><Play size={18} /></div><p className="text-xs text-[hsl(var(--muted-foreground))]">Run your file to see what it says.</p><p className="mt-1 text-[10px] text-[hsl(var(--muted-foreground))]/70">Output will appear here</p></div>}</div>}
+  return <div className="surface flex min-h-[300px] flex-col overflow-hidden rounded-2xl xl:min-h-[530px] fade-up"><div className="flex overflow-x-auto border-b border-[hsl(var(--border))]">{panels.map(({ id, label, icon: Icon }) => <button data-testid={`button-panel-${id}`} key={id} onClick={() => setPanel(id as 'output')} className={`flex items-center flex-1 justify-center gap-1 whitespace-nowrap border-b-2 px-1 py-3 text-[11px] transition ${panel === id ? 'border-[hsl(var(--primary))] text-[hsl(var(--primary))]' : 'border-transparent text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--foreground))]'}`}><Icon size={12} className="shrink-0" /><span className="text-[11px]">{label}</span>{id === 'problems' && issues.length > 0 && <span className="rounded-full bg-[hsl(var(--destructive))]/15 px-1.5 text-[9px]">{issues.length}</span>}</button>)}</div><div className="min-h-0 flex-1 p-4">
+    {panel === 'output' && <div className="h-full"><div className="mb-3 flex items-center justify-between"><span className="text-xs font-bold">Run output</span>{runStatus ? <span data-testid="status-running" className="flex min-w-0 items-center gap-1.5 text-[10px] text-[hsl(var(--primary))]"><LoaderCircle size={11} className="shrink-0 animate-spin" />{runStatus}</span> : result && <span data-testid="status-exit-code" className={`code-text text-[10px] ${result.exitCode === 0 ? 'text-[hsl(var(--accent))]' : 'text-[hsl(var(--destructive))]'}`}>{result.exitCode === 0 ? 'finished cleanly' : result.exitCode === STOPPED ? 'stopped' : `exit ${result.exitCode}`}</span>}</div>{result ? <><pre data-testid="text-stdout" className="code-text min-h-[150px] whitespace-pre-wrap rounded-xl bg-[color:var(--pd-bg-17101e,#17101e)] p-3 text-xs leading-relaxed text-[color:var(--pd-text-d7d0c5,#d7d0c5)]">{result.stdout || (result.stderr && !runStatus) ? result.stdout : <span className="text-[hsl(var(--muted-foreground))]">{runStatus ? '…' : 'No printed output'}</span>}{result.stderr && <span className="text-[hsl(var(--destructive))]">{`${result.stdout ? '\n' : ''}${result.stderr}`}</span>}</pre>{result.images.length + result.pages.length > 0 && <p className="mt-2 text-[11px] text-[hsl(var(--primary))]">Charts and tables are under the editor.</p>}<div className="mt-3 flex gap-3 text-[10px] text-[hsl(var(--muted-foreground))]"><span>{result.durationMs}ms</span><span>{result.interpreter}</span></div></> : <div className="flex min-h-[220px] flex-col items-center justify-center text-center"><div className="mb-3 rounded-2xl bg-[hsl(var(--primary))]/10 p-3 text-[hsl(var(--primary))]"><Play size={18} /></div><p className="text-xs text-[hsl(var(--muted-foreground))]">Run your file to see what it says.</p><p className="mt-1 text-[10px] text-[hsl(var(--muted-foreground))]/70">Output will appear here</p></div>}</div>}
     {panel === 'problems' && <div><div className="mb-3 flex items-center justify-between"><span className="text-xs font-bold">Lint problems</span><button data-testid="button-lint-code" onClick={lintCode} className="text-[10px] text-[hsl(var(--primary))]">Scan file</button></div>{issues.length ? issues.map((issue, i) => <div data-testid={`row-lint-issue-${i}`} key={i} className="mb-2 rounded-xl border border-[hsl(var(--border))] bg-[color:var(--pd-overlay,#fff)]/[.02] p-3"><div className="flex items-center justify-between text-[10px]"><span className={issue.severity === 'error' ? 'text-[hsl(var(--destructive))]' : 'text-[hsl(var(--primary))]'}>{issue.severity}</span><span className="code-text text-[hsl(var(--muted-foreground))]">line {issue.line}:{issue.column}</span></div><p className="mt-1 text-xs">{issue.message}</p></div>) : <div className="flex min-h-[220px] flex-col items-center justify-center text-center text-xs text-[hsl(var(--muted-foreground))]"><Check className="mb-3 text-[hsl(var(--accent))]" size={21} /><span>No findings yet.</span><span className="mt-1 text-[10px]">Scan when you are ready.</span></div>}</div>}
-    {panel === 'terminal' && <div><div className="mb-3 flex items-center gap-2 text-xs font-bold"><SquareTerminal size={14} className="text-[hsl(var(--accent))]" /> stdin</div><p className="mb-3 text-[11px] leading-relaxed text-[hsl(var(--muted-foreground))]">Optional input passed to your Python process on the next run.</p><textarea data-testid="textarea-stdin" value={stdin} onChange={e => setStdin(e.target.value)} placeholder="Type input here…" className="code-text h-36 w-full resize-none rounded-xl border border-[hsl(var(--border))] bg-[color:var(--pd-bg-17101e,#17101e)] p-3 text-xs outline-none focus:border-[hsl(var(--primary))]" /></div>}
-    {panel === 'packages' && <div><div className="mb-3 flex items-center justify-between"><span className="text-xs font-bold">Environment</span><span className="code-text text-[10px] text-[hsl(var(--muted-foreground))]">{packages.length} installed</span></div><div className="mb-3 flex gap-2"><input data-testid="input-package-name" value={packageName} onChange={e => setPackageName(e.target.value)} placeholder="package name" className="min-w-0 flex-1 rounded-lg border border-[hsl(var(--border))] bg-[color:var(--pd-bg-17101e,#17101e)] px-2.5 py-2 text-xs outline-none focus:border-[hsl(var(--primary))]" /><button data-testid="button-install-package" onClick={() => { if (!packageName.trim()) return; install.mutate({ data: { packageName: packageName.trim() } }, { onSuccess: () => { setPackageName(''); qc.invalidateQueries({ queryKey: getListPackagesQueryKey() }); } }); }} className="button-soft rounded-lg px-2.5 text-xs"><Plus size={14} /></button></div>{packagesQ.isLoading ? <LoadingLines /> : <div className="space-y-1">{packages.map((p: PackageInfo) => <div data-testid={`row-package-${p.name}`} key={p.name} className="group flex items-center justify-between rounded-lg px-2 py-2 text-xs hover:bg-[color:var(--pd-overlay,#fff)]/[.035]"><span className="code-text">{p.name}</span><span className="flex items-center gap-2 text-[10px] text-[hsl(var(--muted-foreground))]">{p.version}<button data-testid={`button-uninstall-${p.name}`} onClick={() => uninstall.mutate({ data: { packageName: p.name } }, { onSuccess: () => qc.invalidateQueries({ queryKey: getListPackagesQueryKey() }) })} className="opacity-0 group-hover:opacity-100 hover:text-[hsl(var(--destructive))]"><X size={12} /></button></span></div>)}</div>}{!packagesQ.isLoading && !packages.length && <p className="py-8 text-center text-xs text-[hsl(var(--muted-foreground))]">No packages installed yet.</p>}</div>}
+    {panel === 'terminal' && <div><div className="mb-3 flex items-center gap-2 text-xs font-bold"><SquareTerminal size={14} className="text-[hsl(var(--accent))]" /> stdin</div><p className="mb-3 text-[11px] leading-relaxed text-[hsl(var(--muted-foreground))]">Optional input passed to your Python process on the next run.</p><textarea data-testid="textarea-stdin" value={stdin} onChange={e => setStdin(e.target.value)} placeholder="Type input here…" className="code-text h-36 w-full resize-none rounded-xl border border-[hsl(var(--border))] bg-[color:var(--pd-bg-17101e,#17101e)] p-3 text-xs outline-none focus:border-[hsl(var(--primary))]" />
+      <div className="mb-2 mt-5 flex items-center justify-between text-xs font-bold"><span>Data files</span><label className="button-soft flex cursor-pointer items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[hsl(var(--primary))]"><Upload size={13} /> Add<input data-testid="input-data-files" type="file" multiple className="sr-only" onChange={e => { void addDataFiles(e.target.files); e.target.value = ''; }} /></label></div>
+      <p className="mb-3 text-[11px] leading-relaxed text-[hsl(var(--muted-foreground))]">{runPlace === 'browser' ? 'Add a CSV, Excel file or picture, then open it by name. Files stay on this computer until you close or refresh the tab.' : 'Data files only work when code runs in this browser. You can switch that in Packages.'}</p>
+      {dataFiles.map(item => <div key={item.name} className="flex items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-xs"><code className="code-text min-w-0 truncate">{item.name}</code><IconButton label={`Remove ${item.name}`} onClick={() => setDataFiles(dataFiles.filter(other => other !== item))} className="p-1 text-[hsl(var(--muted-foreground))]"><X size={12} /></IconButton></div>)}
+    </div>}
+    {panel === 'packages' && <div><div className="mb-4"><label htmlFor="run-place" className="mb-1.5 block text-xs font-bold">Run code on</label><select id="run-place" data-testid="select-run-place" value={runPlace} onChange={e => setRunPlace(e.target.value as RunPlace)} className="button-soft w-full rounded-lg px-2.5 py-2 text-xs text-[hsl(var(--foreground))] outline-none"><option value="browser" className="bg-[color:var(--pd-bg-3a241b,#3a241b)]">This browser (best for ML)</option><option value="server" className="bg-[color:var(--pd-bg-3a241b,#3a241b)]">The server (small and slow)</option></select></div>
+    {runPlace === 'browser' ? <div><p className="text-[11px] leading-relaxed text-[hsl(var(--muted-foreground))]">Just import what you need. It loads by itself the first time you run.</p><div className="my-3 flex flex-wrap gap-1.5">{['numpy', 'pandas', 'matplotlib', 'seaborn', 'plotly', 'scikit-learn', 'scipy', 'statsmodels', 'xgboost', 'lightgbm', 'opencv', 'nltk', 'pillow'].map(name => <span key={name} className="code-text rounded-md bg-[hsl(var(--accent))]/10 px-2 py-1 text-[10px] text-[hsl(var(--accent))]">{name}</span>)}</div><p className="mb-2 text-[11px] leading-relaxed text-[hsl(var(--muted-foreground))]">Need something else? Type its pip name. TensorFlow and PyTorch can't run in a browser.</p><div className="mb-2 flex gap-2"><input data-testid="input-browser-package" value={packageName} onChange={e => setPackageName(e.target.value)} onKeyDown={e => e.key === 'Enter' && addBrowserPackage()} placeholder="package name" className="min-w-0 flex-1 rounded-lg border border-[hsl(var(--border))] bg-[color:var(--pd-bg-17101e,#17101e)] px-2.5 py-2 text-xs outline-none focus:border-[hsl(var(--primary))]" /><button data-testid="button-add-browser-package" aria-label="Add package" onClick={addBrowserPackage} className="button-soft rounded-lg px-2.5 text-xs"><Plus size={14} /></button></div>{browserPackages.map(name => <div key={name} className="flex items-center justify-between rounded-lg px-2 py-1.5 text-xs"><span className="code-text">{name}</span><IconButton label={`Remove ${name}`} onClick={() => setBrowserPackages(browserPackages.filter(other => other !== name))} className="p-1 text-[hsl(var(--muted-foreground))]"><X size={12} /></IconButton></div>)}</div> : <><div className="mb-3 flex items-center justify-between"><span className="text-xs font-bold">Environment</span><span className="code-text text-[10px] text-[hsl(var(--muted-foreground))]">{packages.length} installed</span></div><div className="mb-3 flex gap-2"><input data-testid="input-package-name" value={packageName} onChange={e => setPackageName(e.target.value)} placeholder="package name" className="min-w-0 flex-1 rounded-lg border border-[hsl(var(--border))] bg-[color:var(--pd-bg-17101e,#17101e)] px-2.5 py-2 text-xs outline-none focus:border-[hsl(var(--primary))]" /><button data-testid="button-install-package" onClick={() => { if (!packageName.trim()) return; install.mutate({ data: { packageName: packageName.trim() } }, { onSuccess: () => { setPackageName(''); qc.invalidateQueries({ queryKey: getListPackagesQueryKey() }); } }); }} className="button-soft rounded-lg px-2.5 text-xs"><Plus size={14} /></button></div>{packagesQ.isLoading ? <LoadingLines /> : <div className="space-y-1">{packages.map((p: PackageInfo) => <div data-testid={`row-package-${p.name}`} key={p.name} className="group flex items-center justify-between rounded-lg px-2 py-2 text-xs hover:bg-[color:var(--pd-overlay,#fff)]/[.035]"><span className="code-text">{p.name}</span><span className="flex items-center gap-2 text-[10px] text-[hsl(var(--muted-foreground))]">{p.version}<button data-testid={`button-uninstall-${p.name}`} onClick={() => uninstall.mutate({ data: { packageName: p.name } }, { onSuccess: () => qc.invalidateQueries({ queryKey: getListPackagesQueryKey() }) })} className="opacity-0 group-hover:opacity-100 hover:text-[hsl(var(--destructive))]"><X size={12} /></button></span></div>)}</div>}{!packagesQ.isLoading && !packages.length && <p className="py-8 text-center text-xs text-[hsl(var(--muted-foreground))]">No packages installed yet.</p>}</>}</div>}
   </div></div>;
 }
 

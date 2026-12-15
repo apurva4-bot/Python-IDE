@@ -61,9 +61,10 @@ export async function runProcess(
   input: string,
   timeoutMs: number,
   runId?: string,
+  extraEnv?: Record<string, string>,
 ): Promise<ProcessResult> {
   return new Promise((resolve, reject) => {
-    const child = spawnSandboxed(command, args);
+    const child = spawnSandboxed(command, args, extraEnv);
     if (runId) activeProcesses.set(runId, child);
     let stdout = "";
     let stderr = "";
@@ -109,9 +110,10 @@ export async function runPython(
   input = "",
   timeoutMs = 8_000,
   runId?: string,
+  extraEnv?: Record<string, string>,
 ): Promise<{ result: ProcessResult; interpreter: string }> {
   const interpreter = await detectPython();
-  return { result: await runProcess(interpreter, args, input, timeoutMs, runId), interpreter };
+  return { result: await runProcess(interpreter, args, input, timeoutMs, runId, extraEnv), interpreter };
 }
 
 let uvAvailable: boolean | undefined;

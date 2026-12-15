@@ -11,10 +11,11 @@ const passThrough = [
   "SYSTEMROOT", "SYSTEMDRIVE", "WINDIR", "COMSPEC", "PATHEXT", "USERPROFILE", "APPDATA", "LOCALAPPDATA",
 ];
 
-export function spawnSandboxed(command: string, args: string[]) {
+export function spawnSandboxed(command: string, args: string[], extraEnv: Record<string, string> = {}) {
   const env: NodeJS.ProcessEnv = {};
   for (const name of passThrough) if (process.env[name] !== undefined) env[name] = process.env[name];
   if (sandboxUid !== undefined) env.HOME = process.env.PYDE_SANDBOX_HOME ?? "/tmp";
+  Object.assign(env, extraEnv);
   return spawn(command, args, {
     cwd: process.cwd(),
     stdio: ["pipe", "pipe", "pipe"],

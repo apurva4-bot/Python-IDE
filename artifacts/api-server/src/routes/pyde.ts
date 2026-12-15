@@ -47,7 +47,7 @@ import { clerkConfigured as signInRequired, currentUserId, visibleTo } from "../
 import { giveToSandbox, readSandboxFile } from "../lib/sandbox";
 import { writeFile, mkdtemp, rm, mkdir, readdir, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { delimiter, join } from "node:path";
 
 const router: IRouter = Router();
 const workspaceOutputDir = join(process.cwd(), "output");
@@ -60,6 +60,36 @@ const imageMimeTypes: Record<string, string> = {
 };
 const maxPreviewImageBytes = 8 * 1024 * 1024;
 const maxPreviewImages = 8;
+
+// Matplotlib backend that saves each figure into the run's own folder when plt.show() is called.
+const plotBackend = `import atexit, os
+from matplotlib import _pylab_helpers as helpers
+from matplotlib.backend_bases import FigureManagerBase as FigureManager
+from matplotlib.backends.backend_agg import FigureCanvasAgg as FigureCanvas
+_count = 0
+def show(*args, block=None, **kwargs):
+    global _count
+    for manager in helpers.Gcf.get_all_fig_managers():
+        if _count < ${maxPreviewImages} and manager.canvas.figure.axes:
+            _count += 1
+            manager.canvas.figure.savefig(os.path.join(os.environ["PYDE_PLOT_DIR"], f"plot {_count}.png"), dpi=130, bbox_inches="tight")
+    if block is not False:
+        helpers.Gcf.destroy_all()
+atexit.register(show)
+`;
+
+async function readPlots(directory: string) {
+  const images = [];
+  for (let index = 1; index <= maxPreviewImages; index += 1) {
+    const name = `plot ${index}.png`;
+    const size = await stat(join(directory, name)).then((info) => info.size, () => 0);
+    if (!size) break;
+    if (size > maxPreviewImageBytes) continue;
+    const contents = await readSandboxFile(join(directory, name), directory);
+    images.push({ name, mimeType: "image/png", dataUrl: `data:image/png;base64,${contents.toString("base64")}`, sizeBytes: size });
+  }
+  return images;
+}
 
 type ImageSnapshot = { signature: string; name: string; mimeType: string; absolutePath: string };
 
@@ -215,9 +245,17 @@ router.post("/execute", async (req, res): Promise<void> => {
     return;
   }
   const startedAt = performance.now();
+  const plotDirectory = await mkdtemp(join(tmpdir(), "pyde-run-"));
   try {
+    const backendPath = join(plotDirectory, "pyde_backend.py");
+    await writeFile(backendPath, plotBackend, "utf8");
+    await giveToSandbox(plotDirectory, backendPath);
     const imagesBefore = await snapshotWorkspaceImages();
-    const { result, interpreter } = await runPython(["-c", parsed.data.code], parsed.data.stdin ?? "", 8_000, parsed.data.runId);
+    const { result, interpreter } = await runPython(["-c", parsed.data.code], parsed.data.stdin ?? "", 30_000, parsed.data.runId, {
+      MPLBACKEND: "module://pyde_backend",
+      PYDE_PLOT_DIR: plotDirectory,
+      PYTHONPATH: [plotDirectory, process.env.PYTHONPATH].filter(Boolean).join(delimiter),
+    });
     const imagesAfter = await snapshotWorkspaceImages();
     res.json({
       stdout: result.stdout,
@@ -226,11 +264,13 @@ router.post("/execute", async (req, res): Promise<void> => {
       exitCode: result.exitCode,
       interpreter,
       runId: parsed.data.runId ?? null,
-      images: await encodeNewImages(imagesBefore, imagesAfter),
+      images: [...await readPlots(plotDirectory), ...await encodeNewImages(imagesBefore, imagesAfter)],
     });
   } catch (error) {
     req.log.error({ err: error }, "Python execution failed");
     res.status(500).json({ error: error instanceof Error ? error.message : "Python execution failed" });
+  } finally {
+    await rm(plotDirectory, { recursive: true, force: true }).catch(() => {});
   }
 });
 
