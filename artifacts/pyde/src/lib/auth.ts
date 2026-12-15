@@ -16,3 +16,9 @@ export function useIsSignedIn(): boolean {
   // eslint-disable-next-line react-hooks/rules-of-hooks
   return clerkEnabled ? Boolean(useUser().isSignedIn) : false;
 }
+
+// Without Clerk there are no accounts, so attaching files needs no sign-in.
+export function useCanAttachFiles(): boolean {
+  const isSignedIn = useIsSignedIn();
+  return !clerkEnabled || isSignedIn;
+}

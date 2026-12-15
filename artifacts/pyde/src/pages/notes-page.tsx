@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { useIsSignedIn } from '@/lib/auth';
+import { useCanAttachFiles } from '@/lib/auth';
 import { useQueryClient } from '@tanstack/react-query';
 import { Link } from 'wouter';
 import {
@@ -123,9 +123,12 @@ function IconAction({ label, onClick, children, className = '', disabled = false
     className={`inline-flex h-9 w-9 items-center justify-center rounded-xl text-[color:var(--pd-text-ad9a86,#ad9a86)] transition hover:bg-[color:var(--pd-overlay,#fff)]/[.06] hover:text-[color:var(--pd-text-f0e7d8,#f0e7d8)] disabled:opacity-40 ${className}`}>{children}</button>;
 }
 
+// Uploaded files live on the API server, which may be on another domain (VITE_API_URL).
+const apiOrigin = (import.meta.env.VITE_API_URL ?? '').replace(/\/+$/, '');
+
 export default function NotesPage() {
   const qc = useQueryClient();
-  const isSignedIn = useIsSignedIn();
+  const canAttach = useCanAttachFiles();
   const notesQ = useListNoteItems({ query: { queryKey: getListNoteItemsQueryKey() } });
   const notes = notesQ.data ?? [];
   const createNote = useCreateNoteItem();
@@ -330,7 +333,7 @@ export default function NotesPage() {
   };
   const uploadFile = async (file?: File) => {
     if (!file || !activeNote) return;
-    if (!isSignedIn) { setNotice('Sign in to attach files to your notes.'); return; }
+    if (!canAttach) { setNotice('Sign in to attach files to your notes.'); return; }
     if (!isAcceptedAttachment(file)) { setNotice('Add a JPEG, PNG, WebP, PDF, Word document, or audio file.'); return; }
     if (file.size > 25 * 1024 * 1024) { setNotice('Files must be 25 MB or smaller.'); return; }
     setUploading(true);
@@ -339,7 +342,7 @@ export default function NotesPage() {
       const upload = await requestUpload.mutateAsync({
         noteId: activeNote.id, data: { name: file.name, size: file.size, contentType: mimeType },
       });
-      const response = await fetch(upload.uploadURL, { method: 'PUT', headers: { 'Content-Type': mimeType }, body: file });
+      const response = await fetch(upload.uploadURL.startsWith('/') ? `${apiOrigin}${upload.uploadURL}` : upload.uploadURL, { method: 'PUT', headers: { 'Content-Type': mimeType }, body: file });
       if (!response.ok) throw new Error('Upload failed');
       await createAttachment.mutateAsync({
         noteId: activeNote.id, data: {
@@ -364,7 +367,7 @@ export default function NotesPage() {
   };
   const attachmentHref = (attachment: NoteAttachment) => attachment.externalUrl
     ? safeHref(attachment.externalUrl)
-    : attachment.objectPath ? `/api/notes/items/${encodeURIComponent(attachment.noteId)}/attachments/${encodeURIComponent(attachment.id)}/file` : null;
+    : attachment.objectPath ? `${apiOrigin}/api/notes/items/${encodeURIComponent(attachment.noteId)}/attachments/${encodeURIComponent(attachment.id)}/file` : null;
 
   return <div className="min-h-[calc(100dvh-62px)] p-4 md:p-7">
     <div className="mx-auto max-w-[1450px]">
@@ -444,7 +447,7 @@ export default function NotesPage() {
         <AttachmentHub note={activeNote} attachments={attachments} isLoading={attachmentsQ.isLoading} linkOpen={linkOpen}
           setLinkOpen={setLinkOpen} linkName={linkName} setLinkName={setLinkName} linkUrl={linkUrl} setLinkUrl={setLinkUrl}
           addLink={addLink} linkPending={createAttachment.isPending} fileInputRef={fileInputRef} uploadFile={uploadFile}
-          uploading={uploading} isSignedIn={!!isSignedIn} setNotice={setNotice} removeAttachment={removeAttachment}
+          uploading={uploading} canAttach={canAttach} setNotice={setNotice} removeAttachment={removeAttachment}
           attachmentHref={attachmentHref} />
       </div>
       {notice && <div role="status" className="fixed bottom-5 right-5 z-30 flex max-w-[calc(100vw-2rem)] items-center gap-2 rounded-xl border border-[hsl(var(--accent))]/30 bg-[color:var(--pd-bg-38402a,#38402a)] px-4 py-3 text-xs text-[color:var(--pd-text-e1e5b8,#e1e5b8)] shadow-2xl fade-up"><span>{notice}</span><IconAction label="Dismiss message" onClick={() => setNotice('')} className="h-6 w-6 p-0"><X size={13} /></IconAction></div>}
@@ -453,7 +456,7 @@ export default function NotesPage() {
   </div>;
 }
 
-function AttachmentHub({ note, attachments, isLoading, linkOpen, setLinkOpen, linkName, setLinkName, linkUrl, setLinkUrl, addLink, linkPending, fileInputRef, uploadFile, uploading, isSignedIn, setNotice, removeAttachment, attachmentHref }: {
+function AttachmentHub({ note, attachments, isLoading, linkOpen, setLinkOpen, linkName, setLinkName, linkUrl, setLinkUrl, addLink, linkPending, fileInputRef, uploadFile, uploading, canAttach, setNotice, removeAttachment, attachmentHref }: {
   note: NoteItem | undefined;
   attachments: NoteAttachment[];
   isLoading: boolean;
@@ -468,7 +471,7 @@ function AttachmentHub({ note, attachments, isLoading, linkOpen, setLinkOpen, li
   fileInputRef: React.RefObject<HTMLInputElement | null>;
   uploadFile: (file?: File) => Promise<void>;
   uploading: boolean;
-  isSignedIn: boolean;
+  canAttach: boolean;
   setNotice: (value: string) => void;
   removeAttachment: (attachment: NoteAttachment) => void;
   attachmentHref: (attachment: NoteAttachment) => string | null;
@@ -483,10 +486,10 @@ function AttachmentHub({ note, attachments, isLoading, linkOpen, setLinkOpen, li
     </div>
     <div className="relative z-[1] mb-4 flex gap-2">
       <button disabled={!note} onClick={() => setLinkOpen(!linkOpen)} className="flex min-w-0 flex-1 items-center justify-center gap-1.5 rounded-lg border border-[color:var(--pd-border-8c6447,#8c6447)]/40 bg-[color:var(--pd-bg-271811,#271811)]/75 px-2 py-2 text-[10px] font-semibold text-[color:var(--pd-text-e4d0bc,#e4d0bc)] transition hover:border-[color:var(--pd-border-c58f6e,#c58f6e)]/70 hover:bg-[color:var(--pd-bg-3a251a,#3a251a)] disabled:opacity-40"><Link2 size={13} /> Add link</button>
-      <button disabled={!note || uploading} onClick={() => isSignedIn ? fileInputRef.current?.click() : setNotice('Sign in to attach files to your notes.')} className="flex min-w-0 flex-1 items-center justify-center gap-1.5 rounded-lg border border-[color:var(--pd-border-8c6447,#8c6447)]/40 bg-[color:var(--pd-bg-271811,#271811)]/75 px-2 py-2 text-[10px] font-semibold text-[color:var(--pd-text-e4d0bc,#e4d0bc)] transition hover:border-[color:var(--pd-border-c58f6e,#c58f6e)]/70 hover:bg-[color:var(--pd-bg-3a251a,#3a251a)] disabled:opacity-40"><FilePlus2 size={13} /> {uploading ? 'Uploading' : 'Add file'}</button>
+      <button disabled={!note || uploading} onClick={() => canAttach ? fileInputRef.current?.click() : setNotice('Sign in to attach files to your notes.')} className="flex min-w-0 flex-1 items-center justify-center gap-1.5 rounded-lg border border-[color:var(--pd-border-8c6447,#8c6447)]/40 bg-[color:var(--pd-bg-271811,#271811)]/75 px-2 py-2 text-[10px] font-semibold text-[color:var(--pd-text-e4d0bc,#e4d0bc)] transition hover:border-[color:var(--pd-border-c58f6e,#c58f6e)]/70 hover:bg-[color:var(--pd-bg-3a251a,#3a251a)] disabled:opacity-40"><FilePlus2 size={13} /> {uploading ? 'Uploading' : 'Add file'}</button>
       <input ref={fileInputRef} type="file" accept="image/jpeg,image/png,image/webp,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.oasis.opendocument.text,text/plain,application/rtf,audio/*,.jpg,.jpeg,.png,.webp,.pdf,.doc,.docx,.odt,.txt,.rtf" className="hidden" onChange={event => uploadFile(event.target.files?.[0])} />
     </div>
-    {!isSignedIn && <Link href="/sign-in" className="relative z-[1] mb-4 rounded-lg px-1 py-1 text-center text-[10px] font-semibold text-[color:var(--pd-text-d5a27d,#d5a27d)] hover:text-[color:var(--pd-text-f0e7d8,#f0e7d8)]">Sign in to attach files</Link>}
+    {!canAttach && <Link href="/sign-in" className="relative z-[1] mb-4 rounded-lg px-1 py-1 text-center text-[10px] font-semibold text-[color:var(--pd-text-d5a27d,#d5a27d)] hover:text-[color:var(--pd-text-f0e7d8,#f0e7d8)]">Sign in to attach files</Link>}
     {linkOpen && <div className="relative z-[1] mb-4 space-y-2 rounded-xl border border-[color:var(--pd-border-8c6447,#8c6447)]/45 bg-[color:var(--pd-bg-21150f,#21150f)]/90 p-3">
       <div className="flex items-center justify-between"><span className="text-[10px] font-bold text-[color:var(--pd-text-ead7c2,#ead7c2)]">Web reference</span><IconAction label="Close add link" onClick={() => setLinkOpen(false)} className="h-6 w-6"><X size={12} /></IconAction></div>
       <input autoFocus aria-label="Link name" value={linkName} onChange={event => setLinkName(event.target.value)} placeholder="Reference name" className="w-full rounded-lg border border-[color:var(--pd-border-72503b,#72503b)]/60 bg-[color:var(--pd-bg-170f0b,#170f0b)]/90 px-3 py-2 text-[11px] text-[color:var(--pd-text-f0e7d8,#f0e7d8)] outline-none placeholder:text-[color:var(--pd-text-a48a73,#a48a73)] focus:border-[color:var(--pd-border-c58f6e,#c58f6e)]/70" />
@@ -515,7 +518,7 @@ function AttachmentHub({ note, attachments, isLoading, linkOpen, setLinkOpen, li
                 <div className="min-w-0 flex-1"><p className="truncate text-[11px] font-semibold text-[color:var(--pd-text-f0e7d8,#f0e7d8)]">{attachment.name}</p><p className="mt-0.5 text-[9px] text-[color:var(--pd-text-b79c83,#b79c83)]">{isExternal ? 'Web reference' : `${formatSize(attachment.sizeBytes)} · ${isPdf ? 'PDF preview' : isImage ? 'Image' : isAudio ? 'Audio' : 'Document'}`}</p></div>
                 {href && <div className="flex shrink-0 items-center">
                   <a href={href} target="_blank" rel="noreferrer" aria-label={`Open ${attachment.name}`} title={isExternal ? 'Open link' : 'Open'} className="flex h-7 w-7 items-center justify-center rounded-lg text-[color:var(--pd-text-b79c83,#b79c83)] hover:bg-[color:var(--pd-overlay,#fff)]/[.06] hover:text-[color:var(--pd-text-f0e7d8,#f0e7d8)]">{isExternal ? <ArrowUpRight size={13} /> : <Eye size={13} />}</a>
-                  <a href={href} download={attachment.name} aria-label={`Download ${attachment.name}`} title={isExternal ? 'Download or save reference' : 'Download'} className="flex h-7 w-7 items-center justify-center rounded-lg text-[color:var(--pd-text-b79c83,#b79c83)] hover:bg-[color:var(--pd-overlay,#fff)]/[.06] hover:text-[color:var(--pd-text-f0e7d8,#f0e7d8)]"><Download size={13} /></a>
+                  <a href={isExternal ? href : `${href}?download=1`} download={attachment.name} aria-label={`Download ${attachment.name}`} title={isExternal ? 'Download or save reference' : 'Download'} className="flex h-7 w-7 items-center justify-center rounded-lg text-[color:var(--pd-text-b79c83,#b79c83)] hover:bg-[color:var(--pd-overlay,#fff)]/[.06] hover:text-[color:var(--pd-text-f0e7d8,#f0e7d8)]"><Download size={13} /></a>
                 </div>}
                 <IconAction label={`Remove ${attachment.name}`} onClick={() => removeAttachment(attachment)} className="h-7 w-7 text-[color:var(--pd-text-b79c83,#b79c83)] hover:text-[hsl(var(--destructive))]"><X size={12} /></IconAction>
               </div>

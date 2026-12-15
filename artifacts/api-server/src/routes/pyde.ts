@@ -1,4 +1,4 @@
-import { Router, type IRouter } from "express";
+import express, { Router, type IRouter } from "express";
 import { asc, desc, eq, isNull } from "drizzle-orm";
 import { getAuth as clerkGetAuth } from "@clerk/express";
 
@@ -6,7 +6,7 @@ function getAuth(req: Parameters<typeof clerkGetAuth>[0]): { userId: string | nu
   if (!process.env.CLERK_SECRET_KEY) return { userId: null };
   return clerkGetAuth(req);
 }
-import { db, filesTable, noteAttachmentsTable, notesTable, projectsTable, snippetsTable } from "@workspace/db";
+import { db, filesTable, noteAttachmentsTable, noteFilesTable, notesTable, projectsTable, snippetsTable } from "@workspace/db";
 import {
   CreateNoteAttachmentBody,
   CreateNoteAttachmentParams,
@@ -44,7 +44,13 @@ import {
   UpgradePackageBody,
 } from "@workspace/api-zod";
 import { detectPython, parseTerminalCommand, runPip, runProcess, runPython, stopProcess } from "../lib/python";
-import { createNoteUploadUrl, deleteNoteObject, getNoteObjectFile } from "../lib/note-storage";
+import {
+  createDatabaseUploadUrl, createNoteUploadUrl, deleteNoteObject, getDatabaseFile, getNoteObjectFile,
+  hasDatabaseSpaceFor, isAllowedAttachmentType, MAX_ATTACHMENT_BYTES, normalizeMimeType, usesDatabaseStorage,
+} from "../lib/note-storage";
+
+// Accounts only exist when Clerk is configured; otherwise uploads need no sign-in.
+const signInRequired = Boolean(process.env.CLERK_SECRET_KEY);
 import { writeFile, mkdtemp, readFile, rm, mkdir, readdir, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -569,7 +575,7 @@ router.post("/notes/items/:noteId/attachments/upload-url", async (req, res): Pro
     return;
   }
   const userId = getAuth(req).userId;
-  if (!userId) {
+  if (signInRequired && !userId) {
     res.status(401).json({ error: "Sign in to upload note attachments." });
     return;
   }
@@ -577,15 +583,8 @@ router.post("/notes/items/:noteId/attachments/upload-url", async (req, res): Pro
     res.status(400).json({ error: "Attachments must be no larger than 25 MB." });
     return;
   }
-  const contentType = parsed.data.contentType.toLowerCase().split(";")[0].trim();
-  const allowedTypes = new Set([
-    "image/jpeg", "image/png", "image/webp",
-    "application/pdf", "application/msword",
-    "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-    "text/plain", "application/rtf",
-    "application/vnd.oasis.opendocument.text",
-  ]);
-  if (!allowedTypes.has(contentType) && !contentType.startsWith("audio/")) {
+  const contentType = normalizeMimeType(parsed.data.contentType);
+  if (!isAllowedAttachmentType(contentType)) {
     res.status(415).json({ error: "Choose a JPEG, PNG, WebP, PDF, Word document, or audio file." });
     return;
   }
@@ -596,12 +595,55 @@ router.post("/notes/items/:noteId/attachments/upload-url", async (req, res): Pro
     return;
   }
   try {
+    if (usesDatabaseStorage) {
+      if (!await hasDatabaseSpaceFor(parsed.data.size)) {
+        res.status(507).json({ error: "Attachment storage is full. Remove some files first." });
+        return;
+      }
+      res.json(createDatabaseUploadUrl(note.id));
+      return;
+    }
     res.json(await createNoteUploadUrl());
   } catch (error) {
     req.log.error({ err: error }, "Could not create private note attachment upload URL");
     res.status(503).json({ error: "Note attachment storage is unavailable." });
   }
 });
+
+router.put("/notes/items/:noteId/attachments/upload/:attachmentId",
+  (_req, res, next) => {
+    if (usesDatabaseStorage) next();
+    else res.sendStatus(404);
+  },
+  express.raw({ type: () => true, limit: MAX_ATTACHMENT_BYTES }),
+  async (req, res): Promise<void> => {
+    const params = DeleteNoteAttachmentParams.safeParse(req.params);
+    const uuid = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+    if (!params.success || !uuid.test(params.data.noteId) || !uuid.test(params.data.attachmentId)
+      || !Buffer.isBuffer(req.body) || !req.body.length) {
+      res.status(400).json({ error: "Invalid file upload." });
+      return;
+    }
+    const mimeType = normalizeMimeType(req.headers["content-type"] ?? "");
+    if (!isAllowedAttachmentType(mimeType)) {
+      res.status(415).json({ error: "This file type is not supported." });
+      return;
+    }
+    const [note] = await db.select({ id: notesTable.id }).from(notesTable)
+      .where(eq(notesTable.id, params.data.noteId));
+    if (!note) {
+      res.status(404).json({ error: "Note not found." });
+      return;
+    }
+    if (!await hasDatabaseSpaceFor(req.body.length)) {
+      res.status(507).json({ error: "Attachment storage is full. Remove some files first." });
+      return;
+    }
+    const saved = await db.insert(noteFilesTable).values({
+      id: params.data.attachmentId, noteId: note.id, mimeType, sizeBytes: req.body.length, content: req.body,
+    }).onConflictDoNothing().returning({ id: noteFilesTable.id });
+    res.sendStatus(saved.length ? 200 : 409);
+  });
 
 router.post("/notes/items/:noteId/attachments", async (req, res): Promise<void> => {
   const params = CreateNoteAttachmentParams.safeParse(req.params);
@@ -623,7 +665,7 @@ router.post("/notes/items/:noteId/attachments", async (req, res): Promise<void> 
     return;
   }
   const userId = getAuth(req).userId ?? null;
-  if (input.objectPath && !userId) {
+  if (signInRequired && input.objectPath && !userId) {
     res.status(401).json({ error: "Sign in to save uploaded attachments." });
     return;
   }
@@ -636,7 +678,13 @@ router.post("/notes/items/:noteId/attachments", async (req, res): Promise<void> 
       return;
     }
   }
-  if (input.objectPath) {
+  if (input.objectPath && usesDatabaseStorage) {
+    const file = await getDatabaseFile(input.objectPath, note.id);
+    if (!file || file.sizeBytes !== input.sizeBytes || file.mimeType !== normalizeMimeType(input.mimeType)) {
+      res.status(400).json({ error: "Uploaded file did not match the attachment details." });
+      return;
+    }
+  } else if (input.objectPath) {
     try {
       const file = await getNoteObjectFile(input.objectPath);
       const [metadata] = await file.getMetadata();
@@ -672,7 +720,7 @@ router.get("/notes/items/:noteId/attachments/:attachmentId/file", async (req, re
     return;
   }
   const userId = getAuth(req).userId;
-  if (!userId) {
+  if (signInRequired && !userId) {
     res.status(401).json({ error: "Sign in to view this uploaded file." });
     return;
   }
@@ -683,13 +731,26 @@ router.get("/notes/items/:noteId/attachments/:attachmentId/file", async (req, re
     res.status(404).json({ error: "Attachment not found." });
     return;
   }
+  const disposition = `${req.query.download ? "attachment" : "inline"}; filename*=UTF-8''${encodeURIComponent(attachment.name)}`;
+  if (usesDatabaseStorage) {
+    const file = await getDatabaseFile(attachment.objectPath, attachment.noteId);
+    if (!file) {
+      res.status(404).json({ error: "Attachment file not found." });
+      return;
+    }
+    res.setHeader("Content-Type", file.mimeType);
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    res.setHeader("Content-Disposition", disposition);
+    res.end(file.content);
+    return;
+  }
   try {
     const file = await getNoteObjectFile(attachment.objectPath);
     const [metadata] = await file.getMetadata();
     res.setHeader("Content-Type", metadata.contentType || attachment.mimeType);
     res.setHeader("X-Content-Type-Options", "nosniff");
     res.setHeader("Content-Length", String(metadata.size || attachment.sizeBytes));
-    res.setHeader("Content-Disposition", `inline; filename*=UTF-8''${encodeURIComponent(attachment.name)}`);
+    res.setHeader("Content-Disposition", disposition);
     file.createReadStream().on("error", (error) => {
       req.log.error({ err: error, attachmentId: attachment.id }, "Note attachment stream failed");
       if (!res.headersSent) res.status(500);

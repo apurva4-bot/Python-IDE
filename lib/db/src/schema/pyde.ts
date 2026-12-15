@@ -1,7 +1,9 @@
 import { createInsertSchema } from "drizzle-zod";
 import { boolean, integer, text, timestamp, uuid } from "drizzle-orm/pg-core";
 import { z } from "zod/v4";
-import { pgTable } from "drizzle-orm/pg-core";
+import { customType, pgTable } from "drizzle-orm/pg-core";
+
+const bytea = customType<{ data: Buffer }>({ dataType: () => "bytea" });
 
 export const projectsTable = pgTable("pyde_projects", {
   id: uuid("id").defaultRandom().primaryKey(),
@@ -34,6 +36,16 @@ export const noteAttachmentsTable = pgTable("pyde_note_attachments", {
   sizeBytes: integer("size_bytes").notNull().default(0),
   objectPath: text("object_path"),
   externalUrl: text("external_url"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+// Uploaded file contents, used when Replit object storage is not available.
+export const noteFilesTable = pgTable("pyde_note_files", {
+  id: uuid("id").primaryKey(),
+  noteId: uuid("note_id").notNull().references(() => notesTable.id, { onDelete: "cascade" }),
+  mimeType: text("mime_type").notNull(),
+  sizeBytes: integer("size_bytes").notNull(),
+  content: bytea("content").notNull(),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 

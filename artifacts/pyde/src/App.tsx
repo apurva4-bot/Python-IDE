@@ -300,7 +300,7 @@ function SnippetCard({ snippet, index, copied, onCopy, onLoad, onDelete }: { sni
 }
 
 function SignInDisabled() {
-  return <div className="flex min-h-[100dvh] items-center justify-center bg-[hsl(var(--background))] px-4 text-center text-sm text-[hsl(var(--muted-foreground))]">Sign-in is disabled in local mode (no Clerk key configured). <Link href="/" className="ml-1 underline">Back to the editor</Link></div>;
+  return <div className="flex min-h-[100dvh] items-center justify-center bg-[hsl(var(--background))] px-4 text-center text-sm text-[hsl(var(--muted-foreground))]">You don't need an account to use pyDE. <Link href="/" className="ml-1 underline">Back to the editor</Link></div>;
 }
 
 function SignInPage() {

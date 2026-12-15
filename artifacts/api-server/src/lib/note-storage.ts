@@ -1,5 +1,46 @@
 import { randomUUID } from "node:crypto";
 import { Storage, type File } from "@google-cloud/storage";
+import { db, noteFilesTable } from "@workspace/db";
+import { eq, sum } from "drizzle-orm";
+
+// Outside Replit there is no object storage, so uploads are kept in PostgreSQL.
+const DB_PREFIX = "/db/";
+const MAX_DB_STORAGE_BYTES = 500 * 1024 * 1024;
+export const MAX_ATTACHMENT_BYTES = 25 * 1024 * 1024;
+export const usesDatabaseStorage = !process.env.PRIVATE_OBJECT_DIR;
+
+const allowedTypes = new Set([
+  "image/jpeg", "image/png", "image/webp",
+  "application/pdf", "application/msword",
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  "text/plain", "application/rtf",
+  "application/vnd.oasis.opendocument.text",
+]);
+
+export function normalizeMimeType(value: string): string {
+  return value.toLowerCase().split(";")[0].trim();
+}
+
+export function isAllowedAttachmentType(contentType: string): boolean {
+  return allowedTypes.has(contentType) || contentType.startsWith("audio/");
+}
+
+export async function hasDatabaseSpaceFor(bytes: number): Promise<boolean> {
+  const [row] = await db.select({ total: sum(noteFilesTable.sizeBytes) }).from(noteFilesTable);
+  return Number(row?.total ?? 0) + bytes <= MAX_DB_STORAGE_BYTES;
+}
+
+export function createDatabaseUploadUrl(noteId: string): { uploadURL: string; objectPath: string } {
+  const id = randomUUID();
+  return { uploadURL: `/api/notes/items/${noteId}/attachments/upload/${id}`, objectPath: `${DB_PREFIX}${id}` };
+}
+
+export async function getDatabaseFile(objectPath: string, noteId: string) {
+  if (!objectPath.startsWith(DB_PREFIX)) return undefined;
+  const [file] = await db.select().from(noteFilesTable)
+    .where(eq(noteFilesTable.id, objectPath.slice(DB_PREFIX.length)));
+  return file?.noteId === noteId ? file : undefined;
+}
 
 const sidecarEndpoint = "http://127.0.0.1:1106";
 const storage = new Storage({
@@ -62,6 +103,10 @@ export async function getNoteObjectFile(objectPath: string): Promise<File> {
 }
 
 export async function deleteNoteObject(objectPath: string): Promise<void> {
+  if (objectPath.startsWith(DB_PREFIX)) {
+    await db.delete(noteFilesTable).where(eq(noteFilesTable.id, objectPath.slice(DB_PREFIX.length)));
+    return;
+  }
   const file = await getNoteObjectFile(objectPath);
   await file.delete({ ignoreNotFound: true });
 }
