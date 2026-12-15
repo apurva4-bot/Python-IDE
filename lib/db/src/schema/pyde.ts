@@ -7,12 +7,14 @@ const bytea = customType<{ data: Buffer }>({ dataType: () => "bytea" });
 
 export const projectsTable = pgTable("pyde_projects", {
   id: uuid("id").defaultRandom().primaryKey(),
+  ownerId: text("owner_id"), // null = shared with everyone
   name: text("name").notNull(),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
 export const filesTable = pgTable("pyde_files", {
   id: uuid("id").defaultRandom().primaryKey(),
+  ownerId: text("owner_id"), // null = shared with everyone
   projectId: uuid("project_id").references(() => projectsTable.id, { onDelete: "cascade" }),
   name: text("name").notNull(),
   content: text("content").notNull().default(""),
@@ -22,6 +24,7 @@ export const filesTable = pgTable("pyde_files", {
 
 export const notesTable = pgTable("pyde_notes", {
   id: uuid("id").defaultRandom().primaryKey(),
+  ownerId: text("owner_id"), // null = shared with everyone
   title: text("title").notNull().default("Untitled note"),
   content: text("content").notNull().default(""),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow().$onUpdate(() => new Date()),
@@ -51,11 +54,26 @@ export const noteFilesTable = pgTable("pyde_note_files", {
 
 export const snippetsTable = pgTable("pyde_snippets", {
   id: uuid("id").defaultRandom().primaryKey(),
+  ownerId: text("owner_id"), // null = shared with everyone
   title: text("title").notNull(),
   category: text("category").notNull(),
   code: text("code").notNull(),
   notes: text("notes").notNull().default(""),
   isCustom: boolean("is_custom").notNull().default(false),
+});
+
+export const usersTable = pgTable("pyde_users", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  username: text("username").notNull().unique(),
+  passwordHash: text("password_hash").notNull(),
+  avatar: text("avatar").notNull().default("ginger"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const sessionsTable = pgTable("pyde_sessions", {
+  tokenHash: text("token_hash").primaryKey(),
+  userId: uuid("user_id").notNull().references(() => usersTable.id, { onDelete: "cascade" }),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
 });
 
 export const insertProjectSchema = createInsertSchema(projectsTable).omit({ id: true, createdAt: true });

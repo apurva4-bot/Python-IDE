@@ -8,6 +8,8 @@ import { logger } from "./lib/logger";
 import { CLERK_PROXY_PATH, clerkProxyMiddleware, getClerkProxyHost } from "./middlewares/clerkProxyMiddleware";
 
 const app: Express = express();
+// Hosted behind one proxy (Render), so req.ip is the visitor and not the proxy.
+app.set("trust proxy", 1);
 
 app.use(
   pinoHttp({

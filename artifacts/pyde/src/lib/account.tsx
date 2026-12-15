@@ -1,0 +1,100 @@
+import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { setAuthTokenGetter } from '@workspace/api-client-react';
+import { clerkEnabled } from '@/lib/auth';
+import { apiOrigin } from '@/lib/api-origin';
+
+export type Account = { id: string; username: string; avatar: string };
+type AccountContextValue = {
+  user: Account | null;
+  dialogOpen: boolean;
+  setDialogOpen: (open: boolean) => void;
+  submit: (mode: 'login' | 'signup', username: string, password: string, avatar: string) => Promise<void>;
+  changeAvatar: (avatar: string) => Promise<void>;
+  logout: () => void;
+};
+
+const STORAGE_KEY = 'pyde:session';
+type Session = { token: string; user: Account };
+
+function readSession(): Session | null {
+  try { return JSON.parse(localStorage.getItem(STORAGE_KEY) ?? 'null'); } catch { return null; }
+}
+
+let session = clerkEnabled ? null : readSession();
+if (!clerkEnabled) setAuthTokenGetter(() => session?.token ?? null);
+
+function storeSession(next: Session | null) {
+  session = next;
+  try {
+    if (next) localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+    else localStorage.removeItem(STORAGE_KEY);
+  } catch { /* storage unavailable: stay logged in for this page only */ }
+}
+
+export function authHeaders(): Record<string, string> {
+  return session ? { Authorization: `Bearer ${session.token}` } : {};
+}
+
+class RequestError extends Error {
+  constructor(message: string, readonly status: number) { super(message); }
+}
+
+async function request<T>(path: string, method: string, body?: unknown, headers = authHeaders()): Promise<T> {
+  let response: Response;
+  try {
+    response = await fetch(`${apiOrigin}/api/auth/${path}`, {
+      method, headers: { ...headers, ...(body ? { 'Content-Type': 'application/json' } : {}) }, body: body ? JSON.stringify(body) : undefined,
+    });
+  } catch {
+    throw new RequestError('Could not reach the server. Please try again.', 0);
+  }
+  const data = await response.json().catch(() => null);
+  if (!response.ok) throw new RequestError(data?.error ?? 'Something went wrong. Please try again.', response.status);
+  return data as T;
+}
+
+const AccountContext = createContext<AccountContextValue | null>(null);
+
+export function AccountProvider({ children }: { children: ReactNode }) {
+  const qc = useQueryClient();
+  const [user, setUser] = useState<Account | null>(session?.user ?? null);
+  const [dialogOpen, setDialogOpen] = useState(false);
+
+  // Swap accounts: forget cached data so one person's files never show for another.
+  const switchTo = useCallback((next: Session | null) => {
+    storeSession(next);
+    qc.clear();
+    setUser(next?.user ?? null);
+  }, [qc]);
+
+  useEffect(() => {
+    const token = session?.token;
+    if (!token) return;
+    request<Account>('me', 'GET').then(
+      account => { if (session?.token === token) { storeSession({ token, user: account }); setUser(account); } },
+      (error: RequestError) => { if (error.status === 401 && session?.token === token) switchTo(null); },
+    );
+  }, [switchTo]);
+
+  const submit: AccountContextValue['submit'] = async (mode, username, password, avatar) => {
+    switchTo(await request<Session>(mode, 'POST', { username, password, avatar }, {}));
+    setDialogOpen(false);
+  };
+  const changeAvatar = async (avatar: string) => {
+    const account = await request<Account>('me', 'PATCH', { avatar });
+    if (session) storeSession({ ...session, user: account });
+    setUser(account);
+  };
+  const logout = () => {
+    void request('logout', 'POST').catch(() => undefined);
+    switchTo(null);
+  };
+  return <AccountContext.Provider value={{ user, dialogOpen, setDialogOpen, submit, changeAvatar, logout }}>{children}</AccountContext.Provider>;
+}
+
+export function useAccount(): AccountContextValue {
+  const value = useContext(AccountContext);
+  if (!value) throw new Error('useAccount must be used inside AccountProvider.');
+  return value;
+}

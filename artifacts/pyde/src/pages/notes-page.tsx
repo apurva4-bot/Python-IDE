@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useCanAttachFiles } from '@/lib/auth';
+import { authHeaders } from '@/lib/account';
+import { apiOrigin } from '@/lib/api-origin';
 import { useQueryClient } from '@tanstack/react-query';
 import { Link } from 'wouter';
 import {
@@ -122,9 +124,6 @@ function IconAction({ label, onClick, children, className = '', disabled = false
   return <button type="button" aria-label={label} title={label} onClick={onClick} disabled={disabled}
     className={`inline-flex h-9 w-9 items-center justify-center rounded-xl text-[color:var(--pd-text-ad9a86,#ad9a86)] transition hover:bg-[color:var(--pd-overlay,#fff)]/[.06] hover:text-[color:var(--pd-text-f0e7d8,#f0e7d8)] disabled:opacity-40 ${className}`}>{children}</button>;
 }
-
-// Uploaded files live on the API server, which may be on another domain (VITE_API_URL).
-const apiOrigin = (import.meta.env.VITE_API_URL ?? '').replace(/\/+$/, '');
 
 export default function NotesPage() {
   const qc = useQueryClient();
@@ -342,7 +341,10 @@ export default function NotesPage() {
       const upload = await requestUpload.mutateAsync({
         noteId: activeNote.id, data: { name: file.name, size: file.size, contentType: mimeType },
       });
-      const response = await fetch(upload.uploadURL.startsWith('/') ? `${apiOrigin}${upload.uploadURL}` : upload.uploadURL, { method: 'PUT', headers: { 'Content-Type': mimeType }, body: file });
+      const ownServer = upload.uploadURL.startsWith('/');
+      const response = await fetch(ownServer ? `${apiOrigin}${upload.uploadURL}` : upload.uploadURL, {
+        method: 'PUT', headers: { 'Content-Type': mimeType, ...(ownServer ? authHeaders() : {}) }, body: file,
+      });
       if (!response.ok) throw new Error('Upload failed');
       await createAttachment.mutateAsync({
         noteId: activeNote.id, data: {

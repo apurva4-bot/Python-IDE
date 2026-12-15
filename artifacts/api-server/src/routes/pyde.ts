@@ -1,11 +1,5 @@
 import express, { Router, type IRouter } from "express";
-import { asc, desc, eq, isNull } from "drizzle-orm";
-import { getAuth as clerkGetAuth } from "@clerk/express";
-
-function getAuth(req: Parameters<typeof clerkGetAuth>[0]): { userId: string | null } {
-  if (!process.env.CLERK_SECRET_KEY) return { userId: null };
-  return clerkGetAuth(req);
-}
+import { and, asc, desc, eq, isNull } from "drizzle-orm";
 import { db, filesTable, noteAttachmentsTable, noteFilesTable, notesTable, projectsTable, snippetsTable } from "@workspace/db";
 import {
   CreateNoteAttachmentBody,
@@ -49,9 +43,9 @@ import {
   hasDatabaseSpaceFor, isAllowedAttachmentType, MAX_ATTACHMENT_BYTES, normalizeMimeType, usesDatabaseStorage,
 } from "../lib/note-storage";
 
-// Accounts only exist when Clerk is configured; otherwise uploads need no sign-in.
-const signInRequired = Boolean(process.env.CLERK_SECRET_KEY);
-import { writeFile, mkdtemp, readFile, rm, mkdir, readdir, stat } from "node:fs/promises";
+import { clerkConfigured as signInRequired, currentUserId, visibleTo } from "../lib/accounts";
+import { giveToSandbox, readSandboxFile } from "../lib/sandbox";
+import { writeFile, mkdtemp, rm, mkdir, readdir, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -105,7 +99,7 @@ async function encodeNewImages(before: Map<string, ImageSnapshot>, after: Map<st
     if (before.get(name)?.signature === image.signature) continue;
     const fileStats = await stat(image.absolutePath);
     if (fileStats.size > maxPreviewImageBytes) continue;
-    const contents = await readFile(image.absolutePath);
+    const contents = await readSandboxFile(image.absolutePath, workspaceOutputDir);
     images.push({
       name: image.name,
       mimeType: image.mimeType,
@@ -116,8 +110,8 @@ async function encodeNewImages(before: Map<string, ImageSnapshot>, after: Map<st
   return images;
 }
 
-router.get("/projects", async (_req, res): Promise<void> => {
-  const projects = await db.select().from(projectsTable).orderBy(desc(projectsTable.createdAt));
+router.get("/projects", async (req, res): Promise<void> => {
+  const projects = await db.select().from(projectsTable).where(visibleTo(req, projectsTable.ownerId)).orderBy(desc(projectsTable.createdAt));
   res.json(projects);
 });
 
@@ -127,7 +121,7 @@ router.post("/projects", async (req, res): Promise<void> => {
     res.status(400).json({ error: parsed.error.message });
     return;
   }
-  const [project] = await db.insert(projectsTable).values(parsed.data).returning();
+  const [project] = await db.insert(projectsTable).values({ ...parsed.data, ownerId: currentUserId(req) }).returning();
   res.status(201).json(project);
 });
 
@@ -137,7 +131,8 @@ router.delete("/projects/:id", async (req, res): Promise<void> => {
     res.status(400).json({ error: parsed.error.message });
     return;
   }
-  const [project] = await db.select().from(projectsTable).where(eq(projectsTable.id, parsed.data.id));
+  const [project] = await db.select().from(projectsTable)
+    .where(and(eq(projectsTable.id, parsed.data.id), visibleTo(req, projectsTable.ownerId)));
   if (!project) {
     res.status(404).json({ error: "Project not found" });
     return;
@@ -154,8 +149,8 @@ router.get("/files", async (req, res): Promise<void> => {
     return;
   }
   const files = parsed.data.projectId
-    ? await db.select().from(filesTable).where(eq(filesTable.projectId, parsed.data.projectId)).orderBy(asc(filesTable.name))
-    : await db.select().from(filesTable).where(isNull(filesTable.projectId)).orderBy(asc(filesTable.name));
+    ? await db.select().from(filesTable).where(and(eq(filesTable.projectId, parsed.data.projectId), visibleTo(req, filesTable.ownerId))).orderBy(asc(filesTable.name))
+    : await db.select().from(filesTable).where(and(isNull(filesTable.projectId), visibleTo(req, filesTable.ownerId))).orderBy(asc(filesTable.name));
   res.json(files);
 });
 
@@ -165,7 +160,18 @@ router.post("/files", async (req, res): Promise<void> => {
     res.status(400).json({ error: parsed.error.message });
     return;
   }
-  const [file] = await db.insert(filesTable).values(parsed.data).returning();
+  // A file belongs to whoever owns its project.
+  let ownerId = currentUserId(req);
+  if (parsed.data.projectId) {
+    const [project] = await db.select().from(projectsTable)
+      .where(and(eq(projectsTable.id, parsed.data.projectId), visibleTo(req, projectsTable.ownerId)));
+    if (!project) {
+      res.status(404).json({ error: "Project not found" });
+      return;
+    }
+    ownerId = project.ownerId;
+  }
+  const [file] = await db.insert(filesTable).values({ ...parsed.data, ownerId }).returning();
   res.status(201).json(file);
 });
 
@@ -180,7 +186,7 @@ router.put("/files/:id", async (req, res): Promise<void> => {
     res.status(400).json({ error: body.error.message });
     return;
   }
-  const [file] = await db.update(filesTable).set({ ...body.data, updatedAt: new Date() }).where(eq(filesTable.id, params.data.id)).returning();
+  const [file] = await db.update(filesTable).set({ ...body.data, updatedAt: new Date() }).where(and(eq(filesTable.id, params.data.id), visibleTo(req, filesTable.ownerId))).returning();
   if (!file) {
     res.status(404).json({ error: "File not found" });
     return;
@@ -194,7 +200,7 @@ router.delete("/files/:id", async (req, res): Promise<void> => {
     res.status(400).json({ error: parsed.error.message });
     return;
   }
-  const [file] = await db.delete(filesTable).where(eq(filesTable.id, parsed.data.id)).returning();
+  const [file] = await db.delete(filesTable).where(and(eq(filesTable.id, parsed.data.id), visibleTo(req, filesTable.ownerId))).returning();
   if (!file) {
     res.status(404).json({ error: "File not found" });
     return;
@@ -398,6 +404,7 @@ router.post("/packages/requirements/install", async (req, res): Promise<void> =>
     const directory = await mkdtemp(join(tmpdir(), "pyde-requirements-"));
     const requirementsPath = join(directory, "requirements.txt");
     await writeFile(requirementsPath, requirements.content, "utf8");
+    await giveToSandbox(directory, requirementsPath);
     const { result } = await runPip(["install", "-r", requirementsPath], "", 120_000);
     await rm(directory, { recursive: true, force: true });
     res.json({ success: result.exitCode === 0, message: result.exitCode === 0 ? "Installed requirements.txt." : result.stderr || "Requirements install failed." });
@@ -472,12 +479,13 @@ router.post("/plot/preview", async (req, res): Promise<void> => {
   try {
     const script = `import matplotlib\nmatplotlib.use("Agg")\n${parsed.data.code}\nimport matplotlib.pyplot as _pyde_plt\n_pyde_plt.savefig(${JSON.stringify(imagePath)}, bbox_inches="tight")\n`;
     await writeFile(scriptPath, script, "utf8");
+    await giveToSandbox(directory, scriptPath);
     const { result } = await runPython([scriptPath], "", 20_000);
     if (result.exitCode !== 0) {
       res.json({ detected: true, supported: false, imageDataUrl: null, message: result.stderr || "Matplotlib could not render this plot." });
       return;
     }
-    const image = await readFile(imagePath);
+    const image = await readSandboxFile(imagePath, directory);
     res.json({ detected: true, supported: true, imageDataUrl: `data:image/png;base64,${image.toString("base64")}`, message: "Plot rendered successfully." });
   } catch (error) {
     res.json({ detected: true, supported: false, imageDataUrl: null, message: error instanceof Error ? error.message : "Matplotlib preview failed." });
@@ -486,13 +494,13 @@ router.post("/plot/preview", async (req, res): Promise<void> => {
   }
 });
 
-router.get("/notes", async (_req, res): Promise<void> => {
-  const [note] = await db.select().from(notesTable).orderBy(desc(notesTable.updatedAt)).limit(1);
+router.get("/notes", async (req, res): Promise<void> => {
+  const [note] = await db.select().from(notesTable).where(visibleTo(req, notesTable.ownerId)).orderBy(desc(notesTable.updatedAt)).limit(1);
   res.json(note ?? { id: "00000000-0000-0000-0000-000000000000", content: "", updatedAt: new Date() });
 });
 
-router.get("/notes/items", async (_req, res): Promise<void> => {
-  const notes = await db.select().from(notesTable).orderBy(desc(notesTable.updatedAt));
+router.get("/notes/items", async (req, res): Promise<void> => {
+  const notes = await db.select().from(notesTable).where(visibleTo(req, notesTable.ownerId)).orderBy(desc(notesTable.updatedAt));
   res.json(ListNoteItemsResponse.parse(notes));
 });
 
@@ -502,7 +510,7 @@ router.post("/notes/items", async (req, res): Promise<void> => {
     res.status(400).json({ error: parsed.error.message });
     return;
   }
-  const [note] = await db.insert(notesTable).values(parsed.data).returning();
+  const [note] = await db.insert(notesTable).values({ ...parsed.data, ownerId: currentUserId(req) }).returning();
   res.status(201).json(CreateNoteItemResponse.parse(note));
 });
 
@@ -515,7 +523,7 @@ router.patch("/notes/items/:id", async (req, res): Promise<void> => {
   }
   const [note] = await db.update(notesTable)
     .set({ ...parsed.data, updatedAt: new Date() })
-    .where(eq(notesTable.id, params.data.id))
+    .where(and(eq(notesTable.id, params.data.id), visibleTo(req, notesTable.ownerId)))
     .returning();
   if (!note) {
     res.status(404).json({ error: "Note not found." });
@@ -530,7 +538,7 @@ router.delete("/notes/items/:id", async (req, res): Promise<void> => {
     res.status(400).json({ error: parsed.error.message });
     return;
   }
-  const [note] = await db.select().from(notesTable).where(eq(notesTable.id, parsed.data.id));
+  const [note] = await db.select().from(notesTable).where(and(eq(notesTable.id, parsed.data.id), visibleTo(req, notesTable.ownerId)));
   if (!note) {
     res.status(404).json({ error: "Note not found." });
     return;
@@ -555,12 +563,12 @@ router.get("/notes/items/:noteId/attachments", async (req, res): Promise<void> =
     res.status(400).json({ error: parsed.error.message });
     return;
   }
-  const [note] = await db.select().from(notesTable).where(eq(notesTable.id, parsed.data.noteId));
+  const [note] = await db.select().from(notesTable).where(and(eq(notesTable.id, parsed.data.noteId), visibleTo(req, notesTable.ownerId)));
   if (!note) {
     res.status(404).json({ error: "Note not found." });
     return;
   }
-  const userId = getAuth(req).userId ?? null;
+  const userId = currentUserId(req);
   const attachments = await db.select().from(noteAttachmentsTable)
     .where(eq(noteAttachmentsTable.noteId, note.id))
     .orderBy(desc(noteAttachmentsTable.createdAt));
@@ -574,7 +582,7 @@ router.post("/notes/items/:noteId/attachments/upload-url", async (req, res): Pro
     res.status(400).json({ error: "Invalid note id or attachment upload details." });
     return;
   }
-  const userId = getAuth(req).userId;
+  const userId = currentUserId(req);
   if (signInRequired && !userId) {
     res.status(401).json({ error: "Sign in to upload note attachments." });
     return;
@@ -589,7 +597,7 @@ router.post("/notes/items/:noteId/attachments/upload-url", async (req, res): Pro
     return;
   }
   const [note] = await db.select({ id: notesTable.id }).from(notesTable)
-    .where(eq(notesTable.id, params.data.noteId));
+    .where(and(eq(notesTable.id, params.data.noteId), visibleTo(req, notesTable.ownerId)));
   if (!note) {
     res.status(404).json({ error: "Note not found." });
     return;
@@ -630,7 +638,7 @@ router.put("/notes/items/:noteId/attachments/upload/:attachmentId",
       return;
     }
     const [note] = await db.select({ id: notesTable.id }).from(notesTable)
-      .where(eq(notesTable.id, params.data.noteId));
+      .where(and(eq(notesTable.id, params.data.noteId), visibleTo(req, notesTable.ownerId)));
     if (!note) {
       res.status(404).json({ error: "Note not found." });
       return;
@@ -653,7 +661,7 @@ router.post("/notes/items/:noteId/attachments", async (req, res): Promise<void> 
     return;
   }
   const [note] = await db.select({ id: notesTable.id }).from(notesTable)
-    .where(eq(notesTable.id, params.data.noteId));
+    .where(and(eq(notesTable.id, params.data.noteId), visibleTo(req, notesTable.ownerId)));
   if (!note) {
     res.status(404).json({ error: "Note not found." });
     return;
@@ -664,7 +672,7 @@ router.post("/notes/items/:noteId/attachments", async (req, res): Promise<void> 
     res.status(400).json({ error: "Choose either one uploaded file or one external URL." });
     return;
   }
-  const userId = getAuth(req).userId ?? null;
+  const userId = currentUserId(req);
   if (signInRequired && input.objectPath && !userId) {
     res.status(401).json({ error: "Sign in to save uploaded attachments." });
     return;
@@ -703,7 +711,7 @@ router.post("/notes/items/:noteId/attachments", async (req, res): Promise<void> 
   }
   const [attachment] = await db.insert(noteAttachmentsTable).values({
     noteId: note.id,
-    ownerId: input.objectPath ? userId : null,
+    ownerId: signInRequired && input.objectPath ? userId : null, // otherwise access follows the note
     name: input.name,
     mimeType: input.mimeType,
     sizeBytes: input.sizeBytes,
@@ -719,7 +727,7 @@ router.get("/notes/items/:noteId/attachments/:attachmentId/file", async (req, re
     res.status(400).json({ error: parsed.error.message });
     return;
   }
-  const userId = getAuth(req).userId;
+  const userId = currentUserId(req);
   if (signInRequired && !userId) {
     res.status(401).json({ error: "Sign in to view this uploaded file." });
     return;
@@ -727,7 +735,7 @@ router.get("/notes/items/:noteId/attachments/:attachmentId/file", async (req, re
   const [attachment] = await db.select().from(noteAttachmentsTable)
     .where(eq(noteAttachmentsTable.id, parsed.data.attachmentId));
   if (!attachment || attachment.noteId !== parsed.data.noteId
-    || attachment.ownerId !== userId || !attachment.objectPath) {
+    || (attachment.ownerId && attachment.ownerId !== userId) || !attachment.objectPath) {
     res.status(404).json({ error: "Attachment not found." });
     return;
   }
@@ -768,13 +776,19 @@ router.delete("/notes/items/:noteId/attachments/:attachmentId", async (req, res)
     res.status(400).json({ error: parsed.error.message });
     return;
   }
+  const [note] = await db.select({ id: notesTable.id }).from(notesTable)
+    .where(and(eq(notesTable.id, parsed.data.noteId), visibleTo(req, notesTable.ownerId)));
+  if (!note) {
+    res.status(404).json({ error: "Note not found." });
+    return;
+  }
   const [attachment] = await db.select().from(noteAttachmentsTable)
     .where(eq(noteAttachmentsTable.id, parsed.data.attachmentId));
   if (!attachment || attachment.noteId !== parsed.data.noteId) {
     res.status(404).json({ error: "Attachment not found." });
     return;
   }
-  const userId = getAuth(req).userId ?? null;
+  const userId = currentUserId(req);
   if (attachment.ownerId && attachment.ownerId !== userId) {
     res.status(403).json({ error: "You cannot remove another user's attachment." });
     return;
@@ -796,10 +810,10 @@ router.put("/notes", async (req, res): Promise<void> => {
     res.status(400).json({ error: parsed.error.message });
     return;
   }
-  const [existing] = await db.select().from(notesTable).limit(1);
+  const [existing] = await db.select().from(notesTable).where(visibleTo(req, notesTable.ownerId)).limit(1);
   const [note] = existing
     ? await db.update(notesTable).set({ content: parsed.data.content, updatedAt: new Date() }).where(eq(notesTable.id, existing.id)).returning()
-    : await db.insert(notesTable).values(parsed.data).returning();
+    : await db.insert(notesTable).values({ ...parsed.data, ownerId: currentUserId(req) }).returning();
   res.json(note);
 });
 
@@ -810,8 +824,8 @@ router.get("/snippets", async (req, res): Promise<void> => {
     return;
   }
   const snippets = parsed.data.category
-    ? await db.select().from(snippetsTable).where(eq(snippetsTable.category, parsed.data.category)).orderBy(asc(snippetsTable.title))
-    : await db.select().from(snippetsTable).orderBy(asc(snippetsTable.category), asc(snippetsTable.title));
+    ? await db.select().from(snippetsTable).where(and(eq(snippetsTable.category, parsed.data.category), visibleTo(req, snippetsTable.ownerId))).orderBy(asc(snippetsTable.title))
+    : await db.select().from(snippetsTable).where(visibleTo(req, snippetsTable.ownerId)).orderBy(asc(snippetsTable.category), asc(snippetsTable.title));
   res.json(snippets);
 });
 
@@ -821,7 +835,7 @@ router.post("/snippets", async (req, res): Promise<void> => {
     res.status(400).json({ error: parsed.error.message });
     return;
   }
-  const [snippet] = await db.insert(snippetsTable).values({ ...parsed.data, isCustom: true }).returning();
+  const [snippet] = await db.insert(snippetsTable).values({ ...parsed.data, isCustom: true, ownerId: currentUserId(req) }).returning();
   res.status(201).json(snippet);
 });
 
@@ -831,7 +845,7 @@ router.delete("/snippets/:id", async (req, res): Promise<void> => {
     res.status(400).json({ error: parsed.error.message });
     return;
   }
-  const [snippet] = await db.delete(snippetsTable).where(eq(snippetsTable.id, parsed.data.id)).returning();
+  const [snippet] = await db.delete(snippetsTable).where(and(eq(snippetsTable.id, parsed.data.id), visibleTo(req, snippetsTable.ownerId))).returning();
   if (!snippet) {
     res.status(404).json({ error: "Snippet not found" });
     return;

@@ -1,5 +1,6 @@
 import { access } from "node:fs/promises";
-import { spawn } from "node:child_process";
+import type { spawn } from "node:child_process";
+import { killSandboxed, spawnSandboxed } from "./sandbox";
 import path from "node:path";
 
 export type ProcessResult = {
@@ -62,17 +63,13 @@ export async function runProcess(
   runId?: string,
 ): Promise<ProcessResult> {
   return new Promise((resolve, reject) => {
-    const child = spawn(command, args, {
-      cwd: process.cwd(),
-      stdio: ["pipe", "pipe", "pipe"],
-      shell: false,
-    });
+    const child = spawnSandboxed(command, args);
     if (runId) activeProcesses.set(runId, child);
     let stdout = "";
     let stderr = "";
     let settled = false;
     const timer = setTimeout(() => {
-      child.kill("SIGKILL");
+      killSandboxed(child, "SIGKILL");
       if (runId) activeProcesses.delete(runId);
       if (!settled) {
         settled = true;
@@ -151,7 +148,7 @@ export async function runPip(
 export function stopProcess(runId: string): boolean {
   const child = activeProcesses.get(runId);
   if (!child) return false;
-  child.kill("SIGTERM");
+  killSandboxed(child, "SIGTERM");
   activeProcesses.delete(runId);
   return true;
 }

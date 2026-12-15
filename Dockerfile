@@ -17,6 +17,11 @@ COPY . .
 RUN pnpm install --frozen-lockfile \
   && pnpm --filter @workspace/api-server run build
 
+# Code typed into the IDE runs as the unprivileged "node" user (uid 1000), which can
+# change the Python environment and the output folder but cannot read server secrets.
+RUN mkdir -p /app/output && chown -R node:node /app/.venv /app/output
+ENV PYDE_SANDBOX_UID=1000 PYDE_SANDBOX_HOME=/home/node
+
 ENV NODE_ENV=production
 # Render provides PORT; default for local docker runs
 ENV PORT=8080

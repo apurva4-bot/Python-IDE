@@ -17,3 +17,4 @@ databases:
   - name: pyde-db
     plan: free
     databaseName: pyde
+    ipAllowList: [] # only reachable from inside Render
