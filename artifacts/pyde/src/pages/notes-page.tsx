@@ -7,7 +7,7 @@ import { Link } from 'wouter';
 import {
   AlertCircle, ArrowUpRight, Bold, Check, CheckSquare, ChevronDown, ChevronRight, Clock3,
   Code2, Download, Eye, File, FileImage, FilePlus2, FileText,
-  Headphones, Heading2, Italic, Link2, List, ListOrdered, LoaderCircle,
+  Headphones, Italic, Link2, List, ListOrdered, LoaderCircle,
   Palette, Plus, Search, Strikethrough, Trash2, Underline, X,
 } from 'lucide-react';
 import {
@@ -18,9 +18,12 @@ import {
 import type { NoteAttachment, NoteItem } from '@workspace/api-client-react';
 
 const allowedTags = new Set([
-  'P', 'BR', 'STRONG', 'B', 'EM', 'I', 'U', 'S', 'STRIKE', 'DEL', 'H1', 'H2', 'H3',
+  'P', 'BR', 'STRONG', 'B', 'EM', 'I', 'U', 'S', 'STRIKE', 'DEL', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6',
   'UL', 'OL', 'LI', 'PRE', 'CODE', 'BLOCKQUOTE', 'A', 'INPUT', 'SPAN',
 ]);
+
+const blockTags = 'p,h1,h2,h3,h4,h5,h6,ul,ol,pre,blockquote';
+const textStyles = [['p', 'Normal text'], ['h1', 'Heading 1'], ['h2', 'Heading 2'], ['h3', 'Heading 3'], ['h4', 'Heading 4'], ['h5', 'Heading 5'], ['h6', 'Heading 6']];
 
 function safeHref(value: string): string | null {
   try {
@@ -43,7 +46,12 @@ function sanitizeHtml(html: string): string {
             element.remove();
           } else {
             cleanNode(element);
-            element.replaceWith(...Array.from(element.childNodes));
+            // Browsers put typed or pasted lines in <div>s. Keep each line as a paragraph so they don't run together.
+            if (element.tagName === 'DIV' && !element.querySelector(blockTags)) {
+              const paragraph = document.createElement('p');
+              paragraph.append(...element.childNodes);
+              element.replaceWith(paragraph);
+            } else element.replaceWith(...Array.from(element.childNodes));
           }
           return;
         }
@@ -154,6 +162,7 @@ export default function NotesPage() {
     try { localStorage.setItem(TOOLS_KEY, toolsOpen ? 'closed' : 'open'); } catch { /* storage unavailable */ }
     setToolsOpen(!toolsOpen);
   };
+  const [textStyle, setTextStyle] = useState('p');
   const wordCount = bodyText.trim() ? bodyText.trim().split(/\s+/).length : 0;
   const editorRef = useRef<HTMLDivElement>(null);
   const pageRef = useRef<HTMLDivElement>(null);
@@ -188,6 +197,8 @@ export default function NotesPage() {
     setTitle(activeNote.title);
     setBodyText(content.replace(/<[^>]*>/g, ' ').trim());
     if (editorRef.current) editorRef.current.innerHTML = content;
+    savedSelection.current = null;
+    setTextStyle('p');
     savedValues.current = { id: activeNote.id, title: activeNote.title, content };
     setSaveState('saved');
     setPendingDelete(false);
@@ -289,14 +300,23 @@ export default function NotesPage() {
     restoreSelection();
     editorRef.current?.focus();
     document.execCommand(command, false, value);
+    rememberSelection();
     changeBody();
   };
   const rememberSelection = () => {
     const selection = window.getSelection();
-    if (selection?.rangeCount && editorRef.current?.contains(selection.anchorNode)) {
-      savedSelection.current = selection.getRangeAt(0).cloneRange();
-    }
+    if (!selection?.rangeCount || !editorRef.current?.contains(selection.anchorNode)) return;
+    savedSelection.current = selection.getRangeAt(0).cloneRange();
+    const node = selection.anchorNode;
+    const heading = (node instanceof Element ? node : node?.parentElement)?.closest('h1,h2,h3,h4,h5,h6');
+    setTextStyle(heading && editorRef.current.contains(heading) ? heading.tagName.toLowerCase() : 'p');
   };
+  // Follow the cursor, so the bar always acts on the right line and shows its heading level.
+  useEffect(() => {
+    document.execCommand('defaultParagraphSeparator', false, 'p');
+    document.addEventListener('selectionchange', rememberSelection);
+    return () => document.removeEventListener('selectionchange', rememberSelection);
+  }, []);
   function restoreSelection() {
     const selection = window.getSelection();
     if (savedSelection.current && editorRef.current) {
@@ -407,10 +427,10 @@ export default function NotesPage() {
           <div className="panel-scroll min-h-0 flex-1 p-2 scrollbar-thin">
             {notesQ.isLoading ? <div className="space-y-2 p-2">{[1, 2, 3, 4].map(n => <div key={n} className="h-[72px] animate-pulse rounded-xl bg-[color:var(--pd-overlay,#fff)]/[.04]" />)}</div>
               : notesQ.isError ? <div className="p-4 text-center"><AlertCircle size={18} className="mx-auto mb-2 text-[hsl(var(--destructive))]" /><p className="text-xs text-[hsl(var(--muted-foreground))]">Notes could not be opened.</p><button onClick={() => notesQ.refetch()} className="mt-3 text-xs text-[hsl(var(--primary))]">Try again</button></div>
-                : filteredNotes.length ? <div className="space-y-1">{filteredNotes.map((note, index) => <button key={note.id} onClick={() => selectNote(note.id)} className={`group w-full rounded-xl border p-3 text-left transition ${selectedId === note.id ? 'border-[hsl(var(--primary))]/25 bg-[hsl(var(--primary))]/[.075]' : 'border-transparent hover:border-[hsl(var(--border))] hover:bg-[color:var(--pd-overlay,#fff)]/[.025]'}`}>
-                  <div className="mb-2 flex items-start justify-between gap-2"><span className={`line-clamp-1 text-[13px] font-semibold ${selectedId === note.id ? 'text-[hsl(var(--foreground))]' : 'text-[hsl(var(--secondary-foreground))]'}`}>{note.title || 'Untitled note'}</span>{selectedId === note.id && <ChevronRight size={13} className="mt-0.5 shrink-0 text-[hsl(var(--primary))]" />}</div>
+                : filteredNotes.length ? <div className="space-y-2">{filteredNotes.map((note, index) => <button key={note.id} onClick={() => selectNote(note.id)} aria-current={selectedId === note.id} className="note-card group w-full rounded-xl border p-3 text-left">
+                  <div className="mb-2 flex items-start justify-between gap-2"><span className={`line-clamp-1 text-[13px] font-semibold text-[hsl(var(--foreground))]`}>{note.title || 'Untitled note'}</span>{selectedId === note.id && <ChevronRight size={13} className="mt-0.5 shrink-0 text-[hsl(var(--primary))]" />}</div>
                   <p className="line-clamp-2 min-h-8 text-[11px] leading-relaxed text-[hsl(var(--muted-foreground))]">{note.content.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim() || 'A fresh page, ready when you are.'}</p>
-                  <span className="mt-2 block code-text text-[9px] text-[hsl(var(--muted-foreground))]/75">{formatDate(note.updatedAt)}</span>
+                  <span className="mt-2 block code-text text-[9px] text-[hsl(var(--muted-foreground))]">{formatDate(note.updatedAt)}</span>
                 </button>)}</div>
                 : <div className="flex min-h-[190px] flex-col items-center justify-center px-5 text-center"><div className="mb-3 rounded-2xl border border-[hsl(var(--primary))]/15 bg-[hsl(var(--primary))]/[.07] p-3 text-[hsl(var(--primary))]"><FileText size={20} /></div><p className="text-xs font-semibold">{search ? 'Nothing found' : 'A quiet first page'}</p><p className="mt-1 max-w-[190px] text-[11px] leading-relaxed text-[hsl(var(--muted-foreground))]">{search ? 'Try another phrase.' : 'Keep a useful idea here, then find it again when you need it.'}</p>{!search && <button onClick={addNote} className="mt-4 text-xs font-semibold text-[hsl(var(--primary))]">Write your first note</button>}</div>}
           </div>
@@ -429,7 +449,7 @@ export default function NotesPage() {
                   : <IconAction label="Delete note" onClick={removeNote}><Trash2 size={15} /></IconAction>}
               </div>
             </div>
-            {toolsOpen && <div id="note-tools" role="toolbar" aria-label="Text formatting" onMouseDownCapture={rememberSelection} className="flex shrink-0 flex-wrap items-center gap-1 border-b border-[hsl(var(--border))] bg-[color:var(--pd-overlay,#fff)]/[.018] px-3 py-1.5">
+            {toolsOpen && <div id="note-tools" role="toolbar" aria-label="Text formatting" onMouseDownCapture={rememberSelection} className="flex shrink-0 flex-wrap items-center gap-1 border-b border-[hsl(var(--border))] bg-[color:var(--pd-overlay,#fff)]/[.018] px-2 py-1.5">
               <ToolbarButton label="Bold" onClick={() => runFormat('bold')}><Bold size={15} /></ToolbarButton>
               <ToolbarButton label="Italic" onClick={() => runFormat('italic')}><Italic size={15} /></ToolbarButton>
               <ToolbarButton label="Underline" onClick={() => runFormat('underline')}><Underline size={15} /></ToolbarButton>
@@ -437,7 +457,7 @@ export default function NotesPage() {
               <span className="mx-1 h-5 w-px bg-[hsl(var(--border))]" />
               <label title="Highlight selected text" className="flex h-8 items-center gap-1 rounded-lg px-1.5 text-[hsl(var(--muted-foreground))] transition hover:bg-[hsl(var(--primary))]/10 hover:text-[hsl(var(--primary))]"><Palette size={14} /><input aria-label="Highlight color" type="color" defaultValue="#d99b58" onFocus={rememberSelection} onChange={event => applyInlineStyle('hiliteColor', event.target.value)} className="h-5 w-5 cursor-pointer rounded border-0 bg-transparent p-0" /></label>
               <label title="Text color" className="flex h-8 items-center gap-1 rounded-lg px-1.5 text-[hsl(var(--muted-foreground))] transition hover:bg-[hsl(var(--primary))]/10 hover:text-[hsl(var(--primary))]"><span className="text-[11px] font-bold">A</span><input aria-label="Text color" type="color" defaultValue="#ead6be" onFocus={rememberSelection} onChange={event => applyInlineStyle('foreColor', event.target.value)} className="h-5 w-5 cursor-pointer rounded border-0 bg-transparent p-0" /></label>
-              <label className="flex h-8 items-center gap-1 rounded-lg px-2 text-[hsl(var(--muted-foreground))]" title="Text style"><Heading2 size={14} /><select aria-label="Text style" defaultValue="p" onChange={event => runFormat('formatBlock', event.target.value)} style={{ fontSize: 12 }} className="max-w-[74px] bg-transparent text-[10px] text-[hsl(var(--foreground))] outline-none"><option value="p">Text</option><option value="h1">Heading 1</option><option value="h2">Heading 2</option><option value="h3">Heading 3</option></select></label>
+              <label className="flex h-8 items-center gap-1 rounded-lg px-2 text-[hsl(var(--muted-foreground))]" title="Text style"><select aria-label="Text style" value={textStyle} onChange={event => runFormat('formatBlock', `<${event.target.value}>`)} style={{ fontSize: 12 }} className="w-[92px] bg-transparent text-[hsl(var(--foreground))] outline-none">{textStyles.map(([tag, label]) => <option key={tag} value={tag} className="bg-[hsl(var(--card))]">{label}</option>)}</select></label>
               <select aria-label="Font family" defaultValue="" onChange={event => { if (event.target.value) applyFontFamily(event.target.value); event.currentTarget.value = ''; }} style={{ fontSize: 12 }} className="h-8 max-w-[84px] rounded-lg bg-transparent px-1 text-[10px] text-[hsl(var(--muted-foreground))] outline-none" title="Font family"><option value="">Typeface</option><option value="Manrope, sans-serif">Studio sans</option><option value="Georgia, serif">Book serif</option><option value="DM Mono, monospace">Code mono</option></select>
               <ToolbarButton label="Bulleted list" onClick={() => runFormat('insertUnorderedList')}><List size={15} /></ToolbarButton>
               <ToolbarButton label="Numbered list" onClick={() => runFormat('insertOrderedList')}><ListOrdered size={15} /></ToolbarButton>
@@ -447,7 +467,7 @@ export default function NotesPage() {
             <div ref={pageRef} data-testid="note-page" className="panel-scroll min-h-0 flex-1 scrollbar-thin">
             <div className="mx-auto flex min-h-full w-full max-w-[900px] flex-col px-5 py-6 md:px-10 md:py-7">
               <div className="mb-3 flex items-center gap-2 text-[10px] uppercase tracking-[.16em] text-[hsl(var(--muted-foreground))]"><Clock3 size={12} /> Last tended {formatDate(activeNote.updatedAt)}</div>
-              <input aria-label="Note title" value={title} onChange={e => changeTitle(e.target.value)} maxLength={160} placeholder="Untitled note" className="studio-title mb-5 w-full bg-transparent text-3xl font-bold leading-tight tracking-tight text-[hsl(var(--foreground))] outline-none placeholder:text-[hsl(var(--muted-foreground))]/50 md:text-[40px]" />
+              <input aria-label="Note title" value={title} onChange={e => changeTitle(e.target.value)} maxLength={160} placeholder="Untitled note" style={{ fontSize: 30, fontWeight: 700 }} className="studio-title mb-5 w-full bg-transparent text-3xl font-bold leading-tight tracking-tight text-[hsl(var(--foreground))] outline-none placeholder:text-[hsl(var(--muted-foreground))]/50 md:text-[40px]" />
               <div ref={editorRef} contentEditable suppressContentEditableWarning role="textbox" aria-label="Note body" aria-multiline="true" data-placeholder="Start with a thought, a useful pattern, or the question you want to come back to…" onInput={changeBody} onClick={event => { if ((event.target as HTMLElement).tagName === 'INPUT') setTimeout(changeBody, 0); }} onMouseUp={rememberSelection} onKeyUp={rememberSelection}
                 onBlur={changeBody} className="note-rich-editor min-h-[250px] flex-1 bg-transparent text-[14px] leading-[1.9] text-[hsl(var(--secondary-foreground))] outline-none md:text-[15px]" />
             </div>
@@ -466,7 +486,7 @@ export default function NotesPage() {
           attachmentHref={attachmentHref} />
       </div>
       {notice && <div role="status" className="fixed bottom-5 right-5 z-30 flex max-w-[calc(100vw-2rem)] items-center gap-2 rounded-xl border border-[hsl(var(--accent))]/30 bg-[color:var(--pd-bg-38402a,#38402a)] px-4 py-3 text-xs text-[color:var(--pd-text-e1e5b8,#e1e5b8)] shadow-2xl fade-up"><span>{notice}</span><IconAction label="Dismiss message" onClick={() => setNotice('')} className="h-6 w-6 p-0"><X size={13} /></IconAction></div>}
-      <style>{`.note-rich-editor:empty:before{content:attr(data-placeholder);color:hsl(var(--muted-foreground));opacity:.68;pointer-events:none}.note-rich-editor h1,.note-rich-editor h2,.note-rich-editor h3{font-family:var(--app-font-display);color:hsl(var(--foreground));font-weight:700;line-height:1.3;margin:1.1em 0 .45em}.note-rich-editor h1{font-size:1.65em}.note-rich-editor h2{font-size:1.3em}.note-rich-editor h3{font-size:1.12em}.note-rich-editor p{margin:.5em 0}.note-rich-editor ul,.note-rich-editor ol{padding-left:1.5rem;margin:.7em 0}.note-rich-editor li{padding-left:.25rem;margin:.25em 0}.note-rich-editor a{color:hsl(var(--primary));text-decoration:underline;text-underline-offset:3px}.note-rich-editor blockquote{border-left:2px solid hsl(var(--primary)/.55);margin:1rem 0;padding:.2rem 0 .2rem 1rem;color:hsl(var(--muted-foreground))}.note-rich-editor pre{overflow:auto;border:1px solid hsl(var(--border));border-radius:.8rem;background:var(--pd-bg-211710,#211710);padding:1rem;font-family:var(--app-font-mono);font-size:.85em;line-height:1.7;color:hsl(var(--primary))}.note-rich-editor code{font-family:var(--app-font-mono);border-radius:.25rem;background:var(--pd-code-bg,rgba(255,255,255,.06));padding:.1em .3em}.note-rich-editor pre code{background:transparent;padding:0}.note-rich-editor input[type=checkbox]{accent-color:hsl(var(--primary));margin-right:.5rem}.note-media-panel{background-color:var(--pd-bg-291a13,#291a13);background-image:radial-gradient(ellipse at 90% 0%,rgba(197,143,110,.13),transparent 48%),url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='124' height='124' viewBox='0 0 124 124'%3E%3Cg fill='none' stroke='%23c58f6e' stroke-width='1.1' opacity='.18'%3E%3Cpath d='M18 22c9-10 17-10 26 0-9 10-17 10-26 0Zm13-13c10 9 10 17 0 26-10-9-10-17 0-26Zm-13 46c9-10 17-10 26 0-9 10-17 10-26 0Zm13-13c10 9 10 17 0 26-10-9-10-17 0-26Zm62-20c9-10 17-10 26 0-9 10-17 10-26 0Zm13-13c10 9 10 17 0 26-10-9-10-17 0-26Zm-13 46c9-10 17-10 26 0-9 10-17 10-26 0Zm13-13c10 9 10 17 0 26-10-9-10-17 0-26Z'/%3E%3Ccircle cx='31' cy='22' r='2.2'/%3E%3Ccircle cx='93' cy='84' r='2.2'/%3E%3Cpath d='M62 0v124M0 62h124' opacity='.45'/%3E%3C/g%3E%3C/svg%3E\")}`}</style>
+      <style>{`.note-rich-editor:empty:before{content:attr(data-placeholder);color:hsl(var(--muted-foreground));opacity:.68;pointer-events:none}.note-rich-editor :is(h1,h2,h3,h4,h5,h6){font-family:var(--app-font-display);color:hsl(var(--foreground));font-weight:700;line-height:1.3;margin:1.1em 0 .45em}.note-rich-editor h1{font-size:2.1em}.note-rich-editor h2{font-size:1.75em}.note-rich-editor h3{font-size:1.45em}.note-rich-editor h4{font-size:1.22em}.note-rich-editor h5{font-size:1.05em}.note-rich-editor h6{font-size:.88em;letter-spacing:.06em;text-transform:uppercase}.note-rich-editor p{margin:.5em 0}.note-rich-editor ul,.note-rich-editor ol{padding-left:1.5rem;margin:.7em 0}.note-rich-editor li{padding-left:.25rem;margin:.25em 0}.note-rich-editor a{color:hsl(var(--primary));text-decoration:underline;text-underline-offset:3px}.note-rich-editor blockquote{border-left:2px solid hsl(var(--primary)/.55);margin:1rem 0;padding:.2rem 0 .2rem 1rem;color:hsl(var(--muted-foreground))}.note-rich-editor pre{overflow:auto;border:1px solid hsl(var(--border));border-radius:.8rem;background:var(--pd-bg-211710,#211710);padding:1rem;font-family:var(--app-font-mono);font-size:.85em;line-height:1.7;color:hsl(var(--primary))}.note-rich-editor code{font-family:var(--app-font-mono);border-radius:.25rem;background:var(--pd-code-bg,rgba(255,255,255,.06));padding:.1em .3em}.note-rich-editor pre code{background:transparent;padding:0}.note-rich-editor input[type=checkbox]{accent-color:hsl(var(--primary));margin-right:.5rem}.note-media-panel{background-color:var(--pd-bg-291a13,#291a13);background-image:radial-gradient(ellipse at 90% 0%,rgba(197,143,110,.13),transparent 48%),url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='124' height='124' viewBox='0 0 124 124'%3E%3Cg fill='none' stroke='%23c58f6e' stroke-width='1.1' opacity='.18'%3E%3Cpath d='M18 22c9-10 17-10 26 0-9 10-17 10-26 0Zm13-13c10 9 10 17 0 26-10-9-10-17 0-26Zm-13 46c9-10 17-10 26 0-9 10-17 10-26 0Zm13-13c10 9 10 17 0 26-10-9-10-17 0-26Zm62-20c9-10 17-10 26 0-9 10-17 10-26 0Zm13-13c10 9 10 17 0 26-10-9-10-17 0-26Zm-13 46c9-10 17-10 26 0-9 10-17 10-26 0Zm13-13c10 9 10 17 0 26-10-9-10-17 0-26Z'/%3E%3Ccircle cx='31' cy='22' r='2.2'/%3E%3Ccircle cx='93' cy='84' r='2.2'/%3E%3Cpath d='M62 0v124M0 62h124' opacity='.45'/%3E%3C/g%3E%3C/svg%3E\")}`}</style>
     </div>
   </div>;
 }

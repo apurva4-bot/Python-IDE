@@ -93,6 +93,11 @@ button, input, textarea, select { font: inherit; } button { cursor: pointer; } b
   background-size: cover;
   background-repeat: no-repeat;
 }
+/* Notes in the notebook are vanilla paper with dark ink in both themes. */
+.note-card { --foreground: 22 50% 13%; --muted-foreground: 24 36% 29%; --primary: 19 60% 36%; background: #eedfb8; border-color: #cfb27c; transition: background-color .18s ease, box-shadow .18s ease; }
+.note-card:hover { background: #f5e8c6; }
+.note-card[aria-current="true"] { background: #fdf2d0; border-color: hsl(var(--primary)); box-shadow: inset 4px 0 0 hsl(var(--primary)); }
+[data-theme="autumn-light"] .note-card { background: #faf0d3; } [data-theme="autumn-light"] .note-card:hover, [data-theme="autumn-light"] .note-card[aria-current="true"] { background: #fff8e3; }
 .grain::after { content: ''; position: fixed; inset: 0; pointer-events: none; opacity: .028; background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.65'/%3E%3C/svg%3E"); z-index: 20; }
 .studio-title { font-family: var(--app-font-display); letter-spacing: -.045em; } .code-text { font-family: var(--app-font-mono); }
 .surface { border: 1px solid hsl(var(--card-border)); background: hsl(var(--card) / .93); box-shadow: var(--shadow); }
