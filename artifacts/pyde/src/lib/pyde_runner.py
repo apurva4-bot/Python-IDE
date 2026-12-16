@@ -1,5 +1,5 @@
 """Runs the editor's code inside the browser and passes pictures and tables to the page."""
-import ast, builtins, io, linecache, os, sys, traceback, warnings
+import ast, builtins, importlib.util, io, linecache, os, sys, traceback, warnings
 import _pyde  # provided by the worker: image(name, bytes), html(text), file(name, bytes)
 
 MAX_PICTURES = 20
@@ -96,6 +96,39 @@ def prepare(imports):
             cv2.destroyAllWindows = cv2.destroyWindow = cv2.namedWindow = lambda *args: None
         except ImportError:
             pass
+
+
+def library_imports(cells):
+    """The installed libraries that these cells import, as names for warm()."""
+    names = []
+    for code in cells:
+        try:
+            tree = ast.parse(code)
+        except (SyntaxError, ValueError):
+            continue
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Import):
+                names += [alias.name for alias in node.names]
+            elif isinstance(node, ast.ImportFrom) and node.module and not node.level:
+                names.append(node.module)
+    importlib.invalidate_caches()
+    ready = []
+    for name in dict.fromkeys(names):
+        # Not the user's own files: importing those early would run their code.
+        try:
+            spec = importlib.util.find_spec(name.split(".")[0]) if name not in sys.modules else None
+        except ValueError:
+            continue
+        if spec and "site-packages" in (spec.origin or ""):
+            ready.append(name)
+    return ready
+
+
+def warm(name):
+    try:
+        importlib.import_module(name)
+    except Exception:
+        pass  # the real run shows what is wrong
 
 
 def snapshot():

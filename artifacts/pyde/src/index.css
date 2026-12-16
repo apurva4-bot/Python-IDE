@@ -40,7 +40,7 @@
 /* Code font and colours: soft pastels on the dark editor, deep tones on the light one. */
 :root {
   --app-font-mono: 'JetBrains Mono', 'Cascadia Code', Consolas, monospace; --editor-font-size: 14px;
-  --syn-keyword: #f0a8cf; --syn-string: #bfdc9c; --syn-number: #f6c48c; --syn-constant: #d8b8f5; --syn-comment: #b39f89;
+  --syn-keyword: #f0a8cf; --syn-string: #bfdc9c; --syn-number: #f6c48c; --syn-constant: #d8b8f5; --syn-comment: #a993ff;
   --syn-function: #a5d0f0; --syn-class: #f4da92; --syn-property: #a9e0d2; --syn-operator: #e2cbb5;
 }
 /* Autumn Light: the same warm autumn look on a cream background. */
@@ -53,7 +53,7 @@
   --destructive: 6 68% 37%; --destructive-foreground: 36 60% 94%; --ring: 19 56% 35%;
   --sidebar: 28 32% 73%; --sidebar-foreground: 22 38% 13%; --sidebar-border: 26 26% 62%;
   --editor: 35 45% 90%; --editor-foreground: 22 36% 15%; --shadow: 0 16px 38px rgba(84,48,24,.2);
-  --syn-keyword: #8a1456; --syn-string: #2c5410; --syn-number: #8f3600; --syn-constant: #552590; --syn-comment: #6b4e34;
+  --syn-keyword: #8a1456; --syn-string: #2c5410; --syn-number: #8f3600; --syn-constant: #552590; --syn-comment: #6a35c9;
   --syn-function: #0c437a; --syn-class: #6e4400; --syn-property: #0a524d; --syn-operator: #53290f;
   /* Light replacements for colors hard-coded in the dark design (dark keeps its originals) */
   --pd-overlay: #5a3a22; --pd-code-bg: rgba(90,58,34,.13);
@@ -76,7 +76,7 @@
   --destructive: 4 85% 41%; --destructive-foreground: 204 90% 97%; --ring: 346 56% 32%;
   --sidebar: 205 62% 76%; --sidebar-foreground: 214 60% 14%; --sidebar-border: 206 46% 63%;
   --editor: 203 82% 95%; --editor-foreground: 214 55% 15%; --shadow: 0 16px 38px rgba(22,66,110,.2);
-  --syn-keyword: #8a1456; --syn-string: #1f5614; --syn-number: #963800; --syn-constant: #552590; --syn-comment: #466079;
+  --syn-keyword: #8a1456; --syn-string: #1f5614; --syn-number: #963800; --syn-constant: #552590; --syn-comment: #7a2bc4;
   --syn-function: #0b4aa0; --syn-class: #6b4600; --syn-property: #07565a; --syn-operator: #1d3d60;
   --pd-overlay: #1f5183; --pd-code-bg: rgba(31,81,131,.13);
   --pd-bg-170f0b: #d5e6f5; --pd-bg-17101e: #cbe0f3; --pd-bg-180f0b: #d5e6f5; --pd-bg-21150f: #cbdff2;

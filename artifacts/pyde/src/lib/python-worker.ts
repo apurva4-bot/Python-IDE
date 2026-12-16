@@ -2,12 +2,15 @@
 import runnerSource from './pyde_runner.py?raw';
 import backendSource from './pyde_backend.py?raw';
 
-const PYODIDE = 'https://cdn.jsdelivr.net/pyodide/v314.0.8/full/';
+// The "pyc" build has its libraries compiled already, so importing pandas or scikit-learn is about four times faster than with "full".
+const PYODIDE = 'https://cdn.jsdelivr.net/pyodide/v314.0.8/pyc/';
 const MAX_TEXT = 200_000;
 const scope = self as unknown as { postMessage: (message: unknown, transfer?: Transferable[]) => void; onmessage: ((event: MessageEvent) => void) | null };
 
 /** `stdin: null` carries on from the line the previous cell stopped at. Cells with the same `session` share variables. */
 export type RunRequest = { code: string; stdin: string | null; label: string; fileName: string; session: string; files: { name: string; data: Uint8Array }[]; packages: string[] };
+/** Gets Python and the libraries these cells import ready ahead of a run. */
+export type WarmRequest = { warm: string[] };
 
 // Import names whose package on PyPI is called something else, or needs company.
 const pipNames: Record<string, string[]> = {
@@ -124,7 +127,52 @@ function readMagics(code: string): { code: string; names: string[] } {
 
 let answers: string[] = [];
 let python: Promise<any> | undefined;
-scope.onmessage = async ({ data: request }: MessageEvent<RunRequest>) => {
+let runsWaiting = 0;
+let warming = ''; // what is being made ready, shown when a run has to wait for it
+let queue: Promise<void> = Promise.resolve(); // one thing at a time
+scope.onmessage = ({ data }: MessageEvent<RunRequest | WarmRequest>) => {
+  if ('warm' in data) { queue = queue.then(() => warm(data.warm)); return; }
+  runsWaiting++;
+  if (warming) status(warming);
+  queue = queue.then(() => { runsWaiting--; return runCell(data); });
+};
+
+// Only Pyodide's own packages are loaded here: half-typed names must not be looked up on PyPI.
+// Problems are left for the real run to report.
+async function warm(cells: string[]) {
+  if (runsWaiting) return;
+  try {
+    warming = 'Getting Python ready…';
+    const py = await (python ??= boot());
+    preparing = true;
+    const quiet = { messageCallback: () => {}, errorCallback: () => {} };
+    const code = cells.map(cell => readMagics(cell).code);
+    for (const cell of code) {
+      if (runsWaiting) return;
+      warming = 'Loading libraries…';
+      await py.loadPackagesFromImports(cell, quiet); // does nothing for a cell with a syntax error
+      if (/^\s*(from|import)\s+sklearn\b/m.test(cell)) await py.loadPackage(['pandas'], quiet);
+    }
+    const runner = py.pyimport('pyde_runner');
+    const list = runner.library_imports(py.toPy(code));
+    const names: string[] = list.toJs();
+    list.destroy();
+    for (const name of names) {
+      await new Promise(resolve => setTimeout(resolve)); // lets a waiting run be noticed
+      if (runsWaiting) break;
+      warming = `Loading ${name.split('.')[0]}…`;
+      runner.warm(name);
+    }
+    runner.destroy();
+  } catch {
+    if (!await python?.then(() => true, () => false)) python = undefined; // could not download Python: the next run tries again
+  } finally {
+    warming = '';
+    preparing = false;
+  }
+}
+
+async function runCell(request: RunRequest) {
   sent = 0;
   const magics = readMagics(request.code);
   const data = { ...request, code: magics.code, packages: [...request.packages, ...magics.names] };
@@ -149,4 +197,4 @@ scope.onmessage = async ({ data: request }: MessageEvent<RunRequest>) => {
     // Only Pyodide itself failing lands here (a download problem or out of memory), not errors in the user's code.
     scope.postMessage({ type: 'crash', message: shortReason(error) });
   }
-};
+}

@@ -27,7 +27,7 @@ import { NameBox, Tile, tintOf } from '@/components/tile';
 import { PythonEditor } from '@/components/python-editor';
 import { CellNotebook, changeRuns, currentRuns, openCells, useCellRuns, type CellFocus, type CellRun } from '@/components/cell-notebook';
 import { isPlainFile, joinCells, locate, newCell, serverCode, splitCells, type Cell } from '@/lib/cells';
-import { pythonIsAlive, releaseResult, runInBrowser, stopInBrowser, STOPPED, type RunResult } from '@/lib/python-runner';
+import { pythonIsAlive, releaseResult, runInBrowser, stopInBrowser, STOPPED, warmPython, type RunResult } from '@/lib/python-runner';
 import { playSound, setSoundOn, soundOn, wakeSound } from '@/lib/run-sounds';
 import NotesPage from '@/pages/notes-page';
 import NotFound from '@/pages/not-found';
@@ -203,6 +203,8 @@ function Workspace() {
   }
   const cells = (file && openCells.get(file.id)) ?? [];
   const code = joinCells(cells);
+  // Get the imported libraries ready while the person is still writing.
+  const importLines = plain ? '' : (code.match(/^[ \t]*(?:from|import)[ \t].*$/gm) ?? []).join('\n');
   const [activeCell, setActiveCell] = useState('');
   const [cellFocus, setCellFocus] = useState<CellFocus>(null);
   const [deleted, setDeleted] = useState<{ fileId: string; index: number; cell: Cell } | null>(null);
@@ -231,6 +233,11 @@ function Workspace() {
   latestStdin.current = stdin;
   const runPlaceNow = useRef(runPlace);
   runPlaceNow.current = runPlace;
+  useEffect(() => {
+    if (!file || plain || runPlace !== 'browser') return;
+    const timer = setTimeout(() => warmPython(cellsNow().map(cell => cell.code)), 900);
+    return () => clearTimeout(timer);
+  }, [file?.id, plain, runPlace, importLines]);
   const [notice, setNotice] = useState('');
   const [assistantOpen, setAssistantOpen] = useState(assistantWasOpen);
   useEffect(() => { assistantWasOpen = assistantOpen; }, [assistantOpen]);

@@ -16,6 +16,23 @@ let worker: Worker | null = null;
 let finish: ((exitCode: number, note?: string) => void) | null = null;
 let sentFiles = new WeakSet<Uint8Array>(); // sending a data file again would undo changes an earlier cell made to it
 
+function startWorker(): Worker {
+  if (worker) return worker;
+  sentFiles = new WeakSet();
+  const started = worker = new Worker(new URL('./python-worker.ts', import.meta.url), { type: 'module' });
+  started.onerror = () => { if (worker === started) worker = null; started.terminate(); }; // while warming up; a run sets its own
+  return started;
+}
+
+let warmCells: string[] | null = null;
+/** Starts Python and loads the libraries these cells import, so that Run has less to wait for. */
+export function warmPython(cells: string[]): void {
+  const device = navigator as Navigator & { connection?: { saveData?: boolean }; deviceMemory?: number };
+  if (device.connection?.saveData || (device.deviceMemory ?? 8) <= 2) return;
+  warmCells = cells;
+  startWorker().postMessage({ warm: cells });
+}
+
 /** Runs code in the visitor's own browser. `onUpdate` gets the output as it appears. */
 export function runInBrowser(request: RunRequest, onUpdate: (result: RunResult, status: string) => void): Promise<RunResult> {
   const result = emptyResult();
@@ -23,8 +40,7 @@ export function runInBrowser(request: RunRequest, onUpdate: (result: RunResult, 
   let frame = 0;
   const update = () => { frame ||= requestAnimationFrame(() => { frame = 0; if (finish) onUpdate({ ...result }, status); }); };
   const link = (data: Uint8Array, type: string) => { return URL.createObjectURL(new Blob([data as BlobPart], { type })); };
-  if (!worker) sentFiles = new WeakSet();
-  const current = worker ??= new Worker(new URL('./python-worker.ts', import.meta.url), { type: 'module' });
+  const current = startWorker();
 
   return new Promise(resolve => {
     finish = (exitCode, note) => {
@@ -69,6 +85,7 @@ export function stopInBrowser(): void {
   worker?.terminate();
   worker = null;
   finish?.(STOPPED, `Stopped. ${FORGOTTEN}`);
+  if (warmCells) setTimeout(() => { if (!worker && warmCells) warmPython(warmCells); }, 300);
 }
 
 /** False before the first run and after a stop or crash, when no variables are left. */
