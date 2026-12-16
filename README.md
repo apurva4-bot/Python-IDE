@@ -2,7 +2,7 @@
 
 A small Python IDE that runs in the browser. You write code, hit Run, and the output, charts and tables show up right there. Nothing to install, and your projects are still there the next time you log in.
 
-I wanted one place to practise Python and machine learning without jumping between PyCharm, Colab and a notes app, and I wanted it to look cosy instead of like office software. So it has a warm brown theme, a light version of it, cats for profile pictures, and it hisses like a cat when your code breaks.
+I wanted one place to practise Python and machine learning without jumping between PyCharm, Colab and a notes app, and I wanted it to look cosy instead of like office software. So it has a warm brown theme, a light version of it, a sky blue one, cats for profile pictures, and it hisses like a cat when your code breaks.
 
 **Live:** https://pyde-phi.vercel.app
 
@@ -31,10 +31,10 @@ I wanted one place to practise Python and machine learning without jumping betwe
 - An Assistant that can see your open file and last output, so you can ask why something broke. It runs on free AI services
 - Notes with headings, numbered lists, checklists, colours, emojis, pictures, code blocks and attached files. Common typos are fixed as you type, and you can turn that off
 - A snippets page for code you keep reusing
-- Accounts, so your projects and notes stay private, with cat profile pictures to pick from
+- Accounts with a Gmail address and password, so your projects and notes stay private, with cat profile pictures to pick from
 - A soft chime when a run works and a cat hiss when it doesn't. The speaker button mutes both
 - A sidebar that folds down to icons when you want more room
-- Dark and light themes
+- Dark, light and sky blue themes, all on one button
 
 ![Notes page, light theme](screenshots/notes-light.jpg)
 

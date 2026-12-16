@@ -8,7 +8,7 @@ import { AccountDialog, AccountMenu } from '@/components/account-menu';
 import { shadcn } from '@clerk/themes';
 import { Link, Route, Router as WouterRouter, Switch, useLocation } from 'wouter';
 import {
-  AlertCircle, Archive, BookOpen, Braces, Check, ChevronDown, ChevronRight, CircleDot,
+  AlertCircle, Archive, BookOpen, Braces, Check, ChevronDown, ChevronRight, CircleDot, Cloud,
   Code2, Command, Copy, FileCode2, FilePlus2, Folder, FolderOpen, Hash, Laptop2, List,
   LoaderCircle, Menu, Package, PanelLeftClose, PanelLeftOpen, Play, Plus, RefreshCw, Save, Search, Settings2, Sparkles,
   SquareTerminal, Trash2, WandSparkles, X, Zap, MessageSquareText, Sun, Moon, RotateCcw, Square, Upload, Volume2, VolumeX,
@@ -103,16 +103,20 @@ function IconButton({ label, hint, onClick, children, className = '', disabled =
   return <button type="button" aria-label={label} title={hint ? `${label} (${hint})` : label} data-testid={`button-${label.toLowerCase().replaceAll(' ', '-')}`} onClick={onClick} disabled={disabled} className={`inline-flex items-center justify-center rounded-lg p-2 transition ${className}`}>{children}</button>;
 }
 
-type ShellTheme = 'autumn' | 'autumn-light';
+// The theme button steps through these in order.
+const THEMES = ['autumn', 'autumn-light', 'sky'] as const;
+type ShellTheme = typeof THEMES[number];
+const nextTheme = (theme: ShellTheme) => THEMES[(THEMES.indexOf(theme) + 1) % THEMES.length];
+const THEME_BUTTON = { autumn: { label: 'Switch to dark theme', icon: Moon }, 'autumn-light': { label: 'Switch to light theme', icon: Sun }, sky: { label: 'Switch to sky blue theme', icon: Cloud } };
 const THEME_KEY = 'pyde:theme';
 const NAV_KEY = 'pyde:sidebar';
 
 function useShellTheme(): [ShellTheme, () => void] {
   const [theme, setTheme] = useState<ShellTheme>(() => {
-    try { return localStorage.getItem(THEME_KEY) === 'autumn-light' ? 'autumn-light' : 'autumn'; } catch { return 'autumn'; }
+    try { return THEMES.find(name => name === localStorage.getItem(THEME_KEY)) ?? 'autumn'; } catch { return 'autumn'; }
   });
   const toggle = () => setTheme(current => {
-    const next: ShellTheme = current === 'autumn' ? 'autumn-light' : 'autumn';
+    const next = nextTheme(current);
     try { localStorage.setItem(THEME_KEY, next); } catch { /* storage unavailable */ }
     return next;
   });
@@ -125,7 +129,7 @@ function AppShell({ children }: { children: ReactNode }) {
   const [navCollapsed, setNavCollapsed] = useState(() => { try { return localStorage.getItem(NAV_KEY) === 'collapsed'; } catch { return false; } });
   const toggleNav = () => { const next = !navCollapsed; setNavCollapsed(next); try { localStorage.setItem(NAV_KEY, next ? 'collapsed' : 'open'); } catch { /* storage unavailable */ } };
   const [theme, toggleTheme] = useShellTheme();
-  const isLight = theme === 'autumn-light';
+  const { label: themeLabel, icon: ThemeIcon } = THEME_BUTTON[nextTheme(theme)];
   const { user } = useAccount();
   const nav = [
     { href: '/', label: 'Studio', icon: Code2 },
@@ -158,7 +162,7 @@ function AppShell({ children }: { children: ReactNode }) {
     <div className="flex min-w-0 flex-1 flex-col">
       <header className="flex h-[62px] items-center justify-between border-b border-[hsl(var(--border))] px-4 md:px-7">
         <div className="flex items-center gap-3"><IconButton label="Open sidebar" className="text-[hsl(var(--muted-foreground))] md:hidden" onClick={() => setMobileOpen(true)}><Menu size={19} /></IconButton><div className="code-text text-xs text-[hsl(var(--muted-foreground))]"><span className="text-[hsl(var(--primary))]">~/pyde</span> <span className="mx-1">/</span> {location === '/' ? 'studio' : location.slice(1)}</div></div>
-         <div className="flex items-center gap-2"><IconButton label={isLight ? 'Switch to dark theme' : 'Switch to light theme'} onClick={toggleTheme} className="button-soft mr-1 text-[hsl(var(--primary))]">{isLight ? <Moon size={15} /> : <Sun size={15} />}</IconButton><AccountMenu /></div>
+         <div className="flex items-center gap-2"><IconButton label={themeLabel} onClick={toggleTheme} className="button-soft mr-1 text-[hsl(var(--primary))]"><ThemeIcon size={15} /></IconButton><AccountMenu /></div>
       </header>
       <main key={user?.id ?? 'guest'} className="min-w-0 flex-1">{children}</main>
     </div>

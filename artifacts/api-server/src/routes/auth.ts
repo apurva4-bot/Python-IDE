@@ -24,6 +24,12 @@ function tooMany(req: Request, action: string, limit: number): boolean {
   return ++entry.count > limit;
 }
 
+// People sign up with a Gmail address, kept in the username column. Accounts made before that
+// still have a plain username: it keeps working until they add their Gmail (PATCH /auth/me).
+// Google's own rules: 6 to 30 letters, numbers or single dots, with no dot at either end.
+const isGmail = (value: string) => /^(?=.{6,30}@)[a-z0-9]+(?:\.[a-z0-9]+)*@gmail\.com$/.test(value);
+const GMAIL_ERROR = "Enter your full Gmail address, like yourname@gmail.com.";
+
 function readCredentials(body: unknown): { username: string; password: string } | null {
   const { username, password } = (body ?? {}) as Record<string, unknown>;
   if (typeof username !== "string" || typeof password !== "string" || password.length > 200) return null;
@@ -33,8 +39,8 @@ function readCredentials(body: unknown): { username: string; password: string } 
 if (!clerkConfigured) {
   router.post("/auth/signup", async (req, res): Promise<void> => {
     const input = readCredentials(req.body);
-    if (!input || !/^[a-z0-9_]{3,20}$/.test(input.username)) {
-      res.status(400).json({ error: "Use 3 to 20 letters, numbers or underscores for your username." });
+    if (!input || !isGmail(input.username)) {
+      res.status(400).json({ error: GMAIL_ERROR });
       return;
     }
     if (input.password.length < 8) {
@@ -51,7 +57,7 @@ if (!clerkConfigured) {
       .onConflictDoNothing()
       .returning({ id: usersTable.id, username: usersTable.username, avatar: usersTable.avatar });
     if (!user) {
-      res.status(409).json({ error: "That username is taken." });
+      res.status(409).json({ error: "That Gmail address already has an account. Log in instead." });
       return;
     }
     res.status(201).json({ token: await createSession(user.id), user });
@@ -65,7 +71,7 @@ if (!clerkConfigured) {
     const input = readCredentials(req.body);
     const [user] = input ? await db.select().from(usersTable).where(eq(usersTable.username, input.username)) : [];
     if (!input || !await verifyPassword(input.password, user?.passwordHash) || !user) {
-      res.status(401).json({ error: "Wrong username or password." });
+      res.status(401).json({ error: "Wrong Gmail address or password. Type the whole address, ending in @gmail.com." });
       return;
     }
     res.json({ token: await createSession(user.id), user: { id: user.id, username: user.username, avatar: user.avatar } });
@@ -91,6 +97,31 @@ if (!clerkConfigured) {
     const userId = currentUserId(req);
     if (!userId) {
       res.status(401).json({ error: "Not logged in." });
+      return;
+    }
+    if (req.body?.username !== undefined) {
+      if (tooMany(req, "login", 15)) {
+        res.status(429).json({ error: "Too many tries. Please wait 15 minutes." });
+        return;
+      }
+      const input = readCredentials(req.body);
+      if (!input || !isGmail(input.username)) {
+        res.status(400).json({ error: GMAIL_ERROR });
+        return;
+      }
+      const [account] = await db.select().from(usersTable).where(eq(usersTable.id, userId));
+      if (!await verifyPassword(input.password, account?.passwordHash)) {
+        res.status(403).json({ error: "That is not your pyDE password." });
+        return;
+      }
+      const [taken] = await db.select({ id: usersTable.id }).from(usersTable).where(eq(usersTable.username, input.username));
+      if (taken && taken.id !== userId) {
+        res.status(409).json({ error: "That Gmail address already has an account." });
+        return;
+      }
+      const [user] = await db.update(usersTable).set({ username: input.username }).where(eq(usersTable.id, userId))
+        .returning({ id: usersTable.id, username: usersTable.username, avatar: usersTable.avatar });
+      res.json(user);
       return;
     }
     if (!avatars.has(req.body?.avatar)) {

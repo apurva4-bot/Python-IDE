@@ -11,7 +11,7 @@ const imageSizes = ['small', 'medium', 'large'];
 const imagePath = /^\/api\/notes\/items\/[0-9a-f-]{36}\/attachments\/[0-9a-f-]{36}\/file$/i;
 
 // Text colours: [name, shade on the dark theme, shade on the light theme]. Notes store the
-// first; noteInkCss swaps in the second on the light theme, so both stay easy to read.
+// first; noteInkCss swaps in the second on the light and sky themes, so all stay easy to read.
 export const textColors: [string, string, string][] = [
   ['Rose', '240, 168, 207', '#8a1456'], ['Red', '255, 154, 141', '#a3221a'], ['Orange', '246, 178, 122', '#8a3d00'],
   ['Gold', '244, 218, 146', '#6e4a00'], ['Green', '191, 220, 156', '#2c5410'], ['Teal', '159, 224, 208', '#0a524d'],
@@ -26,7 +26,7 @@ export const highlightColors: [string, string][] = [
 ];
 const hex = (rgb: string) => `#${rgb.split(',').map(part => Number(part).toString(16).padStart(2, '0')).join('')}`;
 export const noteInkCss = textColors.map(([, dark, light]) =>
-  `[data-theme="autumn-light"] .note-ink :is([style*="color: rgb(${dark})"],font[color="${hex(dark)}"]){color:${light}!important}`).join('');
+  `:is([data-theme="autumn-light"],[data-theme="sky"]) .note-ink :is([style*="color: rgb(${dark})"],font[color="${hex(dark)}"]){color:${light}!important}`).join('');
 
 export function safeHref(value: string): string | null {
   try {

@@ -64,7 +64,7 @@ export const snippetsTable = pgTable("pyde_snippets", {
 
 export const usersTable = pgTable("pyde_users", {
   id: uuid("id").defaultRandom().primaryKey(),
-  username: text("username").notNull().unique(),
+  username: text("username").notNull().unique(), // a Gmail address, or a plain name on older accounts
   passwordHash: text("password_hash").notNull(),
   avatar: text("avatar").notNull().default("ginger"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
