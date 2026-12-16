@@ -66,14 +66,14 @@
   --pd-text-c8b778: #5f5216; --pd-text-d2b89d: #573b21; --pd-text-d5a27d: #7c3f18; --pd-text-d6c8b8: #4a3724;
   --pd-text-d7d0c5: #3f3427; --pd-text-e1e5b8: #444a13; --pd-text-e4d0bc: #4a3018; --pd-text-ead7c2: #472d14; --pd-text-f0e7d8: #33230f;
 }
-/* Sky: the light design again, in sky blues. */
+/* Sky: the light design again, in sky blues, with the sidebar's dark red for buttons and highlights. */
 [data-theme="sky"] {
   color-scheme: light; --scrollbar: #6f9fc6;
-  --background: 204 64% 83%; --foreground: 214 60% 14%; --card: 204 72% 91%; --card-foreground: 214 60% 14%;
+  --background: 203 72% 84%; --foreground: 214 60% 14%; --card: 204 72% 91%; --card-foreground: 214 60% 14%;
   --card-border: 206 46% 68%; --border: 206 44% 69%; --input: 204 80% 95%;
-  --primary: 211 80% 35%; --primary-foreground: 204 90% 97%; --secondary: 205 58% 78%; --secondary-foreground: 214 55% 18%;
+  --primary: 352 78% 27%; --primary-foreground: 204 90% 97%; --secondary: 205 58% 78%; --secondary-foreground: 214 55% 18%;
   --muted: 205 54% 80%; --muted-foreground: 212 42% 28%; --accent: 187 85% 22%; --accent-foreground: 204 90% 97%;
-  --destructive: 354 70% 38%; --destructive-foreground: 204 90% 97%; --ring: 211 80% 35%;
+  --destructive: 4 85% 41%; --destructive-foreground: 204 90% 97%; --ring: 352 78% 27%;
   --sidebar: 205 62% 76%; --sidebar-foreground: 214 60% 14%; --sidebar-border: 206 46% 63%;
   --editor: 203 82% 95%; --editor-foreground: 214 55% 15%; --shadow: 0 16px 38px rgba(22,66,110,.2);
   --syn-keyword: #8a1456; --syn-string: #1f5614; --syn-number: #963800; --syn-constant: #552590; --syn-comment: #466079;
@@ -96,14 +96,16 @@
   background-image: linear-gradient(hsl(var(--sidebar) / .45), hsl(var(--sidebar) / .45)), url('/sidebar-stars-light.jpg');
   background-position: center;
 }
-:is([data-theme="autumn-light"], [data-theme="sky"]) .sidebar-wallpaper .sidebar-note { background: hsl(var(--sidebar) / .72); }
-/* The same stars picture, tinted blue. */
+[data-theme="autumn-light"] .sidebar-wallpaper .sidebar-note { background: hsl(var(--sidebar) / .72); }
+/* The sky sidebar is the cat picture's own dark red, with pale blue writing. The cat sits on the note card. */
 [data-theme="sky"] .sidebar-wallpaper {
-  --foreground: 214 75% 13%; --muted-foreground: 214 75% 13%; --primary: 212 85% 25%;
-  color: hsl(var(--foreground)); font-weight: 700; text-shadow: 0 0 6px hsl(var(--sidebar)), 0 0 2px hsl(var(--sidebar));
-  background-image: linear-gradient(hsl(var(--sidebar) / .5), hsl(var(--sidebar) / .5)), linear-gradient(#2f86cf, #2f86cf), url('/sidebar-stars-light.jpg');
-  background-blend-mode: normal, color, normal; background-position: center;
+  --sidebar: 0 100% 10.6%; --foreground: 204 85% 93%; --muted-foreground: 204 58% 82%; --primary: 203 85% 78%; --primary-foreground: 0 100% 10.6%;
+  --secondary: 354 62% 24%; --border: 354 45% 34%; --sidebar-border: 354 45% 30%; --accent: 203 85% 78%; --pd-overlay: #fff; --scrollbar: #8d3a42;
+  color: hsl(var(--foreground)); font-weight: 600; background: hsl(var(--sidebar)) url('/sidebar-cat-sky.png') no-repeat left 16px bottom 162px / 196px auto;
 }
+[data-theme="sky"] .sidebar-wallpaper .sidebar-note { background: hsl(354 80% 15%); }
+@media (min-width: 768px) { [data-theme="sky"] .sidebar-wallpaper[data-collapsed="true"] { background-position: left 3px bottom 0; background-size: 60px auto; } }
+@media (max-height: 640px) { [data-theme="sky"] .sidebar-wallpaper:not([data-collapsed="true"]) { background-size: 128px auto; background-position: left 50px bottom 162px; } }
 [data-theme="dark"] { --background: 222 22% 10%; --foreground: 213 25% 92%; --card: 222 20% 14%; --card-foreground: 213 25% 92%; --card-border: 222 17% 24%; --border: 222 17% 24%; --input: 222 17% 19%; --primary: 188 74% 62%; --primary-foreground: 222 28% 10%; --secondary: 222 18% 20%; --secondary-foreground: 213 22% 84%; --muted: 222 18% 18%; --muted-foreground: 214 12% 63%; --accent: 145 52% 60%; --accent-foreground: 222 28% 10%; --destructive: 2 76% 68%; --destructive-foreground: 222 28% 10%; --ring: 188 74% 62%; --sidebar: 223 25% 12%; --sidebar-foreground: 213 25% 92%; --sidebar-border: 222 17% 23%; --editor: 222 25% 12%; --editor-foreground: 213 25% 90%; --shadow: 0 18px 55px rgba(2,8,18,.34); }
 [data-theme="light"] { --background: 36 30% 94%; --foreground: 270 25% 16%; --card: 36 40% 98%; --card-foreground: 270 25% 16%; --card-border: 34 22% 82%; --border: 34 22% 82%; --input: 36 28% 96%; --primary: 278 39% 42%; --primary-foreground: 36 40% 98%; --secondary: 34 27% 88%; --secondary-foreground: 270 25% 21%; --muted: 34 25% 89%; --muted-foreground: 270 12% 45%; --accent: 163 45% 35%; --accent-foreground: 36 40% 98%; --destructive: 4 67% 48%; --destructive-foreground: 36 40% 98%; --ring: 278 39% 42%; --sidebar: 34 30% 91%; --sidebar-foreground: 270 25% 16%; --sidebar-border: 34 22% 80%; --editor: 36 33% 97%; --editor-foreground: 270 25% 19%; --shadow: 0 18px 45px rgba(87,63,37,.11); }
 [data-theme="high-contrast-dark"] { --background: 0 0% 4%; --foreground: 0 0% 98%; --card: 0 0% 8%; --card-foreground: 0 0% 98%; --card-border: 0 0% 40%; --border: 0 0% 40%; --input: 0 0% 12%; --primary: 52 100% 55%; --primary-foreground: 0 0% 3%; --secondary: 0 0% 14%; --secondary-foreground: 0 0% 98%; --muted: 0 0% 13%; --muted-foreground: 0 0% 82%; --accent: 155 100% 58%; --accent-foreground: 0 0% 3%; --destructive: 0 100% 68%; --destructive-foreground: 0 0% 3%; --ring: 52 100% 55%; --sidebar: 0 0% 7%; --sidebar-foreground: 0 0% 98%; --sidebar-border: 0 0% 40%; --editor: 0 0% 5%; --editor-foreground: 0 0% 98%; --shadow: none; }
@@ -130,7 +132,7 @@ button, input, textarea, select { font: inherit; } button { cursor: pointer; } b
 .tint-1 { --paper: #eec9a6; --edge: #cd9a6c; } .tint-2 { --paper: #cdd3a8; --edge: #a3ab74; } .tint-3 { --paper: #e8bfb0; --edge: #c98f7b; } .tint-4 { --paper: #dccab0; --edge: #b49c79; }
 [data-theme="autumn-light"] .tile { --paper: #fbf0cf; --edge: #c9ab70; }
 [data-theme="autumn-light"] .tint-1 { --paper: #f8dcc0; --edge: #cf9b69; } [data-theme="autumn-light"] .tint-2 { --paper: #dde2bd; --edge: #a0a870; } [data-theme="autumn-light"] .tint-3 { --paper: #f4d2c6; --edge: #c98f7b; } [data-theme="autumn-light"] .tint-4 { --paper: #ead6be; --edge: #b3946d; }
-[data-theme="sky"] .tile { --ink: #0f2740; --ink-soft: #2c4d6e; --mark: #11529c; --paper: #f1f9ff; --edge: #8fbbdd; }
+[data-theme="sky"] .tile { --ink: #0f2740; --ink-soft: #2c4d6e; --mark: #7b0f20; --paper: #f1f9ff; --edge: #8fbbdd; }
 [data-theme="sky"] .tint-1 { --paper: #cfe8fb; --edge: #74aedb; } [data-theme="sky"] .tint-2 { --paper: #cdeeed; --edge: #6db8b8; } [data-theme="sky"] .tint-3 { --paper: #d9dffa; --edge: #8f9fdd; } [data-theme="sky"] .tint-4 { --paper: #c3dcf0; --edge: #7aa5c9; }
 .tile:hover { translate: 0 -1px; filter: brightness(1.05); box-shadow: 0 5px 12px color-mix(in srgb, var(--ink) 22%, transparent); }
 .tile[data-active="true"] { border-color: var(--mark); box-shadow: 0 0 0 1px var(--mark), inset 4px 0 0 var(--mark); }

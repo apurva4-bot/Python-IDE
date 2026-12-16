@@ -138,7 +138,7 @@ function AppShell({ children }: { children: ReactNode }) {
   ];
   return <div data-theme={theme} className="pyde-shell grain flex min-h-[100dvh]">
     <button className={`fixed inset-0 z-30 bg-black/40 md:hidden ${mobileOpen ? 'block' : 'hidden'}`} onClick={() => setMobileOpen(false)} aria-label="Close navigation" />
-    <aside className={`sidebar-wallpaper fixed inset-y-0 left-0 z-40 flex w-[245px] flex-col border-r border-[hsl(var(--sidebar-border))] overflow-y-auto overflow-x-hidden scrollbar-thin px-4 py-5 transition-[transform,width] duration-200 ${navCollapsed ? 'md:w-[68px] md:px-3' : ''} md:sticky md:top-0 md:z-auto md:h-[100dvh] md:shrink-0 md:translate-x-0 ${mobileOpen ? 'translate-x-0' : '-translate-x-full'}`}>
+    <aside data-collapsed={navCollapsed} className={`sidebar-wallpaper fixed inset-y-0 left-0 z-40 flex w-[245px] flex-col border-r border-[hsl(var(--sidebar-border))] overflow-y-auto overflow-x-hidden scrollbar-thin px-4 py-5 transition-[transform,width] duration-200 ${navCollapsed ? 'md:w-[68px] md:px-3' : ''} md:sticky md:top-0 md:z-auto md:h-[100dvh] md:shrink-0 md:translate-x-0 ${mobileOpen ? 'translate-x-0' : '-translate-x-full'}`}>
       <div className={`mb-8 flex items-center justify-between gap-2 pl-1 ${navCollapsed ? 'md:flex-col md:gap-3 md:px-0' : ''}`}>
         <Link href="/" data-testid="link-brand" className="flex items-center gap-3">
           <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[hsl(var(--primary))] text-[hsl(var(--primary-foreground))] shadow-[0_8px_22px_rgba(229,126,45,.2)]"><Laptop2 size={19} /></span>
