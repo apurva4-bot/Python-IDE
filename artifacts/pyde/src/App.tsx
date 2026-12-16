@@ -36,16 +36,6 @@ import './index.css';
 const queryClient = new QueryClient();
 const clerkProxyUrl = import.meta.env.VITE_CLERK_PROXY_URL;
 const basePath = import.meta.env.BASE_URL.replace(/\/$/, '');
-const starterCode = `from datetime import datetime
-
-def greet(name: str) -> str:
-    """Return a small hello from the studio."""
-    now = datetime.now().strftime("%H:%M")
-    return f"Good {now}, {name}. Keep building."
-# %%
-# Cells share variables. Run the one above first, then this one.
-print(greet("developer"))`;
-
 function stripBase(path: string): string {
   return basePath && path.startsWith(basePath) ? path.slice(basePath.length) || '/' : path;
 }
@@ -319,12 +309,12 @@ function Workspace() {
   const undoDelete = () => { if (deleted && deleted.fileId === file?.id) insertCells(deleted.index, [deleted.cell]); setNotice(''); };
   useEffect(() => { if (notice !== 'Cell deleted') setDeleted(null); }, [notice]);
   const addProject = () => { if (!projectName.trim()) return; createProject.mutate({ data: { name: projectName.trim() } }, { onSuccess: p => { setProjectName(''); setNewProjectOpen(false); setProjectId(p.id); qc.invalidateQueries({ queryKey: getListProjectsQueryKey() }); } }); };
-  const openFile = (id: string) => { saveNow(); setFileId(id); };
+  const openFile = (id: string) => { saveNow(); setFileId(id); if (deleted) setNotice(''); };
   const addFile = () => {
     if (createFile.isPending) return;
     let number = files.length + 1;
     while (files.some(f => f.name === `untitled_${number}.py`)) number++;
-    createFile.mutate({ data: { projectId: projectId || null, name: `untitled_${number}.py`, content: starterCode } }, {
+    createFile.mutate({ data: { projectId: projectId || null, name: `untitled_${number}.py`, content: '' } }, {
       onSuccess: f => {
         qc.setQueryData<CodeFile[]>(getListFilesQueryKey({ projectId: projectId || undefined }), old => [...(old ?? []), f]);
         openFile(f.id);
@@ -456,7 +446,7 @@ function Workspace() {
     <div className="mb-5 flex flex-wrap items-end justify-between gap-4 fade-up">
       <div><div className="mb-1 flex items-center gap-2 text-xs text-[hsl(var(--muted-foreground))]"><span className="h-1.5 w-1.5 rounded-full bg-[hsl(var(--accent))]" /> your coding studio</div><h1 className="studio-title text-3xl font-bold md:text-4xl">Make something <span className="text-[hsl(var(--primary))]">useful.</span></h1></div>
       <div className="flex items-center gap-2">
-        <select data-testid="select-project" value={projectId} onChange={e => { saveNow(); setProjectId(e.target.value); setFileId(''); }} className="button-soft max-w-[190px] rounded-xl px-3 py-2 text-sm text-[hsl(var(--foreground))] outline-none"><option value="" className="bg-[color:var(--pd-bg-3a241b,#3a241b)]">Scratch files</option>{projects.map(p => <option key={p.id} value={p.id} className="bg-[color:var(--pd-bg-3a241b,#3a241b)]">{p.name}</option>)}</select>
+        <select data-testid="select-project" value={projectId} onChange={e => { saveNow(); setProjectId(e.target.value); setFileId(''); if (deleted) setNotice(''); }} className="button-soft max-w-[190px] rounded-xl px-3 py-2 text-sm text-[hsl(var(--foreground))] outline-none"><option value="" className="bg-[color:var(--pd-bg-3a241b,#3a241b)]">Scratch files</option>{projects.map(p => <option key={p.id} value={p.id} className="bg-[color:var(--pd-bg-3a241b,#3a241b)]">{p.name}</option>)}</select>
         <button data-testid="button-new-project" onClick={() => setNewProjectOpen(true)} className="button-primary flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-bold"><Plus size={16} /> <span className="hidden sm:inline">Project</span></button>
       </div>
     </div>
@@ -483,7 +473,7 @@ function FileRail({ project, files, activeId, collapsed, renamingId, onRenaming,
     <div className={`mb-2 flex shrink-0 items-center ${collapsed ? 'justify-center' : 'justify-between'} px-1`}>
       {collapsed ? <IconButton label="Expand file sidebar" onClick={onToggleCollapse} className="p-1.5 text-[hsl(var(--primary))] hover:bg-[color:var(--pd-overlay,#fff)]/[.06]"><ChevronRight size={16} /></IconButton> : <><div className="flex min-w-0 items-center gap-2"><FolderOpen size={15} className="text-[hsl(var(--primary))]" /><span className="truncate text-xs font-bold">{project?.name ?? 'Scratch'}</span></div><div className="flex items-center gap-0.5"><IconButton label="Collapse file sidebar" onClick={onToggleCollapse} className="hidden p-1.5 text-[hsl(var(--muted-foreground))] hover:bg-[color:var(--pd-overlay,#fff)]/[.06] min-[56rem]:inline-flex"><ChevronDown size={15} /></IconButton><IconButton label="Add file" onClick={onAdd} className="p-1.5 text-[hsl(var(--primary))] hover:bg-[color:var(--pd-overlay,#fff)]/[.06]"><FilePlus2 size={15} /></IconButton></div></>}
     </div>
-    <div data-testid="list-files" className={`panel-scroll scrollbar-thin max-h-[230px] w-full min-[56rem]:max-h-none ${collapsed ? 'flex flex-wrap content-start justify-center gap-2 py-1' : 'tile-grid'}`}>{loading ? [1, 2].map(i => <div key={i} className="h-[66px] w-full animate-pulse rounded-lg bg-[color:var(--pd-overlay,#fff)]/[.05]" />)
+    <div data-testid="list-files" className={`panel-scroll scrollbar-thin max-h-[230px] w-full min-[56rem]:max-h-none ${collapsed ? 'flex flex-wrap content-start justify-center gap-2 py-1' : 'tile-rows'}`}>{loading ? [1, 2].map(i => <div key={i} className="h-[32px] w-full animate-pulse rounded-lg bg-[color:var(--pd-overlay,#fff)]/[.05]" />)
       : sorted.map(f => collapsed
         ? <button key={f.id} type="button" data-testid={`button-select-file-${f.id}`} title={f.name} aria-label={f.name} data-active={f.id === activeId} onClick={() => onSelect(f.id)} style={{ fontSize: 11 }} className={`tile tile-mini code-text ${tintOf(f.id)}`}>{f.name.slice(0, 2)}</button>
         : <Tile key={f.id} name={f.name} date={f.updatedAt} active={f.id === activeId} tint={tintOf(f.id)} testId={`button-select-file-${f.id}`} renaming={renamingId === f.id}

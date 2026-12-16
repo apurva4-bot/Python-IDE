@@ -18,7 +18,7 @@ I wanted one place to practise Python and machine learning without jumping betwe
 - An editor with syntax colours, line numbers, code folding and search/replace
 - Output appears while the code is still running, and a Stop button ends endless loops
 - Input for `input()`, formatting with **black** and checking with **pyflakes**
-- Files sorted into projects, saved automatically. Each one is a small coloured box you can rename
+- Files sorted into projects, saved automatically. Each one is a slim coloured row you can rename
 
 **Charts and machine learning**
 

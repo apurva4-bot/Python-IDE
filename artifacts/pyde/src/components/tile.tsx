@@ -34,7 +34,7 @@ function NameBox({ name, maxLength, onDone }: { name: string; maxLength: number;
     }} />;
 }
 
-// One saved file or note: a small box with its name and date.
+// One saved file or note with its name and date: a thin row in .tile-rows, a small box in .tile-grid.
 export function Tile({ name, date, active, tint, renaming, maxLength = 80, testId, onRenaming, onSelect, onRename, onDelete }: {
   name: string; date?: string; active: boolean; tint: string; renaming: boolean; maxLength?: number; testId?: string;
   onRenaming: (on: boolean) => void; onSelect: () => void; onRename: (name: string) => void; onDelete?: () => void;
@@ -43,6 +43,7 @@ export function Tile({ name, date, active, tint, renaming, maxLength = 80, testI
     {renaming
       ? <NameBox name={name} maxLength={maxLength} onDone={value => { onRenaming(false); if (value?.trim() && value.trim() !== name) onRename(value.trim()); }} />
       : <button type="button" data-testid={testId} aria-current={active} style={{ fontSize: 11.5 }} className="tile-name" onClick={onSelect}
+        onPointerDown={event => { if (event.pointerType === 'mouse' && event.button === 0) onSelect(); }} // at once: the list can move before the button is released
         onDoubleClick={() => onRenaming(true)} onKeyDown={event => { if (event.key === 'F2') onRenaming(true); }}><span>{name.split(/(?<=[_\-.])(?=\w{3,})|(?=\.\w+$)/).map((part, index) => <Fragment key={index}>{index > 0 && <wbr />}{part}</Fragment>)}</span></button>}
     <div className="tile-foot">
       <span className="tile-date">{shortDate(date)}</span>
