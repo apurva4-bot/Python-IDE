@@ -24,7 +24,7 @@ function addChime(ctx: BaseAudioContext, out: AudioNode, t: number) {
     note.frequency.value = pitch;
     const loud = ctx.createGain();
     loud.gain.setValueAtTime(0, t + delay);
-    loud.gain.linearRampToValueAtTime(level, t + delay + 0.015);
+    loud.gain.linearRampToValueAtTime(level, t + delay + 0.03);
     loud.gain.exponentialRampToValueAtTime(0.001, t + delay + 0.45);
     note.connect(loud).connect(out);
     note.start(t + delay);
@@ -62,7 +62,7 @@ function addHiss(ctx: BaseAudioContext, out: AudioNode, t: number) {
 
 export function scheduleSound(ctx: BaseAudioContext, sound: RunSound, at: number): void {
   const volume = ctx.createGain();
-  volume.gain.value = sound === 'chime' ? 0.22 : 0.35;
+  volume.gain.value = sound === 'chime' ? 0.13 : 0.35;
   volume.connect(ctx.destination);
   (sound === 'chime' ? addChime : addHiss)(ctx, volume, at);
 }
