@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=JetBrains+Mono:ital,wght@0,400;0,500;0,700;1,500&family=Manrope:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Caveat:wght@500;700&family=JetBrains+Mono:ital,wght@0,400;0,500;0,700;1,500&family=Manrope:wght@400;500;600;700;800&family=Nunito:wght@400;700&family=Playfair+Display:wght@500;700&family=Space+Grotesk:wght@500;600;700&display=swap');
 @layer theme, base, clerk, components, utilities;
 @import '@clerk/themes/shadcn.css';
 @import 'tailwindcss';
@@ -93,11 +93,35 @@ button, input, textarea, select { font: inherit; } button { cursor: pointer; } b
   background-size: cover;
   background-repeat: no-repeat;
 }
-/* Notes in the notebook are vanilla paper with dark ink in both themes. */
-.note-card { --foreground: 22 50% 13%; --muted-foreground: 24 36% 29%; --primary: 19 60% 36%; background: #eedfb8; border-color: #cfb27c; transition: background-color .18s ease, box-shadow .18s ease; }
-.note-card:hover { background: #f5e8c6; }
-.note-card[aria-current="true"] { background: #fdf2d0; border-color: hsl(var(--primary)); box-shadow: inset 4px 0 0 hsl(var(--primary)); }
-[data-theme="autumn-light"] .note-card { background: #faf0d3; } [data-theme="autumn-light"] .note-card:hover, [data-theme="autumn-light"] .note-card[aria-current="true"] { background: #fff8e3; }
+/* Saved files and notes are small paper boxes with dark ink. Notes are vanilla; files rotate through five warm tints. */
+.tile-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); grid-auto-rows: max-content; align-content: start; gap: 7px; padding: 4px; }
+.tile { --ink: #2f180c; --paper: #eedfb8; --edge: #cfb27c; position: relative; display: flex; flex-direction: column; justify-content: space-between; min-width: 0; min-height: 66px; padding: 7px 7px 5px 9px; color: var(--ink); background: var(--paper); border: 1px solid var(--edge); border-radius: 9px; transition: translate .18s ease, box-shadow .18s ease, filter .18s ease; }
+.tint-1 { --paper: #eec9a6; --edge: #cd9a6c; } .tint-2 { --paper: #cdd3a8; --edge: #a3ab74; } .tint-3 { --paper: #e8bfb0; --edge: #c98f7b; } .tint-4 { --paper: #dccab0; --edge: #b49c79; }
+[data-theme="autumn-light"] .tile { --paper: #fbf0cf; --edge: #c9ab70; }
+[data-theme="autumn-light"] .tint-1 { --paper: #f8dcc0; --edge: #cf9b69; } [data-theme="autumn-light"] .tint-2 { --paper: #dde2bd; --edge: #a0a870; } [data-theme="autumn-light"] .tint-3 { --paper: #f4d2c6; --edge: #c98f7b; } [data-theme="autumn-light"] .tint-4 { --paper: #ead6be; --edge: #b3946d; }
+.tile:hover { translate: 0 -1px; filter: brightness(1.05); box-shadow: 0 5px 12px rgba(30,14,4,.22); }
+.tile[data-active="true"] { border-color: #8a3f18; box-shadow: 0 0 0 1px #8a3f18, inset 4px 0 0 #8a3f18; }
+[data-theme="autumn"] .tile[data-active="true"] { box-shadow: 0 0 0 2px hsl(var(--primary)), inset 4px 0 0 #8a3f18; }
+.tile-name { width: 100%; text-align: left; font-weight: 700; line-height: 1.25; outline: none; } .tile-name::after { content: ''; position: absolute; inset: 0; border-radius: 9px; }
+.tile-name:focus-visible::after { outline: 2px solid hsl(var(--primary)); outline-offset: 2px; }
+.tile-name span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+.tile-input { width: 100%; padding: 2px 4px; font-weight: 700; color: var(--ink); background: rgba(255,255,255,.75); border: 1px solid #8a3f18; border-radius: 5px; outline: none; }
+.tile-foot { display: flex; align-items: center; justify-content: space-between; height: 18px; margin-top: 4px; } .tile-date { font-size: 9.5px; font-weight: 600; white-space: nowrap; color: #5b3d28; }
+.tile-tools { position: relative; z-index: 1; display: flex; opacity: 0; transition: opacity .15s ease; } .tile:hover .tile-tools, .tile:focus-within .tile-tools, .tile[data-active="true"] .tile-tools { opacity: 1; }
+.tile-tools button { display: flex; padding: 3px; border-radius: 5px; color: #5b3d28; } .tile-tools button:hover { background: rgba(60,28,8,.16); color: #2f180c; }
+.tile-mini { align-items: center; justify-content: center; width: 34px; min-height: 34px; padding: 0; font-weight: 700; }
+/* Rows that open under the note toolbar: colours, highlights, emojis, picture size. */
+.note-tray { display: flex; flex-shrink: 0; flex-wrap: wrap; align-items: center; gap: 5px; max-height: 176px; overflow-y: auto; padding: 7px 12px; border-bottom: 1px solid hsl(var(--border)); background: hsl(var(--card)); }
+.note-swatch { display: inline-flex; align-items: center; justify-content: center; width: 27px; height: 27px; font-weight: 800; border: 1px solid hsl(var(--border)); border-radius: 8px; transition: translate .15s ease, border-color .15s ease; } .note-swatch:hover { translate: 0 -1px; border-color: hsl(var(--primary)); }
+.note-mix { position: relative; background: conic-gradient(#e88,#ec8,#ce8,#8dc,#8be,#b9e,#e88); cursor: pointer; } .note-mix input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.note-plain { height: 27px; padding: 0 10px; font-weight: 600; border: 1px solid hsl(var(--border)); border-radius: 8px; } .note-plain:hover { border-color: hsl(var(--primary)); }
+.note-emoji { width: 33px; height: 31px; line-height: 1; border-radius: 8px; transition: scale .15s ease; } .note-emoji:hover { scale: 1.2; background: hsl(var(--primary) / .12); }
+/* The soft glow on every click. */
+.click-glow { --glow: hsl(var(--primary)); position: absolute; width: 0; height: 0; } [data-theme="autumn-light"] .click-glow { --glow: #c8642a; }
+.click-glow::before { content: ''; position: absolute; inset: -22px; border-radius: 50%; border: 1.5px solid var(--glow); background: radial-gradient(circle, color-mix(in srgb, var(--glow) 50%, transparent), transparent 68%); animation: glow-ring .7s cubic-bezier(.2,.7,.3,1) both; }
+.click-glow i { position: absolute; width: 0; height: 0; } .click-glow i::after { content: ''; position: absolute; left: -2px; top: -2px; width: 5px; height: 8px; border-radius: 60% 60% 50% 50%; background: var(--glow); animation: glow-petal .72s cubic-bezier(.2,.7,.3,1) both; }
+@keyframes glow-ring { from { scale: .15; opacity: 1; } 45% { opacity: .75; } to { scale: 1; opacity: 0; } } @keyframes glow-petal { from { translate: 0 -5px; opacity: 1; } 55% { opacity: .9; } to { translate: 0 -25px; opacity: 0; scale: .4; } }
+@media (prefers-reduced-motion: no-preference) { .pyde-shell :is(button, a):not(.fixed):active { scale: .97; } }
 .grain::after { content: ''; position: fixed; inset: 0; pointer-events: none; opacity: .028; background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.65'/%3E%3C/svg%3E"); z-index: 20; }
 .studio-title { font-family: var(--app-font-display); letter-spacing: -.045em; } .code-text { font-family: var(--app-font-mono); }
 .surface { border: 1px solid hsl(var(--card-border)); background: hsl(var(--card) / .93); box-shadow: var(--shadow); }

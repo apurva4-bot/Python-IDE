@@ -15,6 +15,7 @@ const pg = new EmbeddedPostgres({
   password: "postgres",
   port,
   persistent: true,
+  initdbFlags: ["--encoding=UTF8", "--locale=C"], // Windows would otherwise pick a set without emojis
 });
 
 const fresh = !existsSync(path.join(databaseDir, "PG_VERSION"));

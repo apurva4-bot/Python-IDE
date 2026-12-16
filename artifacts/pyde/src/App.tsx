@@ -22,6 +22,8 @@ import {
 } from '@workspace/api-client-react';
 import type { CodeFile, LintIssue, PackageInfo, Project, Snippet } from '@workspace/api-client-react';
 import { ErrorBoundary } from '@/components/error-boundary';
+import { ClickGlow } from '@/components/click-glow';
+import { Tile, tintOf } from '@/components/tile';
 import { PythonEditor } from '@/components/python-editor';
 import { VisualOutput } from '@/components/visual-output';
 import { runInBrowser, stopInBrowser, STOPPED, type RunResult } from '@/lib/python-runner';
@@ -155,6 +157,7 @@ function AppShell({ children }: { children: ReactNode }) {
       <main key={user?.id ?? 'guest'} className="min-w-0 flex-1">{children}</main>
     </div>
     <AccountDialog />
+    <ClickGlow />
   </div>;
 }
 
@@ -206,12 +209,27 @@ function Workspace() {
   const deleteProject = useDeleteProject();
   const createFile = useCreateFile();
   const updateFile = useUpdateFile();
+  const renameFile = useUpdateFile();
+  const [renamingFile, setRenamingFile] = useState('');
   const deleteFile = useDeleteFile();
   const execute = useExecutePython();
   const stopExecution = useStopPythonExecution();
   const format = useFormatPython();
   const lint = useLintPython();
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const unsaved = useRef<{ id: string; content: string } | null>(null);
+  const changeCachedFile = (id: string, next: Partial<CodeFile>) => qc.setQueriesData<CodeFile[]>({ queryKey: getListFilesQueryKey() }, old => old?.map(f => f.id === id ? { ...f, ...next } : f));
+  // Runs after a pause in typing, and straight away when leaving the file.
+  const saveNow = () => {
+    if (saveTimer.current) clearTimeout(saveTimer.current);
+    saveTimer.current = null;
+    const waiting = unsaved.current;
+    unsaved.current = null;
+    if (!waiting) return;
+    changeCachedFile(waiting.id, { content: waiting.content, updatedAt: new Date().toISOString() });
+    updateFile.mutateAsync({ id: waiting.id, data: { content: waiting.content } }).catch(() => setNotice('Your last change was not saved. Check your connection, then type again.'));
+  };
+  useEffect(() => () => saveNow(), []);
   const snippetApplied = useRef('');
   useEffect(() => {
     const pendingSnippet = sessionStorage.getItem('pyde:snippet-code');
@@ -225,12 +243,43 @@ function Workspace() {
   const saveCode = (next: string) => {
     setCode(next);
     if (file) {
+      if (unsaved.current && unsaved.current.id !== file.id) saveNow();
+      unsaved.current = { id: file.id, content: next };
       if (saveTimer.current) clearTimeout(saveTimer.current);
-      saveTimer.current = setTimeout(() => updateFile.mutate({ id: file.id, data: { content: next } }, { onSuccess: () => { qc.invalidateQueries({ queryKey: getListFilesQueryKey({ projectId }) }); } }), 650);
+      saveTimer.current = setTimeout(saveNow, 650);
     }
   };
   const addProject = () => { if (!projectName.trim()) return; createProject.mutate({ data: { name: projectName.trim() } }, { onSuccess: p => { setProjectName(''); setNewProjectOpen(false); setProjectId(p.id); qc.invalidateQueries({ queryKey: getListProjectsQueryKey() }); } }); };
-  const addFile = () => { const name = `untitled_${files.length + 1}.py`; createFile.mutate({ data: { projectId: projectId || null, name, content: starterCode } }, { onSuccess: f => { setFileId(f.id); initialized.current = f.id; setCode(f.content); qc.invalidateQueries({ queryKey: getListFilesQueryKey({ projectId: projectId || undefined }) }); } }); };
+  const openFile = (id: string) => { saveNow(); setFileId(id); initialized.current = ''; };
+  const addFile = () => {
+    if (createFile.isPending) return;
+    let number = files.length + 1;
+    while (files.some(f => f.name === `untitled_${number}.py`)) number++;
+    createFile.mutate({ data: { projectId: projectId || null, name: `untitled_${number}.py`, content: starterCode } }, {
+      onSuccess: f => {
+        qc.setQueryData<CodeFile[]>(getListFilesQueryKey({ projectId: projectId || undefined }), old => [...(old ?? []), f]);
+        openFile(f.id);
+        setFileRailCollapsed(false);
+        setRenamingFile(f.id);
+      },
+      onError: () => setNotice('The file could not be added. Try again in a moment.'),
+    });
+  };
+  const nameFile = (id: string, typed: string) => {
+    // The box keeps ".py" while the first part is typed over, so "data.csv" arrives as "data.csv.py".
+    const trimmed = typed.replace(/(\.(py|csv|tsv|txt|md|json|ya?ml|toml|ini|html|css|js))\.py$/i, '$1');
+    const name = /\.[a-z0-9]+$/i.test(trimmed) ? trimmed : `${trimmed}.py`;
+    if (/[\\/]/.test(name)) { setNotice('A file name cannot contain / or \\.'); return; }
+    if (files.some(f => f.id !== id && f.name.toLowerCase() === name.toLowerCase())) { setNotice(`There is already a file called ${name}.`); return; }
+    const before = files.find(f => f.id === id)?.name;
+    changeCachedFile(id, { name });
+    renameFile.mutateAsync({ id, data: { name } }).catch(() => { changeCachedFile(id, { name: before }); setNotice('The file could not be renamed. Try again in a moment.'); });
+  };
+  const removeFile = (id: string) => {
+    if (!confirm(`Delete ${files.find(f => f.id === id)?.name ?? 'this file'}?`)) return;
+    if (unsaved.current?.id === id) unsaved.current = null;
+    deleteFile.mutate({ id }, { onSuccess: () => { qc.invalidateQueries({ queryKey: getListFilesQueryKey() }); if (id === fileId) setFileId(''); } });
+  };
   const runCode = async () => {
     if (running) return;
     setPanel('output');
@@ -290,15 +339,15 @@ function Workspace() {
     <div className="mb-5 flex flex-wrap items-end justify-between gap-4 fade-up">
       <div><div className="mb-1 flex items-center gap-2 text-xs text-[hsl(var(--muted-foreground))]"><span className="h-1.5 w-1.5 rounded-full bg-[hsl(var(--accent))]" /> your coding studio</div><h1 className="studio-title text-3xl font-bold md:text-4xl">Make something <span className="text-[hsl(var(--primary))]">useful.</span></h1></div>
       <div className="flex items-center gap-2">
-        <select data-testid="select-project" value={projectId} onChange={e => { setProjectId(e.target.value); setFileId(''); initialized.current = ''; }} className="button-soft max-w-[190px] rounded-xl px-3 py-2 text-sm text-[hsl(var(--foreground))] outline-none"><option value="" className="bg-[color:var(--pd-bg-3a241b,#3a241b)]">Scratch files</option>{projects.map(p => <option key={p.id} value={p.id} className="bg-[color:var(--pd-bg-3a241b,#3a241b)]">{p.name}</option>)}</select>
+        <select data-testid="select-project" value={projectId} onChange={e => { saveNow(); setProjectId(e.target.value); setFileId(''); initialized.current = ''; }} className="button-soft max-w-[190px] rounded-xl px-3 py-2 text-sm text-[hsl(var(--foreground))] outline-none"><option value="" className="bg-[color:var(--pd-bg-3a241b,#3a241b)]">Scratch files</option>{projects.map(p => <option key={p.id} value={p.id} className="bg-[color:var(--pd-bg-3a241b,#3a241b)]">{p.name}</option>)}</select>
         <button data-testid="button-new-project" onClick={() => setNewProjectOpen(true)} className="button-primary flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-bold"><Plus size={16} /> <span className="hidden sm:inline">Project</span></button>
       </div>
     </div>
     {newProjectOpen && <div className="surface mb-4 flex max-w-xl items-center gap-2 rounded-xl p-3 fade-up"><input autoFocus data-testid="input-project-name" value={projectName} onChange={e => setProjectName(e.target.value)} onKeyDown={e => e.key === 'Enter' && addProject()} placeholder="Name your next project" className="min-w-0 flex-1 bg-transparent px-2 text-sm outline-none placeholder:text-[hsl(var(--muted-foreground))]" /><button data-testid="button-create-project" onClick={addProject} className="button-primary rounded-lg px-3 py-2 text-xs font-bold">{createProject.isPending ? 'Creating…' : 'Create'}</button><IconButton label="Cancel new project" onClick={() => setNewProjectOpen(false)} className="text-[hsl(var(--muted-foreground))]"><X size={15} /></IconButton></div>}
-    {!project && !files.length ? <EmptyProjects onCreate={() => setNewProjectOpen(true)} /> : <div className={`grid min-h-0 flex-1 gap-4 transition-[grid-template-columns] duration-200 xl:grid-rows-[minmax(0,1fr)] ${fileRailCollapsed ? 'xl:grid-cols-[56px_minmax(0,1fr)_275px]' : 'xl:grid-cols-[190px_minmax(0,1fr)_275px]'}`}>
-      <FileRail project={project} files={files} activeId={fileId} collapsed={fileRailCollapsed} onToggleCollapse={() => setFileRailCollapsed(value => !value)} onSelect={id => { setFileId(id); initialized.current = ''; }} onAdd={addFile} onDelete={id => { if (confirm('Delete this file?')) deleteFile.mutate({ id }, { onSuccess: () => { qc.invalidateQueries({ queryKey: getListFilesQueryKey({ projectId }) }); setFileId(''); } }); }} loading={filesQ.isLoading} onDeleteProject={() => { if (!projectId) return; if (confirm(`Delete ${project?.name ?? 'this project'}?`)) deleteProject.mutate({ id: projectId }, { onSuccess: () => { setProjectId(''); qc.invalidateQueries({ queryKey: getListProjectsQueryKey() }); } }); }} />
+    {!project && !files.length ? <EmptyProjects onCreate={() => setNewProjectOpen(true)} /> : <div className={`grid min-h-0 flex-1 gap-4 transition-[grid-template-columns] duration-200 xl:grid-rows-[minmax(0,1fr)] ${fileRailCollapsed ? 'min-[56rem]:grid-cols-[60px_minmax(0,1fr)] xl:grid-cols-[60px_minmax(0,1fr)_275px]' : 'min-[56rem]:grid-cols-[215px_minmax(0,1fr)] xl:grid-cols-[215px_minmax(0,1fr)_275px]'}`}>
+      <FileRail project={project} files={files} activeId={fileId} collapsed={fileRailCollapsed} onToggleCollapse={() => setFileRailCollapsed(value => !value)} renamingId={renamingFile} onRenaming={setRenamingFile} onSelect={id => { if (id !== fileId) openFile(id); }} onAdd={addFile} onRename={nameFile} onDelete={removeFile} loading={filesQ.isLoading} onDeleteProject={() => { if (!projectId) return; if (confirm(`Delete ${project?.name ?? 'this project'}?`)) deleteProject.mutate({ id: projectId }, { onSuccess: () => { setProjectId(''); qc.invalidateQueries({ queryKey: getListProjectsQueryKey() }); } }); }} />
       <div className="panel-scroll flex min-h-0 min-w-0 flex-col gap-4 rounded-2xl"><div className="surface flex h-[70dvh] min-h-[400px] min-w-0 shrink-0 flex-col overflow-hidden rounded-2xl fade-up xl:h-full xl:min-h-0">
-         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[hsl(var(--border))] bg-[color:var(--pd-overlay,#fff)]/[.018] px-3 py-2.5"><div className="flex items-center gap-3 text-xs"><FileCode2 size={15} className="text-[hsl(var(--primary))]" /><span data-testid="text-active-file" className="code-text">{file?.name ?? 'no_file.py'}</span>{file && <span className="rounded-md bg-[hsl(var(--accent))]/10 px-1.5 py-0.5 text-[10px] text-[hsl(var(--accent))]">python</span>}</div><div className="flex items-center gap-1"><span data-testid="status-save" className="mr-2 hidden items-center gap-1 text-[10px] text-[hsl(var(--muted-foreground))] sm:flex">{updateFile.isPending ? <LoaderCircle size={11} className="animate-spin" /> : <Check size={11} className="text-[hsl(var(--accent))]" />} {updateFile.isPending ? 'saving' : 'saved'}</span><IconButton label="Format code" onClick={formatCode} disabled={!file || format.isPending} className="text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--primary))]"><WandSparkles size={15} /></IconButton><IconButton label="Open Assistant" onClick={() => setAssistantOpen(open => !open)} className="button-soft flex items-center gap-1.5 px-2.5 text-[hsl(var(--primary))]"><MessageSquareText size={15} /><span className="hidden text-xs font-bold sm:inline">Assistant</span></IconButton><IconButton label={sound ? 'Turn cat sounds off' : 'Turn cat sounds on'} onClick={toggleSound} className="text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--primary))]">{sound ? <Volume2 size={15} /> : <VolumeX size={15} />}</IconButton>{running ? <IconButton label="Stop Python" onClick={stopCode} className="button-primary px-3"><Square size={13} fill="currentColor" /><span className="ml-1 hidden text-xs font-bold sm:inline">Stop</span></IconButton> : <IconButton label="Run Python" onClick={runCode} disabled={!file} className="button-primary px-3"><Play size={15} fill="currentColor" /><span className="ml-1 hidden text-xs font-bold sm:inline">Run</span></IconButton>}</div></div>
+         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[hsl(var(--border))] bg-[color:var(--pd-overlay,#fff)]/[.018] px-3 py-2.5"><div className="flex items-center gap-3 text-xs"><FileCode2 size={15} className="text-[hsl(var(--primary))]" /><span data-testid="text-active-file" className="code-text">{file?.name ?? 'no_file.py'}</span>{file?.name.endsWith('.py') && <span className="rounded-md bg-[hsl(var(--accent))]/10 px-1.5 py-0.5 text-[10px] text-[hsl(var(--accent))]">python</span>}</div><div className="flex items-center gap-1"><span data-testid="status-save" className="mr-2 hidden items-center gap-1 text-[10px] text-[hsl(var(--muted-foreground))] sm:flex">{updateFile.isPending ? <LoaderCircle size={11} className="animate-spin" /> : <Check size={11} className="text-[hsl(var(--accent))]" />} {updateFile.isPending ? 'saving' : 'saved'}</span><IconButton label="Format code" onClick={formatCode} disabled={!file || format.isPending} className="text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--primary))]"><WandSparkles size={15} /></IconButton><IconButton label="Open Assistant" onClick={() => setAssistantOpen(open => !open)} className="button-soft flex items-center gap-1.5 px-2.5 text-[hsl(var(--primary))]"><MessageSquareText size={15} /><span className="hidden text-xs font-bold sm:inline">Assistant</span></IconButton><IconButton label={sound ? 'Turn cat sounds off' : 'Turn cat sounds on'} onClick={toggleSound} className="text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--primary))]">{sound ? <Volume2 size={15} /> : <VolumeX size={15} />}</IconButton>{running ? <IconButton label="Stop Python" onClick={stopCode} className="button-primary px-3"><Square size={13} fill="currentColor" /><span className="ml-1 hidden text-xs font-bold sm:inline">Stop</span></IconButton> : <IconButton label="Run Python" onClick={runCode} disabled={!file} className="button-primary px-3"><Play size={15} fill="currentColor" /><span className="ml-1 hidden text-xs font-bold sm:inline">Run</span></IconButton>}</div></div>
          <div className="mobile-scroll min-h-0 flex-1 overflow-x-auto overflow-y-hidden scrollbar-thin"><PythonEditor value={code} onChange={saveCode} placeholder="Python code editor" /></div>
       </div>{result && <VisualOutput result={result} running={running} />}</div>
       <Inspector panel={panel} setPanel={setPanel} result={result} issues={issues} stdin={stdin} setStdin={setStdin} lintCode={lintCode} runStatus={running ? runStatus : ''} runPlace={runPlace} setRunPlace={setRunPlace} dataFiles={dataFiles} setDataFiles={setDataFiles} />
@@ -308,15 +357,19 @@ function Workspace() {
   </div>;
 }
 
-function FileRail({ project, files, activeId, collapsed, onToggleCollapse, onSelect, onAdd, onDelete, onDeleteProject, loading }: { project: Project | undefined; files: CodeFile[]; activeId: string; collapsed: boolean; onToggleCollapse: () => void; onSelect: (id: string) => void; onAdd: () => void; onDelete: (id: string) => void; onDeleteProject: () => void; loading: boolean }) {
-  return <div className={`surface flex min-h-0 flex-col rounded-2xl p-3 fade-up ${collapsed ? 'items-center' : ''}`}>
-    <div className={`mb-4 flex items-center ${collapsed ? 'justify-center' : 'justify-between'} px-1`}>
-      {collapsed ? <IconButton label="Expand file sidebar" onClick={onToggleCollapse} className="p-1.5 text-[hsl(var(--primary))] hover:bg-[color:var(--pd-overlay,#fff)]/[.06]"><ChevronRight size={16} /></IconButton> : <><div className="flex min-w-0 items-center gap-2"><FolderOpen size={15} className="text-[hsl(var(--primary))]" /><span className="truncate text-xs font-bold">{project?.name ?? 'Scratch'}</span></div><div className="flex items-center gap-0.5"><IconButton label="Collapse file sidebar" onClick={onToggleCollapse} className="hidden p-1.5 text-[hsl(var(--muted-foreground))] hover:bg-[color:var(--pd-overlay,#fff)]/[.06] xl:inline-flex"><ChevronDown size={15} /></IconButton><IconButton label="Add file" onClick={onAdd} className="p-1.5 text-[hsl(var(--primary))] hover:bg-[color:var(--pd-overlay,#fff)]/[.06]"><FilePlus2 size={15} /></IconButton></div></>}
+function FileRail({ project, files, activeId, collapsed, renamingId, onRenaming, onToggleCollapse, onSelect, onAdd, onRename, onDelete, onDeleteProject, loading }: { renamingId: string; onRenaming: (id: string) => void; onRename: (id: string, name: string) => void; project: Project | undefined; files: CodeFile[]; activeId: string; collapsed: boolean; onToggleCollapse: () => void; onSelect: (id: string) => void; onAdd: () => void; onDelete: (id: string) => void; onDeleteProject: () => void; loading: boolean }) {
+  const sorted = [...files].sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+  return <div className={`surface flex min-h-0 flex-col rounded-2xl p-3 fade-up min-[56rem]:h-[70dvh] min-[56rem]:min-h-[400px] xl:h-auto xl:min-h-0 ${collapsed ? 'items-center' : ''}`}>
+    <div className={`mb-2 flex shrink-0 items-center ${collapsed ? 'justify-center' : 'justify-between'} px-1`}>
+      {collapsed ? <IconButton label="Expand file sidebar" onClick={onToggleCollapse} className="p-1.5 text-[hsl(var(--primary))] hover:bg-[color:var(--pd-overlay,#fff)]/[.06]"><ChevronRight size={16} /></IconButton> : <><div className="flex min-w-0 items-center gap-2"><FolderOpen size={15} className="text-[hsl(var(--primary))]" /><span className="truncate text-xs font-bold">{project?.name ?? 'Scratch'}</span></div><div className="flex items-center gap-0.5"><IconButton label="Collapse file sidebar" onClick={onToggleCollapse} className="hidden p-1.5 text-[hsl(var(--muted-foreground))] hover:bg-[color:var(--pd-overlay,#fff)]/[.06] min-[56rem]:inline-flex"><ChevronDown size={15} /></IconButton><IconButton label="Add file" onClick={onAdd} className="p-1.5 text-[hsl(var(--primary))] hover:bg-[color:var(--pd-overlay,#fff)]/[.06]"><FilePlus2 size={15} /></IconButton></div></>}
     </div>
-    {!collapsed && <div className="mb-2 px-1 text-[10px] uppercase tracking-[.14em] text-[hsl(var(--muted-foreground))]">Files</div>}
-    <div data-testid="list-files" className={`panel-scroll max-h-[260px] w-full space-y-1 xl:max-h-none ${collapsed ? 'flex flex-col items-center' : ''}`}>{loading ? [1, 2].map(i => <div key={i} className="h-8 w-full animate-pulse rounded-lg bg-[color:var(--pd-overlay,#fff)]/[.05]" />) : files.map(f => <div key={f.id} className={`group flex items-center gap-2 rounded-lg px-2 py-2 text-xs transition ${f.id === activeId ? 'bg-[hsl(var(--primary))]/10 text-[hsl(var(--primary))]' : 'text-[hsl(var(--muted-foreground))] hover:bg-[color:var(--pd-overlay,#fff)]/[.04]'}`}><button data-testid={`button-select-file-${f.id}`} title={collapsed ? f.name : undefined} onClick={() => onSelect(f.id)} className={`flex min-w-0 items-center gap-2 text-left ${collapsed ? 'justify-center' : 'flex-1'}`}><FileCode2 size={14} /><span className={collapsed ? 'sr-only' : 'truncate'}>{f.name}</span></button>{!collapsed && <IconButton label={`Delete file ${f.name}`} onClick={() => onDelete(f.id)} className="p-1 opacity-0 group-hover:opacity-100 hover:text-[hsl(var(--destructive))]"><Trash2 size={12} /></IconButton>}</div>)}</div>
+    <div data-testid="list-files" className={`panel-scroll scrollbar-thin max-h-[230px] w-full min-[56rem]:max-h-none ${collapsed ? 'flex flex-wrap content-start justify-center gap-2 py-1' : 'tile-grid'}`}>{loading ? [1, 2].map(i => <div key={i} className="h-[66px] w-full animate-pulse rounded-lg bg-[color:var(--pd-overlay,#fff)]/[.05]" />)
+      : sorted.map(f => collapsed
+        ? <button key={f.id} type="button" data-testid={`button-select-file-${f.id}`} title={f.name} aria-label={f.name} data-active={f.id === activeId} onClick={() => onSelect(f.id)} style={{ fontSize: 11 }} className={`tile tile-mini code-text ${tintOf(f.id)}`}>{f.name.slice(0, 2)}</button>
+        : <Tile key={f.id} name={f.name} date={f.updatedAt} active={f.id === activeId} tint={tintOf(f.id)} testId={`button-select-file-${f.id}`} renaming={renamingId === f.id}
+          onRenaming={on => onRenaming(on ? f.id : '')} onSelect={() => onSelect(f.id)} onRename={name => onRename(f.id, name)} onDelete={() => onDelete(f.id)} />)}</div>
     {!collapsed && !loading && !files.length && <div className="rounded-xl border border-dashed border-[hsl(var(--border))] p-3 text-center text-[11px] leading-relaxed text-[hsl(var(--muted-foreground))]">This project is a blank page.<button data-testid="button-create-first-file" onClick={onAdd} className="mt-2 block w-full text-[hsl(var(--primary))]">Add a Python file</button></div>}
-    {!collapsed && project && <button data-testid="button-delete-project" onClick={onDeleteProject} className="mt-auto flex shrink-0 items-center gap-2 rounded-lg px-2 py-2 text-[11px] text-[hsl(var(--muted-foreground))] hover:bg-[hsl(var(--destructive))]/10 hover:text-[hsl(var(--destructive))]"><Trash2 size={13} /> Delete project</button>}
+    {!collapsed && project && <button data-testid="button-delete-project" onClick={onDeleteProject} style={{ fontSize: 12 }} className="mt-auto flex shrink-0 items-center gap-2 rounded-lg px-2 py-2 text-[11px] text-[hsl(var(--muted-foreground))] hover:bg-[hsl(var(--destructive))]/10 hover:text-[hsl(var(--destructive))]"><Trash2 size={13} /> Delete project</button>}
   </div>;
 }
 
@@ -335,7 +388,7 @@ function Inspector({ panel, setPanel, result, issues, stdin, setStdin, lintCode,
   };
   const panels = [{ id: 'output', label: 'Output', icon: SquareTerminal }, { id: 'problems', label: 'Problems', icon: AlertCircle }, { id: 'terminal', label: 'Input', icon: List }, { id: 'packages', label: 'Packages', icon: Package }];
   const packages = packagesQ.data ?? [];
-  return <div className="surface flex min-h-[300px] flex-col overflow-hidden rounded-2xl xl:min-h-0 fade-up"><div className="flex shrink-0 overflow-x-auto border-b border-[hsl(var(--border))]">{panels.map(({ id, label, icon: Icon }) => <button data-testid={`button-panel-${id}`} key={id} onClick={() => setPanel(id as 'output')} className={`flex items-center flex-1 justify-center gap-1 whitespace-nowrap border-b-2 px-1 py-3 text-[11px] transition ${panel === id ? 'border-[hsl(var(--primary))] text-[hsl(var(--primary))]' : 'border-transparent text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--foreground))]'}`}><Icon size={12} className="shrink-0" /><span className="text-[11px]">{label}</span>{id === 'problems' && issues.length > 0 && <span className="rounded-full bg-[hsl(var(--destructive))]/15 px-1.5 text-[9px]">{issues.length}</span>}</button>)}</div><div data-testid="inspector-content" className="panel-scroll min-h-0 flex-1 p-4">
+  return <div className="surface flex min-h-[300px] flex-col overflow-hidden rounded-2xl min-[56rem]:col-span-2 xl:col-span-1 xl:min-h-0 fade-up"><div className="flex shrink-0 overflow-x-auto border-b border-[hsl(var(--border))]">{panels.map(({ id, label, icon: Icon }) => <button data-testid={`button-panel-${id}`} key={id} onClick={() => setPanel(id as 'output')} className={`flex items-center flex-1 justify-center gap-1 whitespace-nowrap border-b-2 px-1 py-3 text-[11px] transition ${panel === id ? 'border-[hsl(var(--primary))] text-[hsl(var(--primary))]' : 'border-transparent text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--foreground))]'}`}><Icon size={12} className="shrink-0" /><span className="text-[11px]">{label}</span>{id === 'problems' && issues.length > 0 && <span className="rounded-full bg-[hsl(var(--destructive))]/15 px-1.5 text-[9px]">{issues.length}</span>}</button>)}</div><div data-testid="inspector-content" className="panel-scroll min-h-0 flex-1 p-4">
     {panel === 'output' && <div className="h-full"><div className="mb-3 flex items-center justify-between"><span className="text-xs font-bold">Run output</span>{runStatus ? <span data-testid="status-running" className="flex min-w-0 items-center gap-1.5 text-[10px] text-[hsl(var(--primary))]"><LoaderCircle size={11} className="shrink-0 animate-spin" />{runStatus}</span> : result && <span data-testid="status-exit-code" className={`code-text text-[10px] ${result.exitCode === 0 ? 'text-[hsl(var(--accent))]' : 'text-[hsl(var(--destructive))]'}`}>{result.exitCode === 0 ? 'finished cleanly' : result.exitCode === STOPPED ? 'stopped' : `exit ${result.exitCode}`}</span>}</div>{result ? <><pre data-testid="text-stdout" className="code-text min-h-[150px] whitespace-pre-wrap break-words rounded-xl bg-[color:var(--pd-bg-17101e,#17101e)] p-3 text-[13px] font-medium leading-relaxed text-[color:var(--pd-text-d7d0c5,#d7d0c5)]">{result.stdout || (result.stderr && !runStatus) ? result.stdout : <span className="text-[hsl(var(--muted-foreground))]">{runStatus ? '…' : 'No printed output'}</span>}{result.stderr && <span className="text-[hsl(var(--destructive))]">{`${result.stdout ? '\n' : ''}${result.stderr}`}</span>}</pre>{result.images.length + result.pages.length > 0 && <p className="mt-2 text-[11px] text-[hsl(var(--primary))]">Charts and tables are under the editor.</p>}<div className="mt-3 flex gap-3 text-[10px] text-[hsl(var(--muted-foreground))]"><span>{result.durationMs}ms</span><span>{result.interpreter}</span></div></> : <div className="flex min-h-[220px] flex-col items-center justify-center text-center"><div className="mb-3 rounded-2xl bg-[hsl(var(--primary))]/10 p-3 text-[hsl(var(--primary))]"><Play size={18} /></div><p className="text-xs text-[hsl(var(--muted-foreground))]">Run your file to see what it says.</p><p className="mt-1 text-[10px] text-[hsl(var(--muted-foreground))]/70">Output will appear here</p></div>}</div>}
     {panel === 'problems' && <div><div className="mb-3 flex items-center justify-between"><span className="text-xs font-bold">Lint problems</span><button data-testid="button-lint-code" onClick={lintCode} className="text-[10px] text-[hsl(var(--primary))]">Scan file</button></div>{issues.length ? issues.map((issue, i) => <div data-testid={`row-lint-issue-${i}`} key={i} className="mb-2 rounded-xl border border-[hsl(var(--border))] bg-[color:var(--pd-overlay,#fff)]/[.02] p-3"><div className="flex items-center justify-between text-[10px]"><span className={issue.severity === 'error' ? 'text-[hsl(var(--destructive))]' : 'text-[hsl(var(--primary))]'}>{issue.severity}</span><span className="code-text text-[hsl(var(--muted-foreground))]">line {issue.line}:{issue.column}</span></div><p className="mt-1 text-xs">{issue.message}</p></div>) : <div className="flex min-h-[220px] flex-col items-center justify-center text-center text-xs text-[hsl(var(--muted-foreground))]"><Check className="mb-3 text-[hsl(var(--accent))]" size={21} /><span>No findings yet.</span><span className="mt-1 text-[10px]">Scan when you are ready.</span></div>}</div>}
     {panel === 'terminal' && <div><div className="mb-3 flex items-center gap-2 text-xs font-bold"><SquareTerminal size={14} className="text-[hsl(var(--accent))]" /> stdin</div><p className="mb-3 text-[11px] leading-relaxed text-[hsl(var(--muted-foreground))]">Optional input passed to your Python process on the next run.</p><textarea data-testid="textarea-stdin" value={stdin} onChange={e => setStdin(e.target.value)} placeholder="Type input here…" className="code-text h-36 w-full resize-none rounded-xl border border-[hsl(var(--border))] bg-[color:var(--pd-bg-17101e,#17101e)] p-3 text-xs outline-none focus:border-[hsl(var(--primary))]" />

@@ -17,7 +17,7 @@ I wanted one place to practise Python and machine learning without jumping betwe
 - An editor with syntax colours, line numbers, code folding and search/replace
 - Output appears while the code is still running, and a Stop button ends endless loops
 - Input for `input()`, formatting with **black** and checking with **pyflakes**
-- Files sorted into projects, saved automatically
+- Files sorted into projects, saved automatically. Each one is a small coloured box you can rename
 
 **Charts and machine learning**
 
@@ -28,7 +28,7 @@ I wanted one place to practise Python and machine learning without jumping betwe
 **Everything else**
 
 - An Assistant that can see your open file and last output, so you can ask why something broke. It runs on free AI services
-- Notes with headings, checklists, code blocks, links and attached files
+- Notes with headings, numbered lists, checklists, colours, emojis, pictures, code blocks and attached files. Common typos are fixed as you type, and you can turn that off
 - A snippets page for code you keep reusing
 - Accounts, so your projects and notes stay private, with cat profile pictures to pick from
 - A meow when a run works and a hiss when it doesn't. The speaker button turns that off

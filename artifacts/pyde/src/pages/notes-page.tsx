@@ -1,14 +1,18 @@
+import type React from 'react';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useCanAttachFiles } from '@/lib/auth';
 import { authHeaders } from '@/lib/account';
 import { apiOrigin } from '@/lib/api-origin';
+import { Tile } from '@/components/tile';
+import { highlightColors, noteInkCss, safeHref, sanitizeHtml, shrinkImage, textColors, toEditorHtml } from '@/lib/note-html';
+import { blockAt, correctTyping, emojis, takeShortcut } from '@/lib/note-typing';
 import { useQueryClient } from '@tanstack/react-query';
 import { Link } from 'wouter';
 import {
   AlertCircle, ArrowUpRight, Bold, Check, CheckSquare, ChevronDown, ChevronRight, Clock3,
   Code2, Download, Eye, File, FileImage, FilePlus2, FileText,
-  Headphones, Italic, Link2, List, ListOrdered, LoaderCircle,
-  Palette, Plus, Search, Strikethrough, Trash2, Underline, X,
+  Headphones, Highlighter, ImagePlus, Italic, Link2, List, ListOrdered, LoaderCircle,
+  Palette, Plus, Search, Smile, SpellCheck, Strikethrough, Trash2, Underline, X,
 } from 'lucide-react';
 import {
   getListNoteAttachmentsQueryKey, getListNoteItemsQueryKey, useCreateNoteAttachment,
@@ -17,76 +21,9 @@ import {
 } from '@workspace/api-client-react';
 import type { NoteAttachment, NoteItem } from '@workspace/api-client-react';
 
-const allowedTags = new Set([
-  'P', 'BR', 'STRONG', 'B', 'EM', 'I', 'U', 'S', 'STRIKE', 'DEL', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6',
-  'UL', 'OL', 'LI', 'PRE', 'CODE', 'BLOCKQUOTE', 'A', 'INPUT', 'SPAN',
-]);
-
-const blockTags = 'p,h1,h2,h3,h4,h5,h6,ul,ol,pre,blockquote';
 const textStyles = [['p', 'Normal text'], ['h1', 'Heading 1'], ['h2', 'Heading 2'], ['h3', 'Heading 3'], ['h4', 'Heading 4'], ['h5', 'Heading 5'], ['h6', 'Heading 6']];
-
-function safeHref(value: string): string | null {
-  try {
-    const url = new URL(value);
-    return url.protocol === 'http:' || url.protocol === 'https:' ? url.href : null;
-  } catch {
-    return null;
-  }
-}
-
-function sanitizeHtml(html: string): string {
-  if (typeof DOMParser === 'undefined') return html.replace(/<[^>]*>/g, '');
-  const document = new DOMParser().parseFromString(html, 'text/html');
-  const cleanNode = (node: Node) => {
-    [...node.childNodes].forEach(child => {
-      if (child.nodeType === Node.ELEMENT_NODE) {
-        const element = child as HTMLElement;
-        if (!allowedTags.has(element.tagName)) {
-          if (['SCRIPT', 'STYLE', 'IFRAME', 'OBJECT', 'SVG', 'MATH'].includes(element.tagName)) {
-            element.remove();
-          } else {
-            cleanNode(element);
-            // Browsers put typed or pasted lines in <div>s. Keep each line as a paragraph so they don't run together.
-            if (element.tagName === 'DIV' && !element.querySelector(blockTags)) {
-              const paragraph = document.createElement('p');
-              paragraph.append(...element.childNodes);
-              element.replaceWith(paragraph);
-            } else element.replaceWith(...Array.from(element.childNodes));
-          }
-          return;
-        }
-        [...element.attributes].forEach(attribute => {
-          const name = attribute.name.toLowerCase();
-          if (element.tagName === 'A' && name === 'href') {
-            const href = safeHref(attribute.value);
-            if (href) element.setAttribute('href', href);
-            else element.removeAttribute('href');
-          } else if (name === 'style') {
-            const style = element.style;
-            const color = style.getPropertyValue('color').trim();
-            const backgroundColor = style.getPropertyValue('background-color').trim();
-            const fontFamily = style.getPropertyValue('font-family').trim();
-            element.removeAttribute('style');
-            if (color && CSS.supports('color', color)) element.style.color = color;
-            if (backgroundColor && CSS.supports('color', backgroundColor)) element.style.backgroundColor = backgroundColor;
-            if (fontFamily && /^[a-zA-Z0-9 _"',.-]{1,100}$/.test(fontFamily) && !/url|expression/i.test(fontFamily) && CSS.supports('font-family', fontFamily)) element.style.fontFamily = fontFamily;
-          } else if (element.tagName === 'INPUT' && name === 'type' && attribute.value === 'checkbox') {
-            element.setAttribute('type', 'checkbox');
-          } else if (!(element.tagName === 'INPUT' && ['checked', 'disabled'].includes(name))) {
-            element.removeAttribute(attribute.name);
-          }
-        });
-        if (element.tagName === 'A') {
-          element.setAttribute('target', '_blank');
-          element.setAttribute('rel', 'noopener noreferrer');
-        }
-        cleanNode(element);
-      } else if (child.nodeType !== Node.TEXT_NODE) child.remove();
-    });
-  };
-  cleanNode(document.body);
-  return document.body.innerHTML;
-}
+const fonts = [['Manrope, sans-serif', 'Studio sans'], ['Georgia, serif', 'Book serif'], ['"Playfair Display", serif', 'Elegant serif'], ['Nunito, sans-serif', 'Rounded'], ['Caveat, cursive', 'Handwriting'], ['"DM Mono", monospace', 'Code mono']];
+const numberStyles = [['decimal', '1. 2. 3.'], ['lower-alpha', 'a. b. c.'], ['upper-alpha', 'A. B. C.'], ['lower-roman', 'i. ii. iii.'], ['upper-roman', 'I. II. III.']];
 
 function formatDate(value?: string) {
   if (!value) return 'Just now';
@@ -134,6 +71,7 @@ function IconAction({ label, onClick, children, className = '', disabled = false
 }
 
 const TOOLS_KEY = 'pyde:note-tools';
+const AUTOCORRECT_KEY = 'pyde:note-autocorrect';
 
 export default function NotesPage() {
   const qc = useQueryClient();
@@ -163,6 +101,20 @@ export default function NotesPage() {
     setToolsOpen(!toolsOpen);
   };
   const [textStyle, setTextStyle] = useState('p');
+  const [tray, setTray] = useState<'' | 'color' | 'highlight' | 'emoji'>('');
+  const toggleTray = (name: 'color' | 'highlight' | 'emoji') => setTray(open => open === name ? '' : name);
+  const [autocorrect, setAutocorrect] = useState(() => { try { return localStorage.getItem(AUTOCORRECT_KEY) !== 'off'; } catch { return true; } });
+  const toggleAutocorrect = () => {
+    try { localStorage.setItem(AUTOCORRECT_KEY, autocorrect ? 'off' : 'on'); } catch { /* storage unavailable */ }
+    setAutocorrect(!autocorrect);
+    setNotice(autocorrect ? 'Autocorrect is off.' : 'Autocorrect is on. Ctrl+Z undoes a fix.');
+  };
+  const [renamingId, setRenamingId] = useState('');
+  const [picked, setPicked] = useState<HTMLImageElement | null>(null);
+  const titleRef = useRef<HTMLInputElement>(null);
+  const imageInputRef = useRef<HTMLInputElement>(null);
+  const nameNewNote = useRef(false);
+  const fixing = useRef(false);
   const wordCount = bodyText.trim() ? bodyText.trim().split(/\s+/).length : 0;
   const editorRef = useRef<HTMLDivElement>(null);
   const pageRef = useRef<HTMLDivElement>(null);
@@ -196,13 +148,18 @@ export default function NotesPage() {
     const content = sanitizeHtml(activeNote.content || '');
     setTitle(activeNote.title);
     setBodyText(content.replace(/<[^>]*>/g, ' ').trim());
-    if (editorRef.current) editorRef.current.innerHTML = content;
+    if (editorRef.current) editorRef.current.innerHTML = toEditorHtml(content);
     savedSelection.current = null;
     setTextStyle('p');
     savedValues.current = { id: activeNote.id, title: activeNote.title, content };
     setSaveState('saved');
     setPendingDelete(false);
+    setPicked(null);
     pageRef.current?.scrollTo(0, 0);
+    if (nameNewNote.current) {
+      nameNewNote.current = false;
+      setTimeout(() => { titleRef.current?.focus(); titleRef.current?.select(); }, 0);
+    }
   }, [activeNote]);
 
   const commitPendingSave = (expectedId?: string, updateStatus = true) => {
@@ -254,7 +211,28 @@ export default function NotesPage() {
     setTitle(value);
     if (activeNote) scheduleSave(activeNote.id, value, editorRef.current?.innerHTML ?? '');
   };
+  // When lines are joined or moved, Chrome writes the theme's own text colour into them, and that
+  // would be unreadable on the other theme. Only colours the person picked should stay.
+  const dropThemeColors = () => {
+    const editor = editorRef.current;
+    const colored = editor?.querySelectorAll<HTMLElement>('[style*="color"],font[color]');
+    if (!editor || !colored?.length) return;
+    const probe = document.createElement('i');
+    editor.parentElement!.append(probe);
+    const themeColors = ['--secondary-foreground', '--foreground', '--primary', '--muted-foreground'].map(name => {
+      probe.style.color = `hsl(var(${name}))`;
+      return getComputedStyle(probe).color;
+    });
+    colored.forEach(element => {
+      if (element.tagName === 'FONT') {
+        probe.style.color = element.getAttribute('color') ?? '';
+        if (themeColors.includes(getComputedStyle(probe).color)) element.removeAttribute('color');
+      } else if (themeColors.includes(element.style.color)) element.style.color = '';
+    });
+    probe.remove();
+  };
   const changeBody = () => {
+    dropThemeColors();
     const html = editorRef.current?.innerHTML ?? '';
     setBodyText(editorRef.current?.innerText ?? '');
     if (activeNote) scheduleSave(activeNote.id, title, html);
@@ -264,6 +242,16 @@ export default function NotesPage() {
     initializedId.current = '';
     setSelectedId(id);
   };
+  const renameNote = (id: string, name: string) => {
+    if (id === activeNote?.id) { changeTitle(name); return; }
+    const before = notes.find(note => note.id === id)?.title;
+    const put = (title?: string) => qc.setQueryData<NoteItem[]>(getListNoteItemsQueryKey(), old => old?.map(note => note.id === id && title ? { ...note, title } : note));
+    put(name);
+    updateNote.mutateAsync({ id, data: { title: name } }).catch(() => {
+      put(before);
+      setNotice('Could not rename this note. Please try again.');
+    });
+  };
   const addNote = () => {
     if (createNote.isPending) return;
     commitPendingSave();
@@ -271,6 +259,7 @@ export default function NotesPage() {
       onSuccess: note => {
         qc.setQueryData<NoteItem[]>(getListNoteItemsQueryKey(), old => [note, ...(old ?? [])]);
         initializedId.current = '';
+        nameNewNote.current = true;
         setSelectedId(note.id);
         setSearch('');
       },
@@ -296,10 +285,60 @@ export default function NotesPage() {
       onError: () => { setNotice('Could not delete this note.'); setPendingDelete(false); },
     });
   };
+  // Chrome puts a new list inside the paragraph it came from. Lift it out, or reloading adds empty lines.
+  const tidyLists = () => {
+    const selection = window.getSelection();
+    const place = selection?.rangeCount ? [selection.anchorNode, selection.anchorOffset] as const : null;
+    editorRef.current?.querySelectorAll('p > ul, p > ol').forEach(list => {
+      const paragraph = list.parentElement!;
+      if (paragraph.textContent === list.textContent) paragraph.replaceWith(...paragraph.childNodes);
+    });
+    if (place?.[0]?.isConnected) selection!.collapse(place[0], place[1]);
+  };
+  const format = (command: string, value?: string) => {
+    document.execCommand(command, false, value);
+    if (command.startsWith('insert') && command.endsWith('List')) tidyLists();
+  };
   const runFormat = (command: string, value?: string) => {
     restoreSelection();
     editorRef.current?.focus();
-    document.execCommand(command, false, value);
+    format(command, value);
+    rememberSelection();
+    changeBody();
+  };
+  const currentList = () => {
+    const node = window.getSelection()?.anchorNode;
+    const list = (node instanceof Element ? node : node?.parentElement)?.closest<HTMLElement>('ol,ul');
+    return list && editorRef.current?.contains(list) ? list : null;
+  };
+  const numberList = (style: string, start = 1) => {
+    restoreSelection();
+    editorRef.current?.focus();
+    if (currentList()?.tagName !== 'OL') format('insertOrderedList');
+    const list = currentList();
+    if (list?.tagName === 'OL') {
+      list.style.listStyleType = style === 'decimal' ? '' : style;
+      if (start > 1) list.setAttribute('start', String(start));
+    }
+    rememberSelection();
+    changeBody();
+  };
+  const addCheckbox = () => {
+    const selection = window.getSelection();
+    const item = editorRef.current && blockAt(editorRef.current, selection?.anchorNode ?? null).closest('li');
+    if (!item || item.querySelector(':scope > input')) return;
+    const box = document.createElement('input');
+    box.type = 'checkbox';
+    const gap = document.createTextNode('\u00a0');
+    item.prepend(box, gap);
+    if (item.lastChild instanceof HTMLBRElement) item.lastChild.remove();
+    if (!item.textContent?.trim()) selection?.collapse(gap, 1);
+  };
+  const checklist = () => {
+    restoreSelection();
+    editorRef.current?.focus();
+    if (currentList()?.tagName !== 'UL') format('insertUnorderedList');
+    addCheckbox();
     rememberSelection();
     changeBody();
   };
@@ -325,27 +364,122 @@ export default function NotesPage() {
       selection?.addRange(savedSelection.current);
     }
   }
-  const applyInlineStyle = (command: 'foreColor' | 'hiliteColor', color: string) => {
+  // Colours and fonts are kept as styles; plain execCommand would write <font>, which is not saved.
+  const styleText = (command: 'foreColor' | 'hiliteColor' | 'fontName', value: string) => {
     restoreSelection();
     editorRef.current?.focus();
-    document.execCommand(command, false, color);
+    document.execCommand('styleWithCSS', false, 'true');
+    document.execCommand(command, false, value);
+    document.execCommand('styleWithCSS', false, 'false');
+    rememberSelection();
     changeBody();
   };
-  const applyFontFamily = (fontFamily: string) => {
-    restoreSelection();
-    const selection = window.getSelection();
-    if (!selection?.rangeCount || selection.isCollapsed) return;
-    const range = selection.getRangeAt(0);
-    const span = document.createElement('span');
-    span.style.fontFamily = fontFamily;
-    span.append(range.extractContents());
-    range.insertNode(span);
-    const nextRange = document.createRange();
-    nextRange.selectNodeContents(span);
-    selection.removeAllRanges();
-    selection.addRange(nextRange);
-    savedSelection.current = nextRange.cloneRange();
+  const clearTextColor = () => {
+    styleText('foreColor', 'rgb(1, 2, 3)');
+    editorRef.current?.querySelectorAll<HTMLElement>('[style*="rgb(1, 2, 3)"]').forEach(element => { element.style.color = ''; });
+    editorRef.current?.querySelectorAll('font[color="#010203"]').forEach(element => element.removeAttribute('color'));
     changeBody();
+  };
+  const typeBody = (event: React.FormEvent<HTMLDivElement>) => {
+    if (fixing.current) return;
+    const { inputType, data } = event.nativeEvent as InputEvent;
+    const editor = editorRef.current;
+    if (editor && inputType === 'insertText' && data) {
+      fixing.current = true;
+      const shortcut = data === ' ' ? takeShortcut(editor) : null;
+      if (shortcut) rememberSelection();
+      if (shortcut?.kind === 'numbers') numberList(shortcut.style, shortcut.start);
+      else if (shortcut?.kind === 'bullets') runFormat('insertUnorderedList');
+      else if (shortcut?.kind === 'checklist') checklist();
+      else if (shortcut?.kind === 'block') runFormat('formatBlock', `<${shortcut.tag}>`);
+      else if (autocorrect) correctTyping(editor);
+      fixing.current = false;
+    } else if (inputType === 'historyUndo') window.getSelection()?.collapseToEnd(); // or the next key would replace the restored word
+    changeBody();
+  };
+  const bodyKeys = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    const editor = editorRef.current;
+    if (!editor || event.nativeEvent.isComposing) return;
+    const item = blockAt(editor, window.getSelection()?.anchorNode ?? null).closest('li');
+    if (event.key === 'Tab' && item) {
+      event.preventDefault();
+      runFormat(event.shiftKey ? 'outdent' : 'indent');
+    } else if (event.key === 'Enter' && !event.shiftKey && item?.querySelector(':scope > input')) {
+      event.preventDefault();
+      if (item.textContent?.trim()) {
+        document.execCommand('insertParagraph');
+        addCheckbox();
+      } else { // Enter on an empty task ends the checklist
+        item.replaceChildren(document.createElement('br'));
+        window.getSelection()?.collapse(item, 0);
+        format('insertUnorderedList');
+      }
+      changeBody();
+    }
+  };
+  const clickBody = (event: React.MouseEvent<HTMLDivElement>) => {
+    const target = event.target;
+    setPicked(target instanceof HTMLImageElement ? target : null);
+    if (target instanceof HTMLInputElement) {
+      target.toggleAttribute('checked', target.checked); // the ticked state is only saved as an attribute
+      changeBody();
+    }
+  };
+  const sizeImage = (size: string) => {
+    if (size) picked?.setAttribute('data-size', size); else picked?.removeAttribute('data-size');
+    changeBody();
+  };
+  const removeImage = () => { picked?.remove(); setPicked(null); changeBody(); };
+  const addImages = async (files: File[]) => {
+    if (!activeNote || !files.length) return;
+    if (!canAttach) { setNotice('Sign in to add pictures to your notes.'); return; }
+    const noteId = activeNote.id;
+    setUploading(true);
+    setNotice(files.length > 1 ? 'Adding your pictures…' : 'Adding your picture…');
+    try {
+      for (const file of files) {
+        const saved = await storeFile(noteId, await shrinkImage(file));
+        if (selectedIdRef.current !== noteId || !editorRef.current) {
+          setNotice('You moved to another note, so the picture is in the first note’s Media Hub.');
+          continue;
+        }
+        if (savedSelection.current) restoreSelection();
+        else { editorRef.current.focus(); window.getSelection()?.selectAllChildren(editorRef.current); window.getSelection()?.collapseToEnd(); }
+        const image = document.createElement('img');
+        image.src = attachmentHref(saved) ?? '';
+        image.alt = saved.name;
+        document.execCommand('insertHTML', false, image.outerHTML);
+        rememberSelection();
+        changeBody();
+        setNotice('Picture added. Click it to change its size.');
+      }
+    } catch {
+      setNotice('That picture could not be added. Try a JPEG, PNG or WebP file.');
+    } finally {
+      setUploading(false);
+      if (imageInputRef.current) imageInputRef.current.value = '';
+    }
+  };
+  const pasteBody = (event: React.ClipboardEvent<HTMLDivElement>) => {
+    const images = [...event.clipboardData.files].filter(file => file.type.startsWith('image/'));
+    const html = event.clipboardData.getData('text/html');
+    const clean = html && sanitizeHtml(html, true);
+    if (images.length && !clean?.replace(/<[^>]*>/g, '').trim()) {
+      event.preventDefault();
+      void addImages(images);
+    } else if (clean) {
+      event.preventDefault();
+      document.execCommand('insertHTML', false, toEditorHtml(clean));
+    }
+  };
+  const dropBody = (event: React.DragEvent<HTMLDivElement>) => {
+    const files = [...event.dataTransfer.files];
+    if (!files.length) return;
+    event.preventDefault();
+    const spot = document.caretRangeFromPoint?.(event.clientX, event.clientY);
+    if (spot && editorRef.current?.contains(spot.startContainer)) savedSelection.current = spot;
+    const images = files.filter(file => file.type.startsWith('image/'));
+    if (images.length) void addImages(images); else void uploadFile(files[0]);
   };
   const addLink = () => {
     const safe = safeHref(linkUrl.trim());
@@ -360,6 +494,20 @@ export default function NotesPage() {
       onError: () => setNotice('Could not save this reference link.'),
     });
   };
+  const storeFile = async (noteId: string, file: File): Promise<NoteAttachment> => {
+    const mimeType = getAttachmentMimeType(file);
+    const upload = await requestUpload.mutateAsync({ noteId, data: { name: file.name, size: file.size, contentType: mimeType } });
+    const ownServer = upload.uploadURL.startsWith('/');
+    const response = await fetch(ownServer ? `${apiOrigin}${upload.uploadURL}` : upload.uploadURL, {
+      method: 'PUT', headers: { 'Content-Type': mimeType, ...(ownServer ? authHeaders() : {}) }, body: file,
+    });
+    if (!response.ok) throw new Error('Upload failed');
+    const saved = await createAttachment.mutateAsync({
+      noteId, data: { name: file.name, mimeType, sizeBytes: file.size, objectPath: upload.objectPath, externalUrl: null },
+    });
+    await qc.invalidateQueries({ queryKey: getListNoteAttachmentsQueryKey(noteId) });
+    return saved;
+  };
   const uploadFile = async (file?: File) => {
     if (!file || !activeNote) return;
     if (!canAttach) { setNotice('Sign in to attach files to your notes.'); return; }
@@ -367,21 +515,7 @@ export default function NotesPage() {
     if (file.size > 25 * 1024 * 1024) { setNotice('Files must be 25 MB or smaller.'); return; }
     setUploading(true);
     try {
-      const mimeType = getAttachmentMimeType(file);
-      const upload = await requestUpload.mutateAsync({
-        noteId: activeNote.id, data: { name: file.name, size: file.size, contentType: mimeType },
-      });
-      const ownServer = upload.uploadURL.startsWith('/');
-      const response = await fetch(ownServer ? `${apiOrigin}${upload.uploadURL}` : upload.uploadURL, {
-        method: 'PUT', headers: { 'Content-Type': mimeType, ...(ownServer ? authHeaders() : {}) }, body: file,
-      });
-      if (!response.ok) throw new Error('Upload failed');
-      await createAttachment.mutateAsync({
-        noteId: activeNote.id, data: {
-          name: file.name, mimeType, sizeBytes: file.size, objectPath: upload.objectPath, externalUrl: null,
-        },
-      });
-      await qc.invalidateQueries({ queryKey: getListNoteAttachmentsQueryKey(activeNote.id) });
+      await storeFile(activeNote.id, file);
       setNotice('File added to this note.');
     } catch {
       setNotice('The file could not be uploaded. Please try again.');
@@ -391,9 +525,14 @@ export default function NotesPage() {
     }
   };
   const removeAttachment = (attachment: NoteAttachment) => {
-    if (!activeNote || !window.confirm(`Remove “${attachment.name}” from this note?`)) return;
+    const inText = () => [...(editorRef.current?.querySelectorAll(`img[src*="${attachment.id}"]`) ?? [])];
+    if (!activeNote || !window.confirm(`Remove “${attachment.name}” from this note?${inText().length ? ' The picture in the text goes too.' : ''}`)) return;
     deleteAttachment.mutate({ noteId: activeNote.id, attachmentId: attachment.id }, {
-      onSuccess: () => qc.invalidateQueries({ queryKey: getListNoteAttachmentsQueryKey(activeNote.id) }),
+      onSuccess: () => {
+        qc.invalidateQueries({ queryKey: getListNoteAttachmentsQueryKey(activeNote.id) });
+        const shown = selectedIdRef.current === activeNote.id ? inText() : [];
+        if (shown.length) { shown.forEach(image => image.remove()); setPicked(null); changeBody(); }
+      },
       onError: () => setNotice('Could not remove this item.'),
     });
   };
@@ -415,26 +554,23 @@ export default function NotesPage() {
         </div>
       </header>
 
-      <div className="grid min-h-0 flex-1 items-stretch gap-4 xl:grid-cols-[250px_minmax(0,1fr)_320px] xl:grid-rows-[minmax(0,1fr)]">
-        <aside className="surface flex max-h-[420px] min-h-[250px] flex-col overflow-hidden rounded-2xl xl:max-h-none xl:min-h-0 fade-up">
-          <div className="border-b border-[hsl(var(--border))] p-4">
-            <div className="mb-3 flex items-center justify-between"><span className="text-xs font-bold tracking-wide">Your notebook</span><span className="code-text text-[10px] text-[hsl(var(--muted-foreground))]">{String(notes.length).padStart(2, '0')}</span></div>
-            <label className="flex items-center gap-2 rounded-xl border border-[hsl(var(--border))] bg-[color:var(--pd-bg-211710,#211710)] px-3 py-2.5 text-[hsl(var(--muted-foreground))] focus-within:border-[hsl(var(--primary))]/60">
-              <Search size={14} /><input aria-label="Search notes" value={search} onChange={e => setSearch(e.target.value)} placeholder="Find a note" className="w-full bg-transparent text-xs text-[hsl(var(--foreground))] outline-none placeholder:text-[hsl(var(--muted-foreground))]" />
+      <div className="grid min-h-0 flex-1 items-stretch gap-4 min-[56rem]:grid-cols-[230px_minmax(0,1fr)] xl:grid-cols-[250px_minmax(0,1fr)_320px] xl:grid-rows-[minmax(0,1fr)]">
+        <aside className="surface flex max-h-[330px] flex-col overflow-hidden rounded-2xl min-[56rem]:h-[78dvh] min-[56rem]:max-h-none min-[56rem]:min-h-[420px] xl:h-auto xl:min-h-0 fade-up">
+          <div className="border-b border-[hsl(var(--border))] p-3">
+            <div className="mb-2 flex items-center justify-between"><span className="text-xs font-bold tracking-wide">Your notebook</span><span className="code-text text-[10px] text-[hsl(var(--muted-foreground))]">{String(notes.length).padStart(2, '0')}</span></div>
+            <label className="flex items-center gap-2 rounded-xl border border-[hsl(var(--border))] bg-[color:var(--pd-bg-211710,#211710)] px-3 py-1.5 text-[hsl(var(--muted-foreground))] focus-within:border-[hsl(var(--primary))]/60">
+              <Search size={14} /><input aria-label="Search notes" value={search} onChange={e => setSearch(e.target.value)} placeholder="Find a note" style={{ fontSize: 12 }} className="w-full bg-transparent text-xs text-[hsl(var(--foreground))] outline-none placeholder:text-[hsl(var(--muted-foreground))]" />
               {search && <IconAction label="Clear search" onClick={() => setSearch('')} className="h-6 w-6"><X size={12} /></IconAction>}
             </label>
           </div>
           <div className="panel-scroll min-h-0 flex-1 p-2 scrollbar-thin">
-            {notesQ.isLoading ? <div className="space-y-2 p-2">{[1, 2, 3, 4].map(n => <div key={n} className="h-[72px] animate-pulse rounded-xl bg-[color:var(--pd-overlay,#fff)]/[.04]" />)}</div>
+            {notesQ.isLoading ? <div className="tile-grid">{[1, 2, 3, 4].map(n => <div key={n} className="h-[66px] animate-pulse rounded-xl bg-[color:var(--pd-overlay,#fff)]/[.04]" />)}</div>
               : notesQ.isError ? <div className="p-4 text-center"><AlertCircle size={18} className="mx-auto mb-2 text-[hsl(var(--destructive))]" /><p className="text-xs text-[hsl(var(--muted-foreground))]">Notes could not be opened.</p><button onClick={() => notesQ.refetch()} className="mt-3 text-xs text-[hsl(var(--primary))]">Try again</button></div>
-                : filteredNotes.length ? <div className="space-y-2">{filteredNotes.map((note, index) => <button key={note.id} onClick={() => selectNote(note.id)} aria-current={selectedId === note.id} className="note-card group w-full rounded-xl border p-3 text-left">
-                  <div className="mb-2 flex items-start justify-between gap-2"><span className={`line-clamp-1 text-[13px] font-semibold text-[hsl(var(--foreground))]`}>{note.title || 'Untitled note'}</span>{selectedId === note.id && <ChevronRight size={13} className="mt-0.5 shrink-0 text-[hsl(var(--primary))]" />}</div>
-                  <p className="line-clamp-2 min-h-8 text-[11px] leading-relaxed text-[hsl(var(--muted-foreground))]">{note.content.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim() || 'A fresh page, ready when you are.'}</p>
-                  <span className="mt-2 block code-text text-[9px] text-[hsl(var(--muted-foreground))]">{formatDate(note.updatedAt)}</span>
-                </button>)}</div>
+                : filteredNotes.length ? <div data-testid="list-notes" className="tile-grid">{filteredNotes.map(note => <Tile key={note.id} name={(note.id === selectedId ? title : note.title) || 'Untitled note'} date={note.updatedAt} active={selectedId === note.id} tint="tint-note" maxLength={160}
+                  renaming={renamingId === note.id} onRenaming={on => setRenamingId(on ? note.id : '')} onSelect={() => { if (note.id !== selectedId) selectNote(note.id); }} onRename={name => renameNote(note.id, name)} />)}</div>
                 : <div className="flex min-h-[190px] flex-col items-center justify-center px-5 text-center"><div className="mb-3 rounded-2xl border border-[hsl(var(--primary))]/15 bg-[hsl(var(--primary))]/[.07] p-3 text-[hsl(var(--primary))]"><FileText size={20} /></div><p className="text-xs font-semibold">{search ? 'Nothing found' : 'A quiet first page'}</p><p className="mt-1 max-w-[190px] text-[11px] leading-relaxed text-[hsl(var(--muted-foreground))]">{search ? 'Try another phrase.' : 'Keep a useful idea here, then find it again when you need it.'}</p>{!search && <button onClick={addNote} className="mt-4 text-xs font-semibold text-[hsl(var(--primary))]">Write your first note</button>}</div>}
           </div>
-          <button onClick={addNote} disabled={createNote.isPending} className="flex items-center gap-2 border-t border-[hsl(var(--border))] px-4 py-3 text-xs font-semibold text-[hsl(var(--muted-foreground))] transition hover:bg-[color:var(--pd-overlay,#fff)]/[.025] hover:text-[hsl(var(--primary))]"><Plus size={14} /> Add a note</button>
+          <button onClick={addNote} disabled={createNote.isPending} style={{ fontSize: 12 }} className="flex items-center gap-2 border-t border-[hsl(var(--border))] px-4 py-2.5 text-xs font-semibold text-[hsl(var(--muted-foreground))] transition hover:bg-[color:var(--pd-overlay,#fff)]/[.025] hover:text-[hsl(var(--primary))]"><Plus size={14} /> Add a note</button>
         </aside>
 
         <section className="surface flex h-[78dvh] min-h-[420px] min-w-0 flex-col overflow-hidden rounded-2xl fade-up xl:h-auto xl:min-h-0">
@@ -455,21 +591,46 @@ export default function NotesPage() {
               <ToolbarButton label="Underline" onClick={() => runFormat('underline')}><Underline size={15} /></ToolbarButton>
               <ToolbarButton label="Strikethrough" onClick={() => runFormat('strikeThrough')}><Strikethrough size={15} /></ToolbarButton>
               <span className="mx-1 h-5 w-px bg-[hsl(var(--border))]" />
-              <label title="Highlight selected text" className="flex h-8 items-center gap-1 rounded-lg px-1.5 text-[hsl(var(--muted-foreground))] transition hover:bg-[hsl(var(--primary))]/10 hover:text-[hsl(var(--primary))]"><Palette size={14} /><input aria-label="Highlight color" type="color" defaultValue="#d99b58" onFocus={rememberSelection} onChange={event => applyInlineStyle('hiliteColor', event.target.value)} className="h-5 w-5 cursor-pointer rounded border-0 bg-transparent p-0" /></label>
-              <label title="Text color" className="flex h-8 items-center gap-1 rounded-lg px-1.5 text-[hsl(var(--muted-foreground))] transition hover:bg-[hsl(var(--primary))]/10 hover:text-[hsl(var(--primary))]"><span className="text-[11px] font-bold">A</span><input aria-label="Text color" type="color" defaultValue="#ead6be" onFocus={rememberSelection} onChange={event => applyInlineStyle('foreColor', event.target.value)} className="h-5 w-5 cursor-pointer rounded border-0 bg-transparent p-0" /></label>
+              <ToolbarButton label="Text color" open={tray === 'color'} onClick={() => toggleTray('color')}><Palette size={15} /></ToolbarButton>
+              <ToolbarButton label="Highlight" open={tray === 'highlight'} onClick={() => toggleTray('highlight')}><Highlighter size={15} /></ToolbarButton>
+              <ToolbarButton label="Emoji" open={tray === 'emoji'} onClick={() => toggleTray('emoji')}><Smile size={15} /></ToolbarButton>
+              <ToolbarButton label="Add a picture" disabled={uploading} onClick={() => canAttach ? imageInputRef.current?.click() : setNotice('Sign in to add pictures to your notes.')}>{uploading ? <LoaderCircle size={15} className="animate-spin" /> : <ImagePlus size={15} />}</ToolbarButton>
+              <input ref={imageInputRef} data-testid="input-note-image" type="file" accept="image/*" multiple className="hidden" onChange={event => void addImages([...(event.target.files ?? [])])} />
+              <span className="mx-1 h-5 w-px bg-[hsl(var(--border))]" />
               <label className="flex h-8 items-center gap-1 rounded-lg px-2 text-[hsl(var(--muted-foreground))]" title="Text style"><select aria-label="Text style" value={textStyle} onChange={event => runFormat('formatBlock', `<${event.target.value}>`)} style={{ fontSize: 12 }} className="w-[92px] bg-transparent text-[hsl(var(--foreground))] outline-none">{textStyles.map(([tag, label]) => <option key={tag} value={tag} className="bg-[hsl(var(--card))]">{label}</option>)}</select></label>
-              <select aria-label="Font family" defaultValue="" onChange={event => { if (event.target.value) applyFontFamily(event.target.value); event.currentTarget.value = ''; }} style={{ fontSize: 12 }} className="h-8 max-w-[84px] rounded-lg bg-transparent px-1 text-[10px] text-[hsl(var(--muted-foreground))] outline-none" title="Font family"><option value="">Typeface</option><option value="Manrope, sans-serif">Studio sans</option><option value="Georgia, serif">Book serif</option><option value="DM Mono, monospace">Code mono</option></select>
+              <select aria-label="Font family" defaultValue="" onChange={event => { if (event.target.value) styleText('fontName', event.target.value); event.currentTarget.value = ''; }} style={{ fontSize: 12 }} className="h-8 max-w-[84px] rounded-lg bg-transparent px-1 text-[10px] text-[hsl(var(--muted-foreground))] outline-none" title="Font family"><option value="">Typeface</option>{fonts.map(([family, label]) => <option key={label} value={family} style={{ fontFamily: family }} className="bg-[hsl(var(--card))]">{label}</option>)}</select>
               <ToolbarButton label="Bulleted list" onClick={() => runFormat('insertUnorderedList')}><List size={15} /></ToolbarButton>
               <ToolbarButton label="Numbered list" onClick={() => runFormat('insertOrderedList')}><ListOrdered size={15} /></ToolbarButton>
-            <ToolbarButton label="Checklist" onClick={() => { restoreSelection(); editorRef.current?.focus(); document.execCommand('insertHTML', false, '<ul><li><input type="checkbox"> Task item</li></ul>'); changeBody(); }}><CheckSquare size={15} /></ToolbarButton>
+              <select aria-label="Numbering style" title="Numbering style" value="" onChange={event => numberList(event.target.value)} style={{ fontSize: 12 }} className="h-8 w-[62px] rounded-lg bg-transparent text-[hsl(var(--muted-foreground))] outline-none"><option value="">1 a A i</option>{numberStyles.map(([style, label]) => <option key={style} value={style} className="bg-[hsl(var(--card))]">{label}</option>)}</select>
+              <ToolbarButton label="Checklist" onClick={checklist}><CheckSquare size={15} /></ToolbarButton>
               <ToolbarButton label="Code block" onClick={() => runFormat('formatBlock', 'pre')}><Code2 size={15} /></ToolbarButton>
+              <ToolbarButton label={autocorrect ? 'Turn autocorrect off' : 'Turn autocorrect on'} open={autocorrect} onClick={toggleAutocorrect}><SpellCheck size={15} /></ToolbarButton>
+            </div>}
+            {toolsOpen && tray && <div data-testid="note-tray" className="note-tray note-ink scrollbar-thin" onMouseDown={event => { if (!(event.target instanceof HTMLInputElement)) event.preventDefault(); }}>
+              {tray === 'color' && <>
+                {textColors.map(([name, dark]) => <button key={name} type="button" title={name} aria-label={`${name} text`} onClick={() => styleText('foreColor', `rgb(${dark})`)} className="note-swatch" style={{ color: `rgb(${dark})` }}>A</button>)}
+                <label title="Any other color" className="note-swatch note-mix"><input type="color" aria-label="Any other text color" defaultValue="#c58f6e" onChange={event => styleText('foreColor', event.target.value)} /></label>
+                <button type="button" onClick={clearTextColor} className="note-plain" style={{ fontSize: 11 }}>Normal</button>
+              </>}
+              {tray === 'highlight' && <>
+                {highlightColors.map(([name, value]) => <button key={name} type="button" title={name} aria-label={`${name} highlight`} onClick={() => styleText('hiliteColor', value)} className="note-swatch" style={{ backgroundColor: value }}>A</button>)}
+                <button type="button" onClick={() => styleText('hiliteColor', 'transparent')} className="note-plain" style={{ fontSize: 11 }}>None</button>
+              </>}
+              {tray === 'emoji' && emojis.map(([group, list]) => <div key={group} role="group" aria-label={group} className="flex w-full flex-wrap">
+                {list.split(' ').map(emoji => <button key={emoji} type="button" aria-label={`Add ${emoji}`} onClick={() => runFormat('insertText', emoji)} className="note-emoji" style={{ fontSize: 18 }}>{emoji}</button>)}
+              </div>)}
+            </div>}
+            {picked && <div data-testid="image-tools" className="note-tray" onMouseDown={event => event.preventDefault()}>
+              <span className="mr-1 text-[11px] text-[hsl(var(--muted-foreground))]">Picture</span>
+              {[['small', 'Small'], ['medium', 'Medium'], ['', 'Full width']].map(([size, label]) => <button key={label} type="button" onClick={() => sizeImage(size)} className="note-plain" style={{ fontSize: 11 }}>{label}</button>)}
+              <button type="button" onClick={removeImage} className="note-plain text-[hsl(var(--destructive))]" style={{ fontSize: 11 }}>Remove</button>
             </div>}
             <div ref={pageRef} data-testid="note-page" className="panel-scroll min-h-0 flex-1 scrollbar-thin">
             <div className="mx-auto flex min-h-full w-full max-w-[900px] flex-col px-5 py-6 md:px-10 md:py-7">
               <div className="mb-3 flex items-center gap-2 text-[10px] uppercase tracking-[.16em] text-[hsl(var(--muted-foreground))]"><Clock3 size={12} /> Last tended {formatDate(activeNote.updatedAt)}</div>
-              <input aria-label="Note title" value={title} onChange={e => changeTitle(e.target.value)} maxLength={160} placeholder="Untitled note" style={{ fontSize: 30, fontWeight: 700 }} className="studio-title mb-5 w-full bg-transparent text-3xl font-bold leading-tight tracking-tight text-[hsl(var(--foreground))] outline-none placeholder:text-[hsl(var(--muted-foreground))]/50 md:text-[40px]" />
-              <div ref={editorRef} contentEditable suppressContentEditableWarning role="textbox" aria-label="Note body" aria-multiline="true" data-placeholder="Start with a thought, a useful pattern, or the question you want to come back to…" onInput={changeBody} onClick={event => { if ((event.target as HTMLElement).tagName === 'INPUT') setTimeout(changeBody, 0); }} onMouseUp={rememberSelection} onKeyUp={rememberSelection}
-                onBlur={changeBody} className="note-rich-editor min-h-[250px] flex-1 bg-transparent text-[14px] leading-[1.9] text-[hsl(var(--secondary-foreground))] outline-none md:text-[15px]" />
+              <input ref={titleRef} aria-label="Note title" value={title} onChange={e => changeTitle(e.target.value)} maxLength={160} placeholder="Untitled note" style={{ fontSize: 30, fontWeight: 700 }} className="studio-title mb-5 w-full bg-transparent text-3xl font-bold leading-tight tracking-tight text-[hsl(var(--foreground))] outline-none placeholder:text-[hsl(var(--muted-foreground))]/50 md:text-[40px]" />
+              <div ref={editorRef} contentEditable suppressContentEditableWarning role="textbox" aria-label="Note body" aria-multiline="true" data-placeholder="Start with a thought, a useful pattern, or the question you want to come back to…" onInput={typeBody} onKeyDown={bodyKeys} onClick={clickBody} onPaste={pasteBody} onDrop={dropBody} onMouseUp={rememberSelection} onKeyUp={rememberSelection} spellCheck
+                onBlur={changeBody} className="note-rich-editor note-ink min-h-[250px] flex-1 bg-transparent text-[14px] leading-[1.9] text-[hsl(var(--secondary-foreground))] outline-none md:text-[15px]" />
             </div>
             </div>
           </> : <div className="flex h-full flex-col items-center justify-center overflow-y-auto p-8 text-center">
@@ -486,7 +647,8 @@ export default function NotesPage() {
           attachmentHref={attachmentHref} />
       </div>
       {notice && <div role="status" className="fixed bottom-5 right-5 z-30 flex max-w-[calc(100vw-2rem)] items-center gap-2 rounded-xl border border-[hsl(var(--accent))]/30 bg-[color:var(--pd-bg-38402a,#38402a)] px-4 py-3 text-xs text-[color:var(--pd-text-e1e5b8,#e1e5b8)] shadow-2xl fade-up"><span>{notice}</span><IconAction label="Dismiss message" onClick={() => setNotice('')} className="h-6 w-6 p-0"><X size={13} /></IconAction></div>}
-      <style>{`.note-rich-editor:empty:before{content:attr(data-placeholder);color:hsl(var(--muted-foreground));opacity:.68;pointer-events:none}.note-rich-editor :is(h1,h2,h3,h4,h5,h6){font-family:var(--app-font-display);color:hsl(var(--foreground));font-weight:700;line-height:1.3;margin:1.1em 0 .45em}.note-rich-editor h1{font-size:2.1em}.note-rich-editor h2{font-size:1.75em}.note-rich-editor h3{font-size:1.45em}.note-rich-editor h4{font-size:1.22em}.note-rich-editor h5{font-size:1.05em}.note-rich-editor h6{font-size:.88em;letter-spacing:.06em;text-transform:uppercase}.note-rich-editor p{margin:.5em 0}.note-rich-editor ul,.note-rich-editor ol{padding-left:1.5rem;margin:.7em 0}.note-rich-editor li{padding-left:.25rem;margin:.25em 0}.note-rich-editor a{color:hsl(var(--primary));text-decoration:underline;text-underline-offset:3px}.note-rich-editor blockquote{border-left:2px solid hsl(var(--primary)/.55);margin:1rem 0;padding:.2rem 0 .2rem 1rem;color:hsl(var(--muted-foreground))}.note-rich-editor pre{overflow:auto;border:1px solid hsl(var(--border));border-radius:.8rem;background:var(--pd-bg-211710,#211710);padding:1rem;font-family:var(--app-font-mono);font-size:.85em;line-height:1.7;color:hsl(var(--primary))}.note-rich-editor code{font-family:var(--app-font-mono);border-radius:.25rem;background:var(--pd-code-bg,rgba(255,255,255,.06));padding:.1em .3em}.note-rich-editor pre code{background:transparent;padding:0}.note-rich-editor input[type=checkbox]{accent-color:hsl(var(--primary));margin-right:.5rem}.note-media-panel{background-color:var(--pd-bg-291a13,#291a13);background-image:radial-gradient(ellipse at 90% 0%,rgba(197,143,110,.13),transparent 48%),url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='124' height='124' viewBox='0 0 124 124'%3E%3Cg fill='none' stroke='%23c58f6e' stroke-width='1.1' opacity='.18'%3E%3Cpath d='M18 22c9-10 17-10 26 0-9 10-17 10-26 0Zm13-13c10 9 10 17 0 26-10-9-10-17 0-26Zm-13 46c9-10 17-10 26 0-9 10-17 10-26 0Zm13-13c10 9 10 17 0 26-10-9-10-17 0-26Zm62-20c9-10 17-10 26 0-9 10-17 10-26 0Zm13-13c10 9 10 17 0 26-10-9-10-17 0-26Zm-13 46c9-10 17-10 26 0-9 10-17 10-26 0Zm13-13c10 9 10 17 0 26-10-9-10-17 0-26Z'/%3E%3Ccircle cx='31' cy='22' r='2.2'/%3E%3Ccircle cx='93' cy='84' r='2.2'/%3E%3Cpath d='M62 0v124M0 62h124' opacity='.45'/%3E%3C/g%3E%3C/svg%3E\")}`}</style>
+      <style>{noteInkCss}</style>
+      <style>{`.note-rich-editor:empty:before{content:attr(data-placeholder);color:hsl(var(--muted-foreground));opacity:.68;pointer-events:none}.note-rich-editor :is(h1,h2,h3,h4,h5,h6){font-family:var(--app-font-display);color:hsl(var(--foreground));font-weight:700;line-height:1.3;margin:1.1em 0 .45em}.note-rich-editor h1{font-size:2.1em}.note-rich-editor h2{font-size:1.75em}.note-rich-editor h3{font-size:1.45em}.note-rich-editor h4{font-size:1.22em}.note-rich-editor h5{font-size:1.05em}.note-rich-editor h6{font-size:.88em;letter-spacing:.06em;text-transform:uppercase}.note-rich-editor p{margin:.5em 0}.note-rich-editor ul,.note-rich-editor ol{padding-left:1.5rem;margin:.7em 0}.note-rich-editor li{padding-left:.25rem;margin:.25em 0}.note-rich-editor ul{list-style:disc}.note-rich-editor ul ul{list-style:circle}.note-rich-editor ol{list-style:decimal}.note-rich-editor ol ol{list-style:lower-alpha}.note-rich-editor li::marker{color:hsl(var(--primary));font-weight:700}.note-rich-editor li:has(>input){list-style:none;margin-left:-1.35rem}.note-rich-editor li:has(>input[checked]){opacity:.62;text-decoration:line-through}.note-rich-editor img{display:block;max-width:100%;height:auto;margin:.7em 0;border-radius:.8rem;border:1px solid hsl(var(--border));cursor:pointer}.note-rich-editor img[data-size=small]{width:200px}.note-rich-editor img[data-size=medium]{width:420px}.note-rich-editor a{color:hsl(var(--primary));text-decoration:underline;text-underline-offset:3px}.note-rich-editor blockquote{border-left:2px solid hsl(var(--primary)/.55);margin:1rem 0;padding:.2rem 0 .2rem 1rem;color:hsl(var(--muted-foreground))}.note-rich-editor pre{overflow:auto;border:1px solid hsl(var(--border));border-radius:.8rem;background:var(--pd-bg-211710,#211710);padding:1rem;font-family:var(--app-font-mono);font-size:.85em;line-height:1.7;color:hsl(var(--primary))}.note-rich-editor code{font-family:var(--app-font-mono);border-radius:.25rem;background:var(--pd-code-bg,rgba(255,255,255,.06));padding:.1em .3em}.note-rich-editor pre code{background:transparent;padding:0}.note-rich-editor input[type=checkbox]{accent-color:hsl(var(--primary));margin-right:.5rem}.note-media-panel{background-color:var(--pd-bg-291a13,#291a13);background-image:radial-gradient(ellipse at 90% 0%,rgba(197,143,110,.13),transparent 48%),url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='124' height='124' viewBox='0 0 124 124'%3E%3Cg fill='none' stroke='%23c58f6e' stroke-width='1.1' opacity='.18'%3E%3Cpath d='M18 22c9-10 17-10 26 0-9 10-17 10-26 0Zm13-13c10 9 10 17 0 26-10-9-10-17 0-26Zm-13 46c9-10 17-10 26 0-9 10-17 10-26 0Zm13-13c10 9 10 17 0 26-10-9-10-17 0-26Zm62-20c9-10 17-10 26 0-9 10-17 10-26 0Zm13-13c10 9 10 17 0 26-10-9-10-17 0-26Zm-13 46c9-10 17-10 26 0-9 10-17 10-26 0Zm13-13c10 9 10 17 0 26-10-9-10-17 0-26Z'/%3E%3Ccircle cx='31' cy='22' r='2.2'/%3E%3Ccircle cx='93' cy='84' r='2.2'/%3E%3Cpath d='M62 0v124M0 62h124' opacity='.45'/%3E%3C/g%3E%3C/svg%3E\")}`}</style>
     </div>
   </div>;
 }
@@ -511,7 +673,7 @@ function AttachmentHub({ note, attachments, isLoading, linkOpen, setLinkOpen, li
   removeAttachment: (attachment: NoteAttachment) => void;
   attachmentHref: (attachment: NoteAttachment) => string | null;
 }) {
-  return <aside className="note-media-panel relative flex min-h-[420px] flex-col overflow-hidden rounded-2xl border border-[color:var(--pd-border-72503b,#72503b)]/55 p-4 shadow-[0_18px_45px_rgba(15,7,3,.28)] xl:min-h-0">
+  return <aside className="note-media-panel relative flex min-h-[300px] flex-col overflow-hidden rounded-2xl border border-[color:var(--pd-border-72503b,#72503b)]/55 p-4 shadow-[0_18px_45px_rgba(15,7,3,.28)] min-[56rem]:col-span-2 xl:col-span-1 xl:min-h-0">
     <div className="relative z-[1] mb-4 flex items-start justify-between gap-3">
       <div><div className="mb-1 flex items-center gap-2 text-[10px] uppercase tracking-[.18em] text-[color:var(--pd-text-c6a98e,#c6a98e)]"><span className="h-1.5 w-1.5 rounded-full bg-[color:var(--pd-bg-b4a66f,#b4a66f)]" /> Reference cabinet</div>
         <h2 className="studio-title text-lg font-bold text-[color:var(--pd-text-f0e7d8,#f0e7d8)]">Attachment &amp; Media Hub</h2>
@@ -531,9 +693,9 @@ function AttachmentHub({ note, attachments, isLoading, linkOpen, setLinkOpen, li
       <input aria-label="Link address" value={linkUrl} onChange={event => setLinkUrl(event.target.value)} onKeyDown={event => event.key === 'Enter' && addLink()} placeholder="https://…" className="w-full rounded-lg border border-[color:var(--pd-border-72503b,#72503b)]/60 bg-[color:var(--pd-bg-170f0b,#170f0b)]/90 px-3 py-2 text-[11px] text-[color:var(--pd-text-f0e7d8,#f0e7d8)] outline-none placeholder:text-[color:var(--pd-text-a48a73,#a48a73)] focus:border-[color:var(--pd-border-c58f6e,#c58f6e)]/70" />
       <button onClick={addLink} disabled={linkPending || !note} className="button-primary w-full rounded-lg py-2 text-[10px] font-bold">{linkPending ? 'Saving link…' : 'Save reference'}</button>
     </div>}
-    <div data-testid="attachments" className="panel-scroll relative z-[1] min-h-0 flex-1 space-y-3 pr-1 scrollbar-thin">
-      {!note ? <div className="flex min-h-[230px] flex-col items-center justify-center rounded-xl border border-dashed border-[color:var(--pd-border-8c6447,#8c6447)]/35 bg-[color:var(--pd-bg-241710,#241710)]/45 px-4 text-center"><FileText size={21} className="mb-3 text-[color:var(--pd-text-c58f6e,#c58f6e)]" /><p className="text-xs font-semibold text-[color:var(--pd-text-ead7c2,#ead7c2)]">Choose a note first</p><p className="mt-1 text-[10px] leading-relaxed text-[color:var(--pd-text-ad927a,#ad927a)]">Your saved files will gather here.</p></div>
-        : isLoading ? <div className="space-y-3">{[1, 2].map(index => <div key={index} className="h-28 animate-pulse rounded-xl border border-[color:var(--pd-border-8c6447,#8c6447)]/20 bg-[color:var(--pd-bg-241710,#241710)]/55" />)}</div>
+    <div data-testid="attachments" className="panel-scroll relative z-[1] grid min-h-0 flex-1 grid-cols-[repeat(auto-fill,minmax(min(230px,100%),1fr))] content-start gap-3 pr-1 scrollbar-thin">
+      {!note ? <div className="col-span-full flex min-h-[170px] flex-col items-center justify-center rounded-xl border border-dashed border-[color:var(--pd-border-8c6447,#8c6447)]/35 bg-[color:var(--pd-bg-241710,#241710)]/45 px-4 text-center"><FileText size={21} className="mb-3 text-[color:var(--pd-text-c58f6e,#c58f6e)]" /><p className="text-xs font-semibold text-[color:var(--pd-text-ead7c2,#ead7c2)]">Choose a note first</p><p className="mt-1 text-[10px] leading-relaxed text-[color:var(--pd-text-ad927a,#ad927a)]">Your saved files will gather here.</p></div>
+        : isLoading ? <div className="col-span-full space-y-3">{[1, 2].map(index => <div key={index} className="h-28 animate-pulse rounded-xl border border-[color:var(--pd-border-8c6447,#8c6447)]/20 bg-[color:var(--pd-bg-241710,#241710)]/55" />)}</div>
           : attachments.length ? attachments.map(attachment => {
             const href = attachmentHref(attachment);
             const mime = attachment.mimeType.toLowerCase();
@@ -559,14 +721,14 @@ function AttachmentHub({ note, attachments, isLoading, linkOpen, setLinkOpen, li
               </div>
             </article>;
           })
-          : <div className="flex min-h-[230px] flex-col items-center justify-center rounded-xl border border-dashed border-[color:var(--pd-border-8c6447,#8c6447)]/35 bg-[color:var(--pd-bg-241710,#241710)]/45 px-4 text-center"><div className="mb-3 flex h-11 w-11 items-center justify-center rounded-2xl border border-[color:var(--pd-border-b4a66f,#b4a66f)]/25 bg-[color:var(--pd-bg-b4a66f,#b4a66f)]/[.08] text-[color:var(--pd-text-c8b778,#c8b778)]"><FilePlus2 size={19} /></div><p className="text-xs font-semibold text-[color:var(--pd-text-ead7c2,#ead7c2)]">The cabinet is empty</p><p className="mt-1 max-w-[205px] text-[10px] leading-relaxed text-[color:var(--pd-text-ad927a,#ad927a)]">Add a web reference or a file you want near this note.</p></div>}
+          : <div className="col-span-full flex min-h-[170px] flex-col items-center justify-center rounded-xl border border-dashed border-[color:var(--pd-border-8c6447,#8c6447)]/35 bg-[color:var(--pd-bg-241710,#241710)]/45 px-4 text-center"><div className="mb-3 flex h-11 w-11 items-center justify-center rounded-2xl border border-[color:var(--pd-border-b4a66f,#b4a66f)]/25 bg-[color:var(--pd-bg-b4a66f,#b4a66f)]/[.08] text-[color:var(--pd-text-c8b778,#c8b778)]"><FilePlus2 size={19} /></div><p className="text-xs font-semibold text-[color:var(--pd-text-ead7c2,#ead7c2)]">The cabinet is empty</p><p className="mt-1 max-w-[205px] text-[10px] leading-relaxed text-[color:var(--pd-text-ad927a,#ad927a)]">Add a web reference or a file you want near this note.</p></div>}
     </div>
     <div className="relative z-[1] mt-4 border-t border-[color:var(--pd-border-8c6447,#8c6447)]/35 pt-3 text-[9px] leading-relaxed text-[color:var(--pd-text-a88e77,#a88e77)]">JPEG · PNG · WebP · PDF · Docs · Audio <span className="mx-1 text-[color:var(--pd-text-c58f6e,#c58f6e)]">/</span> files up to 25 MB</div>
   </aside>;
 }
 
-function ToolbarButton({ label, onClick, children }: { label: string; onClick: () => void; children: ReactNode }) {
-  return <button type="button" title={label} aria-label={label} onMouseDown={event => event.preventDefault()} onClick={onClick} className="flex h-8 w-8 items-center justify-center rounded-lg text-[hsl(var(--muted-foreground))] transition hover:bg-[hsl(var(--primary))]/10 hover:text-[hsl(var(--primary))]">{children}</button>;
+function ToolbarButton({ label, onClick, children, open, disabled }: { label: string; onClick: () => void; children: ReactNode; open?: boolean; disabled?: boolean }) {
+  return <button type="button" title={label} aria-label={label} aria-pressed={open} disabled={disabled} onMouseDown={event => event.preventDefault()} onClick={onClick} className={`flex h-8 w-8 items-center justify-center rounded-lg transition hover:bg-[hsl(var(--primary))]/10 hover:text-[hsl(var(--primary))] ${open ? 'bg-[hsl(var(--primary))]/15 text-[hsl(var(--primary))]' : 'text-[hsl(var(--muted-foreground))]'}`}>{children}</button>;
 }
 
 function BookOpenMark() {
