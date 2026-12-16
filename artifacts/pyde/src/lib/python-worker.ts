@@ -6,7 +6,8 @@ const PYODIDE = 'https://cdn.jsdelivr.net/pyodide/v314.0.8/full/';
 const MAX_TEXT = 200_000;
 const scope = self as unknown as { postMessage: (message: unknown, transfer?: Transferable[]) => void; onmessage: ((event: MessageEvent) => void) | null };
 
-export type RunRequest = { code: string; stdin: string; fileName: string; files: { name: string; data: Uint8Array }[]; packages: string[] };
+/** `stdin: null` carries on from the line the previous cell stopped at. Cells with the same `session` share variables. */
+export type RunRequest = { code: string; stdin: string | null; label: string; fileName: string; session: string; files: { name: string; data: Uint8Array }[]; packages: string[] };
 
 // Import names whose package on PyPI is called something else, or needs company.
 const pipNames: Record<string, string[]> = {
@@ -62,13 +63,15 @@ async function pipInstall(py: any, names: string[]) {
 
 const shortReason = (error: unknown) => (error instanceof Error ? error.message : String(error)).trim().split('\n').at(-1) ?? '';
 const installed = new Set<string>();
+const everImported = new Set<string>(); // a cell can use df.plot() when pandas was imported in an earlier one
 
 async function prepare(py: any, { code, packages }: RunRequest): Promise<string[]> {
   let imports: string[] = [];
   const find = py.pyimport('pyodide.code').find_imports(code); // empty when the code has a syntax error
   imports = [...new Set<string>(find.toJs().map((name: string) => name.split('.')[0]))];
   find.destroy();
-  const has = (name: string) => imports.includes(name);
+  imports.forEach(name => everImported.add(name));
+  const has = (name: string) => everImported.has(name);
 
   const extra: string[] = [];
   // scikit-learn uses these behind the scenes without the code importing them.
@@ -107,23 +110,38 @@ async function prepare(py: any, { code, packages }: RunRequest): Promise<string[
   return imports;
 }
 
+// Lines people paste from Colab: "!pip install x" installs x, and "%matplotlib inline" isn't needed here.
+function readMagics(code: string): { code: string; names: string[] } {
+  const names: string[] = [];
+  const cleaned = code
+    .replace(/^[ \t]*[!%]pip3?[ \t]+install[ \t]+(.+)$/gm, (line, list: string) => {
+      names.push(...list.split(/\s+/).map(name => name.replace(/^['"]|['"]$/g, '')).filter(name => name && !name.startsWith('-')));
+      return `# ${line.trim()}`;
+    })
+    .replace(/^%(?:matplotlib|config|load_ext|autoreload)\b.*$/gm, line => `# ${line}`);
+  return { code: cleaned, names };
+}
+
+let answers: string[] = [];
 let python: Promise<any> | undefined;
-scope.onmessage = async ({ data }: MessageEvent<RunRequest>) => {
+scope.onmessage = async ({ data: request }: MessageEvent<RunRequest>) => {
   sent = 0;
+  const magics = readMagics(request.code);
+  const data = { ...request, code: magics.code, packages: [...request.packages, ...magics.names] };
   try {
     const py = await (python ??= boot());
     preparing = true;
     const imports = await prepare(py, data).finally(() => { preparing = false; });
     for (const file of data.files) py.FS.writeFile(`/home/pyodide/${file.name}`, file.data);
-    const lines = data.stdin ? data.stdin.replace(/\n$/, '').split('\n') : [];
-    py.setStdin({ stdin: () => lines.shift(), autoEOF: true });
+    if (data.stdin !== null) answers = data.stdin ? data.stdin.replace(/\n$/, '').split('\n') : [];
+    py.setStdin({ stdin: () => answers.shift(), autoEOF: true });
     status('Running…');
     const runner = py.pyimport('pyde_runner');
     const startedAt = performance.now();
     // Where the browser supports it, let Python pause for async code (asyncio.run).
     const exitCode = 'Suspending' in WebAssembly
-      ? await runner.run.callPromising(data.code, data.fileName, py.toPy(imports))
-      : runner.run(data.code, data.fileName, py.toPy(imports));
+      ? await runner.run.callPromising(data.code, data.label, py.toPy(imports), data.session, data.fileName)
+      : runner.run(data.code, data.label, py.toPy(imports), data.session, data.fileName);
     const durationMs = Math.round(performance.now() - startedAt);
     runner.destroy();
     scope.postMessage({ type: 'done', exitCode, durationMs, version: py.runPython('import sys; sys.version.split()[0]') });

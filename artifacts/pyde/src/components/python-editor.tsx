@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { autocompletion, closeBrackets, closeBracketsKeymap } from "@codemirror/autocomplete";
+import { autocompletion, completionStatus, type CompletionContext, closeBrackets, closeBracketsKeymap } from "@codemirror/autocomplete";
 import { defaultKeymap, history, historyKeymap, indentWithTab } from "@codemirror/commands";
 import { python } from "@codemirror/lang-python";
 import { bracketMatching, HighlightStyle, foldGutter, indentOnInput, syntaxHighlighting } from "@codemirror/language";
@@ -12,6 +12,17 @@ type PythonEditorProps = {
   value: string;
   onChange: (value: string) => void;
   placeholder?: string;
+  /** Set when the editor is one cell of a notebook: it grows with its code and has the notebook shortcuts. */
+  cell?: CellActions;
+  /** A new object moves the cursor here. */
+  focus?: { at: 'start' | 'end' } | null;
+};
+export type CellActions = { run: () => void; runAndNext: () => void; runAndInsert: () => void; leave: (direction: -1 | 1) => boolean; names: () => string[] };
+
+const atEdge = (view: EditorView, direction: -1 | 1) => {
+  const { main } = view.state.selection;
+  const { doc } = view.state;
+  return main.empty && completionStatus(view.state) === null && doc.lineAt(main.head).number === (direction < 0 ? 1 : doc.lines);
 };
 
 const editorTheme = EditorView.theme({
@@ -52,15 +63,23 @@ const codeColors = HighlightStyle.define([
   { tag: t.invalid, color: "hsl(var(--destructive))" },
 ]);
 
-export function PythonEditor({ value, onChange, placeholder }: PythonEditorProps) {
+export function PythonEditor({ value, onChange, placeholder, cell, focus }: PythonEditorProps) {
   const hostRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<EditorView | null>(null);
   const onChangeRef = useRef(onChange);
   const valueRef = useRef(value);
   onChangeRef.current = onChange;
+  const cellRef = useRef(cell);
+  cellRef.current = cell;
 
   useEffect(() => {
     if (!hostRef.current) return;
+    // Made once: the editor ignores answers from a source that has been replaced.
+    const otherCells = [{ autocomplete: (context: CompletionContext) => {
+      const word = context.matchBefore(/(?:^|[^\w.])[A-Za-z_]\w*/);
+      const from = word && word.from + word.text.search(/[A-Za-z_]\w*$/);
+      return from === null || !cellRef.current ? null : { from, options: cellRef.current.names().map((label) => ({ label, type: "variable" })), validFor: /^\w*$/ };
+    } }];
     const state = EditorState.create({
       doc: value,
       extensions: [
@@ -73,10 +92,19 @@ export function PythonEditor({ value, onChange, placeholder }: PythonEditorProps
         closeBrackets(),
         indentOnInput(),
         python(),
+        EditorState.languageData.of(() => otherCells),
         syntaxHighlighting(codeColors),
         search(),
         highlightSelectionMatches(),
         autocompletion(),
+        cell ? keymap.of([
+          { key: "Shift-Enter", run: () => { cellRef.current?.runAndNext(); return true; } },
+          { key: "Mod-Enter", run: () => { cellRef.current?.run(); return true; } },
+          { key: "Alt-Enter", run: () => { cellRef.current?.runAndInsert(); return true; } },
+          { key: "ArrowUp", run: (view) => atEdge(view, -1) && !!cellRef.current?.leave(-1) },
+          { key: "ArrowDown", run: (view) => atEdge(view, 1) && !!cellRef.current?.leave(1) },
+        ]) : [],
+        EditorView.contentAttributes.of({ "aria-label": placeholder ?? "Python code editor" }),
         keymap.of([
           ...closeBracketsKeymap,
           ...defaultKeymap,
@@ -89,6 +117,7 @@ export function PythonEditor({ value, onChange, placeholder }: PythonEditorProps
         EditorView.updateListener.of((update) => {
           if (!update.docChanged) return;
           const next = update.state.doc.toString();
+          if (next === valueRef.current) return;
           valueRef.current = next;
           onChangeRef.current(next);
         }),
@@ -106,18 +135,25 @@ export function PythonEditor({ value, onChange, placeholder }: PythonEditorProps
   useEffect(() => {
     const view = viewRef.current;
     if (!view || value === valueRef.current) return;
+    valueRef.current = value;
     view.dispatch({
       changes: { from: 0, to: view.state.doc.length, insert: value },
     });
-    valueRef.current = value;
   }, [value]);
+
+  useEffect(() => {
+    const view = viewRef.current;
+    if (!view || !focus) return;
+    view.dispatch({ selection: { anchor: focus.at === "start" ? 0 : view.state.doc.length } });
+    view.contentDOM.focus({ preventScroll: true });
+    hostRef.current?.scrollIntoView({ block: "nearest" });
+  }, [focus]);
 
   return (
     <div
       ref={hostRef}
       data-testid="code-editor"
-      aria-label={placeholder ?? "Python code editor"}
-      className="h-full overflow-hidden"
+      className={cell ? "cell-editor" : "h-full overflow-hidden"}
     />
   );
 }

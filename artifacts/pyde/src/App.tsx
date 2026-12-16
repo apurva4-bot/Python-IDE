@@ -11,7 +11,7 @@ import {
   AlertCircle, Archive, BookOpen, Braces, Check, ChevronDown, ChevronRight, CircleDot,
   Code2, Command, Copy, FileCode2, FilePlus2, Folder, FolderOpen, Hash, Laptop2, List,
   LoaderCircle, Menu, Package, Play, Plus, RefreshCw, Save, Search, Settings2, Sparkles,
-  SquareTerminal, Trash2, WandSparkles, X, Zap, MessageSquareText, Sun, Moon, Square, Upload, Volume2, VolumeX,
+  SquareTerminal, Trash2, WandSparkles, X, Zap, MessageSquareText, Sun, Moon, RotateCcw, Square, Upload, Volume2, VolumeX,
 } from 'lucide-react';
 import {
   getListFilesQueryKey, getListPackagesQueryKey, getListProjectsQueryKey,
@@ -25,8 +25,9 @@ import { ErrorBoundary } from '@/components/error-boundary';
 import { ClickGlow } from '@/components/click-glow';
 import { Tile, tintOf } from '@/components/tile';
 import { PythonEditor } from '@/components/python-editor';
-import { VisualOutput } from '@/components/visual-output';
-import { runInBrowser, stopInBrowser, STOPPED, type RunResult } from '@/lib/python-runner';
+import { CellNotebook, changeRuns, currentRuns, openCells, useCellRuns, type CellFocus, type CellRun } from '@/components/cell-notebook';
+import { isPlainFile, joinCells, locate, newCell, serverCode, splitCells, type Cell } from '@/lib/cells';
+import { pythonIsAlive, releaseResult, runInBrowser, stopInBrowser, STOPPED, type RunResult } from '@/lib/python-runner';
 import { playCat, setSoundOn, soundOn, wakeSound } from '@/lib/cat-sounds';
 import NotesPage from '@/pages/notes-page';
 import NotFound from '@/pages/not-found';
@@ -41,7 +42,8 @@ def greet(name: str) -> str:
     """Return a small hello from the studio."""
     now = datetime.now().strftime("%H:%M")
     return f"Good {now}, {name}. Keep building."
-
+# %%
+# Cells share variables. Run the one above first, then this one.
 print(greet("developer"))`;
 
 function stripBase(path: string): string {
@@ -170,24 +172,49 @@ type DataFile = { name: string; data: Uint8Array };
 // Kept while the tab is open, like a Colab session. They never leave this computer.
 let dataFilesInTab: DataFile[] = [];
 let packagesInTab: string[] = [];
+let placeInTab = { userId: '', projectId: '', fileId: '' }; // reopened when coming back from Notes or Snippets
+const runCount = new Map<string, number>(); // how many cells each file has run, for the [1] [2] [3] beside them
+const forgetOrder = () => { runCount.clear(); changeRuns(runs => Object.fromEntries(Object.entries(runs).map(([id, run]) => [id, { ...run, count: null }]))); };
+type LocatedIssue = LintIssue & { cell?: number };
 
 function Workspace() {
   const qc = useQueryClient();
   const projectsQ = useListProjects({ query: { queryKey: getListProjectsQueryKey() } });
   const projects = projectsQ.data ?? [];
-  const [projectId, setProjectId] = useState('');
+  const userId = useAccount().user?.id ?? '';
+  const [projectId, setProjectId] = useState(placeInTab.userId === userId ? placeInTab.projectId : '');
   const [newProjectOpen, setNewProjectOpen] = useState(false);
   const [projectName, setProjectName] = useState('');
   useEffect(() => { if (!projectId && projects[0]) setProjectId(projects[0].id); }, [projects, projectId]);
   const filesQ = useListFiles({ projectId: projectId || undefined }, { query: { queryKey: getListFilesQueryKey({ projectId: projectId || undefined }) } });
   const files = filesQ.data ?? [];
-  const [fileId, setFileId] = useState('');
-  const [code, setCode] = useState('');
-  const initialized = useRef('');
+  const [fileId, setFileId] = useState(placeInTab.userId === userId ? placeInTab.fileId : '');
+  useEffect(() => { placeInTab = { userId, projectId, fileId }; }, [userId, projectId, fileId]);
   useEffect(() => { if (files[0] && !files.some(f => f.id === fileId)) setFileId(files[0].id); }, [files, fileId]);
-  useEffect(() => { const file = files.find(f => f.id === fileId); if (file && initialized.current !== file.id) { initialized.current = file.id; setCode(file.content); } }, [files, fileId]);
   const project = projects.find(p => p.id === projectId);
   const file = files.find(f => f.id === fileId);
+  const plain = !!file && isPlainFile(file.name);
+  const runs = useCellRuns();
+  const [, redraw] = useState(0);
+  // Read from the saved file once when it is opened. After that the cells on screen are the newest version.
+  const opened = useRef('');
+  if (file && (opened.current !== file.id || !openCells.has(file.id))) {
+    opened.current = file.id;
+    const kept = openCells.get(file.id);
+    if (!kept || joinCells(kept) !== file.content) openCells.set(file.id, plain ? [newCell(file.content)] : splitCells(file.content));
+  }
+  const cells = (file && openCells.get(file.id)) ?? [];
+  const code = joinCells(cells);
+  const [activeCell, setActiveCell] = useState('');
+  const [cellFocus, setCellFocus] = useState<CellFocus>(null);
+  const [deleted, setDeleted] = useState<{ fileId: string; index: number; cell: Cell } | null>(null);
+  const queue = useRef<{ cellId: string; fileId: string; fileName: string; carryInput: boolean }[]>([]);
+  const busy = useRef(false);
+  const stopOnLeave = useRef(() => {});
+  const clearQueue = () => {
+    const left = new Set(queue.current.splice(0).map(job => job.cellId));
+    if (left.size) changeRuns(runs => Object.fromEntries(Object.entries(runs).flatMap(([id, run]) => !left.has(id) ? [[id, run]] : run.result ? [[id, { ...run, state: 'done' as const }]] : [])));
+  };
   const [panel, setPanel] = useState<'output' | 'problems' | 'terminal' | 'packages'>('output');
   const [fileRailCollapsed, setFileRailCollapsed] = useState(false);
   const [result, setResult] = useState<RunResult | null>(null);
@@ -199,9 +226,13 @@ function Workspace() {
   const setDataFiles = (next: DataFile[]) => { dataFilesInTab = next; setDataFilesState(next); };
   const [sound, setSound] = useState(soundOn);
   const serverRunId = useRef('');
-  useEffect(() => () => stopInBrowser(), []);
-  const [issues, setIssues] = useState<LintIssue[]>([]);
+  useEffect(() => () => stopOnLeave.current(), []);
+  const [issues, setIssues] = useState<LocatedIssue[]>([]);
   const [stdin, setStdin] = useState('');
+  const latestStdin = useRef(stdin);
+  latestStdin.current = stdin;
+  const runPlaceNow = useRef(runPlace);
+  runPlaceNow.current = runPlace;
   const [notice, setNotice] = useState('');
   const [assistantOpen, setAssistantOpen] = useState(assistantWasOpen);
   useEffect(() => { assistantWasOpen = assistantOpen; }, [assistantOpen]);
@@ -231,26 +262,56 @@ function Workspace() {
   };
   useEffect(() => () => saveNow(), []);
   const snippetApplied = useRef('');
+  useEffect(() => { const script = files.find(f => !isPlainFile(f.name)); if (plain && script && sessionStorage.getItem('pyde:snippet-code')) setFileId(script.id); }, [file?.id]);
   useEffect(() => {
     const pendingSnippet = sessionStorage.getItem('pyde:snippet-code');
-    if (file && pendingSnippet && snippetApplied.current !== `${file.id}:${pendingSnippet}`) {
+    if (file && !plain && pendingSnippet && snippetApplied.current !== `${file.id}:${pendingSnippet}`) {
       snippetApplied.current = `${file.id}:${pendingSnippet}`;
       sessionStorage.removeItem('pyde:snippet-code');
-      saveCode(pendingSnippet);
-      setNotice('Snippet loaded into the editor');
+      placeCode(pendingSnippet);
+      setNotice('Snippet added as a cell');
     }
   }, [file?.id]);
-  const saveCode = (next: string) => {
-    setCode(next);
-    if (file) {
-      if (unsaved.current && unsaved.current.id !== file.id) saveNow();
-      unsaved.current = { id: file.id, content: next };
-      if (saveTimer.current) clearTimeout(saveTimer.current);
-      saveTimer.current = setTimeout(saveNow, 650);
-    }
+  const changeCells = (next: Cell[]) => {
+    if (!file) return;
+    openCells.set(file.id, next);
+    redraw(count => count + 1);
+    if (unsaved.current && unsaved.current.id !== file.id) saveNow();
+    unsaved.current = { id: file.id, content: joinCells(next) };
+    if (saveTimer.current) clearTimeout(saveTimer.current);
+    saveTimer.current = setTimeout(saveNow, 650);
   };
+  const cellsNow = () => (file && openCells.get(file.id)) ?? [];
+  const editCell = (id: string, next: string) => changeCells(cellsNow().map(cell => cell.id === id ? { ...cell, code: next } : cell));
+  const insertCells = (index: number, added: Cell[]) => { changeCells(cellsNow().toSpliced(index, 0, ...added)); setCellFocus({ id: added[0].id, at: 'start' }); };
+  /** Puts code in the selected cell when that is empty, otherwise in new cells under it. */
+  const placeCode = (text: string) => {
+    const list = cellsNow();
+    const found = list.findIndex(cell => cell.id === activeCell);
+    const index = found < 0 ? list.length - 1 : found;
+    const added = splitCells(text.trimEnd());
+    if (list[index]?.code.trim()) { insertCells(index + 1, added); return; }
+    changeCells(list.toSpliced(Math.max(index, 0), 1, ...added));
+    setCellFocus({ id: added[0].id, at: 'start' });
+  };
+  const moveCell = (index: number, by: -1 | 1) => { const list = cellsNow(); changeCells(list.toSpliced(index, 1).toSpliced(index + by, 0, list[index])); };
+  const clearOutput = (id: string) => changeRuns(({ [id]: old, ...others }) => { releaseResult(old?.result); return others; });
+  const deleteCell = (id: string) => {
+    if (!file) return;
+    const list = cellsNow();
+    const index = list.findIndex(cell => cell.id === id);
+    if (currentRuns()[id]?.state === 'running') { setNotice('This cell is still running. Stop it first.'); return; }
+    const left = list.toSpliced(index, 1);
+    changeCells(left.length ? left : [newCell()]);
+    clearOutput(id);
+    if (!list[index].code.trim()) return;
+    setDeleted({ fileId: file.id, index, cell: list[index] });
+    setNotice('Cell deleted');
+  };
+  const undoDelete = () => { if (deleted && deleted.fileId === file?.id) insertCells(deleted.index, [deleted.cell]); setNotice(''); };
+  useEffect(() => { if (notice !== 'Cell deleted') setDeleted(null); }, [notice]);
   const addProject = () => { if (!projectName.trim()) return; createProject.mutate({ data: { name: projectName.trim() } }, { onSuccess: p => { setProjectName(''); setNewProjectOpen(false); setProjectId(p.id); qc.invalidateQueries({ queryKey: getListProjectsQueryKey() }); } }); };
-  const openFile = (id: string) => { saveNow(); setFileId(id); initialized.current = ''; };
+  const openFile = (id: string) => { saveNow(); setFileId(id); };
   const addFile = () => {
     if (createFile.isPending) return;
     let number = files.length + 1;
@@ -278,60 +339,97 @@ function Workspace() {
   const removeFile = (id: string) => {
     if (!confirm(`Delete ${files.find(f => f.id === id)?.name ?? 'this file'}?`)) return;
     if (unsaved.current?.id === id) unsaved.current = null;
+    queue.current = queue.current.filter(job => job.fileId !== id);
     deleteFile.mutate({ id }, { onSuccess: () => { qc.invalidateQueries({ queryKey: getListFilesQueryKey() }); if (id === fileId) setFileId(''); } });
   };
-  const runCode = async () => {
-    if (running) return;
-    setPanel('output');
+  const runCells = async (ids: string[], wholeFile = false) => {
+    if (!file) return;
+    const waiting = ids.filter(id => !queue.current.some(job => job.cellId === id) && currentRuns()[id]?.state !== 'running');
+    queue.current.push(...waiting.map((cellId, i) => ({ cellId, fileId: file.id, fileName: file.name, carryInput: wholeFile && i > 0 })));
+    changeRuns(runs => ({ ...runs, ...Object.fromEntries(waiting.map(id => [id, { state: 'waiting', count: runs[id]?.count ?? null, status: '', result: runs[id]?.result ?? null } satisfies CellRun])) }));
+    if (busy.current) return;
+    busy.current = true;
     setRunning(true);
-    setResult(null);
     wakeSound();
-    try {
+    let exitCode = 0;
+    let ran = 0;
+    for (let job = queue.current.shift(); job; job = queue.current.shift()) {
+      const { cellId, fileId: from, fileName } = job;
+      const list = openCells.get(from) ?? [];
+      const index = list.findIndex(cell => cell.id === cellId);
+      const show = (next: CellRun | null) => changeRuns(({ [cellId]: old, ...others }) => {
+        if (old?.result && old.result.runId !== next?.result?.runId) releaseResult(old.result);
+        return next ? { ...others, [cellId]: next } : others;
+      });
+      if (index < 0 || !list[index].code.trim()) { show(null); continue; }
+      const count = (runCount.get(from) ?? 0) + 1;
+      const runId = crypto.randomUUID();
+      const update = (partial: RunResult | null, status: string) => { setResult(partial); setRunStatus(status); show({ state: 'running', count: null, status, result: partial && { ...partial, runId } }); };
       let finished: RunResult;
-      if (runPlace === 'browser') {
-        setRunStatus('Getting Python ready…');
-        finished = await runInBrowser({ code, stdin, fileName: file?.name ?? 'main.py', files: dataFiles, packages: packagesInTab }, (partial, status) => { setResult(partial); setRunStatus(status); });
-      } else {
-        setRunStatus('Running on the server…');
-        serverRunId.current = crypto.randomUUID();
-        const runId = serverRunId.current;
-        const reply = await execute.mutateAsync({ data: { code, stdin, filePath: file?.name, runId } });
-        const stopped = serverRunId.current !== runId;
-        finished = { ...reply, runId, exitCode: stopped ? STOPPED : reply.exitCode, pages: [], files: [] };
+      ran++;
+      try {
+        if (runPlaceNow.current === 'browser') {
+          update(null, pythonIsAlive() ? 'Running…' : 'Getting Python ready…');
+          finished = await runInBrowser({ code: list[index].code, stdin: job.carryInput ? null : latestStdin.current, label: `Cell ${index + 1}`, fileName, session: from, files: dataFilesInTab, packages: packagesInTab }, update);
+        } else {
+          update(null, 'Running on the server…');
+          serverRunId.current = runId;
+          const reply = await execute.mutateAsync({ data: { code: serverCode(list, index), stdin: latestStdin.current, filePath: fileName, runId } });
+          finished = { ...reply, runId, exitCode: serverRunId.current !== runId ? STOPPED : reply.exitCode, pages: [], files: [] };
+          serverRunId.current = '';
+        }
+      } catch {
+        finished = { stdout: '', stderr: 'Python could not start. Check your connection and try again in a moment.', durationMs: 0, exitCode: 1, interpreter: '', runId, images: [], pages: [], files: [] };
       }
+      exitCode = finished.exitCode;
       setResult(finished);
-      if (finished.exitCode !== STOPPED) playCat(finished.exitCode === 0 ? 'meow' : 'hiss');
-    } catch {
-      setNotice('The interpreter could not start. Try again in a moment.');
-      playCat('hiss');
-    } finally {
-      setRunning(false);
+      runCount.set(from, count);
+      show({ state: 'done', count, status: '', result: { ...finished, runId } });
+      if (runPlaceNow.current === 'browser' && !pythonIsAlive()) forgetOrder();
+      if (exitCode !== 0) clearQueue(); // the cells after it usually need this one
     }
+    busy.current = false;
+    setRunning(false);
+    if (ran && exitCode !== STOPPED) playCat(exitCode === 0 ? 'meow' : 'hiss');
   };
+  const runAll = () => runCells(cells.filter(cell => cell.code.trim()).map(cell => cell.id), true);
   const stopCode = () => {
-    if (runPlace === 'browser') { stopInBrowser(); return; }
-    const runId = serverRunId.current;
-    serverRunId.current = '';
-    if (runId) stopExecution.mutate({ data: { runId } });
+    clearQueue();
+    if (serverRunId.current) {
+      const runId = serverRunId.current;
+      serverRunId.current = '';
+      stopExecution.mutate({ data: { runId } });
+    }
+    if (busy.current) stopInBrowser();
   };
+  const restartPython = () => {
+    stopCode();
+    stopInBrowser();
+    forgetOrder();
+    setNotice('Python restarted. All variables are cleared.');
+  };
+  stopOnLeave.current = () => { if (busy.current) stopCode(); };
   const toggleSound = () => { const next = !sound; setSound(next); setSoundOn(next); if (next) playCat('meow'); };
+  const placeIssues = (list: Cell[], found: LintIssue[]): LocatedIssue[] => found.map(issue => ({ ...issue, ...locate(list, issue.line) }));
   const formatCode = () => format.mutate({ data: { code } }, { onSuccess: r => {
-    saveCode(r.code);
-    lint.mutate({ data: { code: r.code } }, {
+    const old = cellsNow();
+    const tidy = splitCells(r.code).map(cell => ({ ...cell, code: cell.code.replace(/^\n+|\s+$/g, '') }));
+    const next = tidy.length === old.length ? tidy.map((cell, i) => ({ ...cell, id: old[i].id })) : tidy;
+    changeCells(next);
+    lint.mutate({ data: { code: joinCells(next) } }, {
       onSuccess: result => {
-        setIssues(result);
+        setIssues(placeIssues(next, result));
         setPanel('problems');
         setNotice(`Formatted with ${r.formatter} · ${result.length} inspection ${result.length === 1 ? 'issue' : 'issues'}`);
       },
       onError: () => setNotice(`Formatted with ${r.formatter}; inspection could not finish.`),
     });
-  }, onError: () => setNotice('Formatting failed. Check that Black or autopep8 is available.') });
-  const lintCode = () => { setPanel('problems'); lint.mutate({ data: { code } }, { onSuccess: setIssues }); };
+  }, onError: () => setNotice('Formatting failed. Check the code for mistakes, then try again.') });
+  const lintCode = () => { setPanel('problems'); lint.mutate({ data: { code } }, { onSuccess: found => setIssues(placeIssues(cells, found)) }); };
   const applyAssistantCode = (next: string) => {
-    if (!file) { setNotice('Add a file first, then use this code.'); return; }
-    if (code.trim() && !confirm(`Replace everything in ${file.name} with this code?`)) return;
-    saveCode(next);
-    setNotice('Code placed in the editor');
+    if (!file || plain) { setNotice('Open a Python file first, then use this code.'); return; }
+    placeCode(next);
+    setNotice('Code added as a cell');
   };
   if (projectsQ.isLoading) return <LoadingState label="Opening your studio…" />;
   if (projectsQ.isError) return <ErrorState label="Could not load your projects." retry={() => projectsQ.refetch()} />;
@@ -339,21 +437,24 @@ function Workspace() {
     <div className="mb-5 flex flex-wrap items-end justify-between gap-4 fade-up">
       <div><div className="mb-1 flex items-center gap-2 text-xs text-[hsl(var(--muted-foreground))]"><span className="h-1.5 w-1.5 rounded-full bg-[hsl(var(--accent))]" /> your coding studio</div><h1 className="studio-title text-3xl font-bold md:text-4xl">Make something <span className="text-[hsl(var(--primary))]">useful.</span></h1></div>
       <div className="flex items-center gap-2">
-        <select data-testid="select-project" value={projectId} onChange={e => { saveNow(); setProjectId(e.target.value); setFileId(''); initialized.current = ''; }} className="button-soft max-w-[190px] rounded-xl px-3 py-2 text-sm text-[hsl(var(--foreground))] outline-none"><option value="" className="bg-[color:var(--pd-bg-3a241b,#3a241b)]">Scratch files</option>{projects.map(p => <option key={p.id} value={p.id} className="bg-[color:var(--pd-bg-3a241b,#3a241b)]">{p.name}</option>)}</select>
+        <select data-testid="select-project" value={projectId} onChange={e => { saveNow(); setProjectId(e.target.value); setFileId(''); }} className="button-soft max-w-[190px] rounded-xl px-3 py-2 text-sm text-[hsl(var(--foreground))] outline-none"><option value="" className="bg-[color:var(--pd-bg-3a241b,#3a241b)]">Scratch files</option>{projects.map(p => <option key={p.id} value={p.id} className="bg-[color:var(--pd-bg-3a241b,#3a241b)]">{p.name}</option>)}</select>
         <button data-testid="button-new-project" onClick={() => setNewProjectOpen(true)} className="button-primary flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-bold"><Plus size={16} /> <span className="hidden sm:inline">Project</span></button>
       </div>
     </div>
     {newProjectOpen && <div className="surface mb-4 flex max-w-xl items-center gap-2 rounded-xl p-3 fade-up"><input autoFocus data-testid="input-project-name" value={projectName} onChange={e => setProjectName(e.target.value)} onKeyDown={e => e.key === 'Enter' && addProject()} placeholder="Name your next project" className="min-w-0 flex-1 bg-transparent px-2 text-sm outline-none placeholder:text-[hsl(var(--muted-foreground))]" /><button data-testid="button-create-project" onClick={addProject} className="button-primary rounded-lg px-3 py-2 text-xs font-bold">{createProject.isPending ? 'Creating…' : 'Create'}</button><IconButton label="Cancel new project" onClick={() => setNewProjectOpen(false)} className="text-[hsl(var(--muted-foreground))]"><X size={15} /></IconButton></div>}
     {!project && !files.length ? <EmptyProjects onCreate={() => setNewProjectOpen(true)} /> : <div className={`grid min-h-0 flex-1 gap-4 transition-[grid-template-columns] duration-200 xl:grid-rows-[minmax(0,1fr)] ${fileRailCollapsed ? 'min-[56rem]:grid-cols-[60px_minmax(0,1fr)] xl:grid-cols-[60px_minmax(0,1fr)_275px]' : 'min-[56rem]:grid-cols-[215px_minmax(0,1fr)] xl:grid-cols-[215px_minmax(0,1fr)_275px]'}`}>
       <FileRail project={project} files={files} activeId={fileId} collapsed={fileRailCollapsed} onToggleCollapse={() => setFileRailCollapsed(value => !value)} renamingId={renamingFile} onRenaming={setRenamingFile} onSelect={id => { if (id !== fileId) openFile(id); }} onAdd={addFile} onRename={nameFile} onDelete={removeFile} loading={filesQ.isLoading} onDeleteProject={() => { if (!projectId) return; if (confirm(`Delete ${project?.name ?? 'this project'}?`)) deleteProject.mutate({ id: projectId }, { onSuccess: () => { setProjectId(''); qc.invalidateQueries({ queryKey: getListProjectsQueryKey() }); } }); }} />
-      <div className="panel-scroll flex min-h-0 min-w-0 flex-col gap-4 rounded-2xl"><div className="surface flex h-[70dvh] min-h-[400px] min-w-0 shrink-0 flex-col overflow-hidden rounded-2xl fade-up xl:h-full xl:min-h-0">
-         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[hsl(var(--border))] bg-[color:var(--pd-overlay,#fff)]/[.018] px-3 py-2.5"><div className="flex items-center gap-3 text-xs"><FileCode2 size={15} className="text-[hsl(var(--primary))]" /><span data-testid="text-active-file" className="code-text">{file?.name ?? 'no_file.py'}</span>{file?.name.endsWith('.py') && <span className="rounded-md bg-[hsl(var(--accent))]/10 px-1.5 py-0.5 text-[10px] text-[hsl(var(--accent))]">python</span>}</div><div className="flex items-center gap-1"><span data-testid="status-save" className="mr-2 hidden items-center gap-1 text-[10px] text-[hsl(var(--muted-foreground))] sm:flex">{updateFile.isPending ? <LoaderCircle size={11} className="animate-spin" /> : <Check size={11} className="text-[hsl(var(--accent))]" />} {updateFile.isPending ? 'saving' : 'saved'}</span><IconButton label="Format code" onClick={formatCode} disabled={!file || format.isPending} className="text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--primary))]"><WandSparkles size={15} /></IconButton><IconButton label="Open Assistant" onClick={() => setAssistantOpen(open => !open)} className="button-soft flex items-center gap-1.5 px-2.5 text-[hsl(var(--primary))]"><MessageSquareText size={15} /><span className="hidden text-xs font-bold sm:inline">Assistant</span></IconButton><IconButton label={sound ? 'Turn cat sounds off' : 'Turn cat sounds on'} onClick={toggleSound} className="text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--primary))]">{sound ? <Volume2 size={15} /> : <VolumeX size={15} />}</IconButton>{running ? <IconButton label="Stop Python" onClick={stopCode} className="button-primary px-3"><Square size={13} fill="currentColor" /><span className="ml-1 hidden text-xs font-bold sm:inline">Stop</span></IconButton> : <IconButton label="Run Python" onClick={runCode} disabled={!file} className="button-primary px-3"><Play size={15} fill="currentColor" /><span className="ml-1 hidden text-xs font-bold sm:inline">Run</span></IconButton>}</div></div>
-         <div className="mobile-scroll min-h-0 flex-1 overflow-x-auto overflow-y-hidden scrollbar-thin"><PythonEditor value={code} onChange={saveCode} placeholder="Python code editor" /></div>
-      </div>{result && <VisualOutput result={result} running={running} />}</div>
+      <div className="surface flex h-[70dvh] min-h-[400px] min-w-0 flex-col overflow-hidden rounded-2xl fade-up xl:h-full xl:min-h-0">
+         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[hsl(var(--border))] bg-[color:var(--pd-overlay,#fff)]/[.018] px-3 py-2.5"><div className="flex items-center gap-3 text-xs"><FileCode2 size={15} className="text-[hsl(var(--primary))]" /><span data-testid="text-active-file" className="code-text">{file?.name ?? 'no_file.py'}</span>{file?.name.endsWith('.py') && <span className="rounded-md bg-[hsl(var(--accent))]/10 px-1.5 py-0.5 text-[10px] text-[hsl(var(--accent))]">python</span>}</div><div className="flex items-center gap-1"><span data-testid="status-save" className="mr-2 hidden items-center gap-1 text-[10px] text-[hsl(var(--muted-foreground))] sm:flex">{updateFile.isPending ? <LoaderCircle size={11} className="animate-spin" /> : <Check size={11} className="text-[hsl(var(--accent))]" />} {updateFile.isPending ? 'saving' : 'saved'}</span><IconButton label="Format code" onClick={formatCode} disabled={!file || plain || format.isPending} className="text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--primary))]"><WandSparkles size={15} /></IconButton><IconButton label="Open Assistant" onClick={() => setAssistantOpen(open => !open)} className="button-soft flex items-center gap-1.5 px-2.5 text-[hsl(var(--primary))]"><MessageSquareText size={15} /><span className="hidden text-xs font-bold sm:inline">Assistant</span></IconButton><IconButton label="Restart Python" onClick={restartPython} disabled={!file || plain} className="text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--primary))]"><RotateCcw size={15} /></IconButton><IconButton label={sound ? 'Turn cat sounds off' : 'Turn cat sounds on'} onClick={toggleSound} className="text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--primary))]">{sound ? <Volume2 size={15} /> : <VolumeX size={15} />}</IconButton>{running ? <IconButton label="Stop Python" onClick={stopCode} className="button-primary px-3"><Square size={13} fill="currentColor" /><span className="ml-1 hidden text-xs font-bold sm:inline">Stop</span></IconButton> : <IconButton label="Run all cells" onClick={runAll} disabled={!file || plain} className="button-primary px-3"><Play size={15} fill="currentColor" /><span className="ml-1 hidden whitespace-nowrap text-xs font-bold sm:inline">Run all</span></IconButton>}</div></div>
+         {!file ? <div className="flex flex-1 items-center justify-center p-6 text-center text-xs text-[hsl(var(--muted-foreground))]">{filesQ.isLoading ? 'Opening your files…' : 'Add a file on the left to start writing.'}</div>
+          : plain ? <div className="min-h-0 flex-1"><PythonEditor key={file.id} value={cells[0]?.code ?? ''} onChange={next => editCell(cells[0].id, next)} placeholder={`Text of ${file.name}`} /></div>
+            : <CellNotebook key={file.id} cells={cells} runs={runs} activeId={activeCell} focus={cellFocus} onActive={setActiveCell} onFocus={setCellFocus} onChange={editCell} onRun={id => runCells([id])} onStop={stopCode}
+              onAdd={index => insertCells(index, [newCell()])} onMove={moveCell} onDelete={deleteCell} onClear={clearOutput} />}
+      </div>
       <Inspector panel={panel} setPanel={setPanel} result={result} issues={issues} stdin={stdin} setStdin={setStdin} lintCode={lintCode} runStatus={running ? runStatus : ''} runPlace={runPlace} setRunPlace={setRunPlace} dataFiles={dataFiles} setDataFiles={setDataFiles} />
     </div>}
     {assistantOpen && <AssistantPanel fileName={file?.name ?? 'untitled.py'} code={code} output={result ? `${result.stdout}\n${result.stderr}`.trim() : ''} failed={!running && !!result && result.exitCode !== 0} onUseCode={applyAssistantCode} onClose={() => setAssistantOpen(false)} />}
-    {notice && <div className="fixed bottom-5 right-5 z-30 flex items-center gap-2 rounded-xl border border-[hsl(var(--accent))]/30 bg-[color:var(--pd-bg-38402a,#38402a)] px-4 py-3 text-xs text-[color:var(--pd-text-e1e5b8,#e1e5b8)] shadow-2xl fade-up"><Check size={14} />{notice}<IconButton label="Dismiss notice" onClick={() => setNotice('')} className="ml-2 p-0"><X size={13} /></IconButton></div>}
+    {notice && <div className="fixed bottom-5 right-5 z-30 flex items-center gap-2 rounded-xl border border-[hsl(var(--accent))]/30 bg-[color:var(--pd-bg-38402a,#38402a)] px-4 py-3 text-xs text-[color:var(--pd-text-e1e5b8,#e1e5b8)] shadow-2xl fade-up"><Check size={14} />{notice}{deleted && <button type="button" data-testid="button-undo-delete" onClick={undoDelete} className="font-bold underline">Undo</button>}<IconButton label="Dismiss notice" onClick={() => setNotice('')} className="ml-2 p-0"><X size={13} /></IconButton></div>}
   </div>;
 }
 
@@ -373,7 +474,7 @@ function FileRail({ project, files, activeId, collapsed, renamingId, onRenaming,
   </div>;
 }
 
-function Inspector({ panel, setPanel, result, issues, stdin, setStdin, lintCode, runStatus, runPlace, setRunPlace, dataFiles, setDataFiles }: { panel: string; setPanel: (p: 'output' | 'problems' | 'terminal' | 'packages') => void; result: RunResult | null; issues: LintIssue[]; stdin: string; setStdin: (s: string) => void; lintCode: () => void; runStatus: string; runPlace: RunPlace; setRunPlace: (place: RunPlace) => void; dataFiles: DataFile[]; setDataFiles: (files: DataFile[]) => void }) {
+function Inspector({ panel, setPanel, result, issues, stdin, setStdin, lintCode, runStatus, runPlace, setRunPlace, dataFiles, setDataFiles }: { panel: string; setPanel: (p: 'output' | 'problems' | 'terminal' | 'packages') => void; result: RunResult | null; issues: LocatedIssue[]; stdin: string; setStdin: (s: string) => void; lintCode: () => void; runStatus: string; runPlace: RunPlace; setRunPlace: (place: RunPlace) => void; dataFiles: DataFile[]; setDataFiles: (files: DataFile[]) => void }) {
   const packagesQ = useListPackages({ query: { queryKey: getListPackagesQueryKey() } });
   const install = useInstallPackage();
   const uninstall = useUninstallPackage();
@@ -389,9 +490,9 @@ function Inspector({ panel, setPanel, result, issues, stdin, setStdin, lintCode,
   const panels = [{ id: 'output', label: 'Output', icon: SquareTerminal }, { id: 'problems', label: 'Problems', icon: AlertCircle }, { id: 'terminal', label: 'Input', icon: List }, { id: 'packages', label: 'Packages', icon: Package }];
   const packages = packagesQ.data ?? [];
   return <div className="surface flex min-h-[300px] flex-col overflow-hidden rounded-2xl min-[56rem]:col-span-2 xl:col-span-1 xl:min-h-0 fade-up"><div className="flex shrink-0 overflow-x-auto border-b border-[hsl(var(--border))]">{panels.map(({ id, label, icon: Icon }) => <button data-testid={`button-panel-${id}`} key={id} onClick={() => setPanel(id as 'output')} className={`flex items-center flex-1 justify-center gap-1 whitespace-nowrap border-b-2 px-1 py-3 text-[11px] transition ${panel === id ? 'border-[hsl(var(--primary))] text-[hsl(var(--primary))]' : 'border-transparent text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--foreground))]'}`}><Icon size={12} className="shrink-0" /><span className="text-[11px]">{label}</span>{id === 'problems' && issues.length > 0 && <span className="rounded-full bg-[hsl(var(--destructive))]/15 px-1.5 text-[9px]">{issues.length}</span>}</button>)}</div><div data-testid="inspector-content" className="panel-scroll min-h-0 flex-1 p-4">
-    {panel === 'output' && <div className="h-full"><div className="mb-3 flex items-center justify-between"><span className="text-xs font-bold">Run output</span>{runStatus ? <span data-testid="status-running" className="flex min-w-0 items-center gap-1.5 text-[10px] text-[hsl(var(--primary))]"><LoaderCircle size={11} className="shrink-0 animate-spin" />{runStatus}</span> : result && <span data-testid="status-exit-code" className={`code-text text-[10px] ${result.exitCode === 0 ? 'text-[hsl(var(--accent))]' : 'text-[hsl(var(--destructive))]'}`}>{result.exitCode === 0 ? 'finished cleanly' : result.exitCode === STOPPED ? 'stopped' : `exit ${result.exitCode}`}</span>}</div>{result ? <><pre data-testid="text-stdout" className="code-text min-h-[150px] whitespace-pre-wrap break-words rounded-xl bg-[color:var(--pd-bg-17101e,#17101e)] p-3 text-[13px] font-medium leading-relaxed text-[color:var(--pd-text-d7d0c5,#d7d0c5)]">{result.stdout || (result.stderr && !runStatus) ? result.stdout : <span className="text-[hsl(var(--muted-foreground))]">{runStatus ? '…' : 'No printed output'}</span>}{result.stderr && <span className="text-[hsl(var(--destructive))]">{`${result.stdout ? '\n' : ''}${result.stderr}`}</span>}</pre>{result.images.length + result.pages.length > 0 && <p className="mt-2 text-[11px] text-[hsl(var(--primary))]">Charts and tables are under the editor.</p>}<div className="mt-3 flex gap-3 text-[10px] text-[hsl(var(--muted-foreground))]"><span>{result.durationMs}ms</span><span>{result.interpreter}</span></div></> : <div className="flex min-h-[220px] flex-col items-center justify-center text-center"><div className="mb-3 rounded-2xl bg-[hsl(var(--primary))]/10 p-3 text-[hsl(var(--primary))]"><Play size={18} /></div><p className="text-xs text-[hsl(var(--muted-foreground))]">Run your file to see what it says.</p><p className="mt-1 text-[10px] text-[hsl(var(--muted-foreground))]/70">Output will appear here</p></div>}</div>}
-    {panel === 'problems' && <div><div className="mb-3 flex items-center justify-between"><span className="text-xs font-bold">Lint problems</span><button data-testid="button-lint-code" onClick={lintCode} className="text-[10px] text-[hsl(var(--primary))]">Scan file</button></div>{issues.length ? issues.map((issue, i) => <div data-testid={`row-lint-issue-${i}`} key={i} className="mb-2 rounded-xl border border-[hsl(var(--border))] bg-[color:var(--pd-overlay,#fff)]/[.02] p-3"><div className="flex items-center justify-between text-[10px]"><span className={issue.severity === 'error' ? 'text-[hsl(var(--destructive))]' : 'text-[hsl(var(--primary))]'}>{issue.severity}</span><span className="code-text text-[hsl(var(--muted-foreground))]">line {issue.line}:{issue.column}</span></div><p className="mt-1 text-xs">{issue.message}</p></div>) : <div className="flex min-h-[220px] flex-col items-center justify-center text-center text-xs text-[hsl(var(--muted-foreground))]"><Check className="mb-3 text-[hsl(var(--accent))]" size={21} /><span>No findings yet.</span><span className="mt-1 text-[10px]">Scan when you are ready.</span></div>}</div>}
-    {panel === 'terminal' && <div><div className="mb-3 flex items-center gap-2 text-xs font-bold"><SquareTerminal size={14} className="text-[hsl(var(--accent))]" /> stdin</div><p className="mb-3 text-[11px] leading-relaxed text-[hsl(var(--muted-foreground))]">Optional input passed to your Python process on the next run.</p><textarea data-testid="textarea-stdin" value={stdin} onChange={e => setStdin(e.target.value)} placeholder="Type input here…" className="code-text h-36 w-full resize-none rounded-xl border border-[hsl(var(--border))] bg-[color:var(--pd-bg-17101e,#17101e)] p-3 text-xs outline-none focus:border-[hsl(var(--primary))]" />
+    {panel === 'output' && <div className="h-full"><div className="mb-3 flex items-center justify-between"><span className="text-xs font-bold">Latest output</span>{runStatus ? <span data-testid="status-running" className="flex min-w-0 items-center gap-1.5 text-[10px] text-[hsl(var(--primary))]"><LoaderCircle size={11} className="shrink-0 animate-spin" />{runStatus}</span> : result && <span data-testid="status-exit-code" className={`code-text text-[10px] ${result.exitCode === 0 ? 'text-[hsl(var(--accent))]' : 'text-[hsl(var(--destructive))]'}`}>{result.exitCode === 0 ? 'finished cleanly' : result.exitCode === STOPPED ? 'stopped' : `exit ${result.exitCode}`}</span>}</div>{result ? <><pre data-testid="text-stdout" className="code-text min-h-[150px] whitespace-pre-wrap break-words rounded-xl bg-[color:var(--pd-bg-17101e,#17101e)] p-3 text-[13px] font-medium leading-relaxed text-[color:var(--pd-text-d7d0c5,#d7d0c5)]">{result.stdout || (result.stderr && !runStatus) ? result.stdout : <span className="text-[hsl(var(--muted-foreground))]">{runStatus ? '…' : 'No printed output'}</span>}{result.stderr && <span className="text-[hsl(var(--destructive))]">{`${result.stdout ? '\n' : ''}${result.stderr}`}</span>}</pre>{result.images.length + result.pages.length > 0 && <p className="mt-2 text-[11px] text-[hsl(var(--primary))]">Charts and tables are under the cell.</p>}<div className="mt-3 flex gap-3 text-[10px] text-[hsl(var(--muted-foreground))]"><span>{result.durationMs}ms</span><span>{result.interpreter}</span></div></> : <div className="flex min-h-[220px] flex-col items-center justify-center text-center"><div className="mb-3 rounded-2xl bg-[hsl(var(--primary))]/10 p-3 text-[hsl(var(--primary))]"><Play size={18} /></div><p className="text-xs text-[hsl(var(--muted-foreground))]">Run a cell to see what it says.</p><p className="mt-1 text-[10px] text-[hsl(var(--muted-foreground))]/70">Output will appear here</p></div>}</div>}
+    {panel === 'problems' && <div><div className="mb-3 flex items-center justify-between"><span className="text-xs font-bold">Lint problems</span><button data-testid="button-lint-code" onClick={lintCode} className="text-[10px] text-[hsl(var(--primary))]">Scan file</button></div>{issues.length ? issues.map((issue, i) => <div data-testid={`row-lint-issue-${i}`} key={i} className="mb-2 rounded-xl border border-[hsl(var(--border))] bg-[color:var(--pd-overlay,#fff)]/[.02] p-3"><div className="flex items-center justify-between text-[10px]"><span className={issue.severity === 'error' ? 'text-[hsl(var(--destructive))]' : 'text-[hsl(var(--primary))]'}>{issue.severity}</span><span className="code-text text-[hsl(var(--muted-foreground))]">{issue.cell ? `cell ${issue.cell}, ` : ''}line {issue.line}:{issue.column}</span></div><p className="mt-1 text-xs">{issue.message}</p></div>) : <div className="flex min-h-[220px] flex-col items-center justify-center text-center text-xs text-[hsl(var(--muted-foreground))]"><Check className="mb-3 text-[hsl(var(--accent))]" size={21} /><span>No findings yet.</span><span className="mt-1 text-[10px]">Scan when you are ready.</span></div>}</div>}
+    {panel === 'terminal' && <div><div className="mb-3 flex items-center gap-2 text-xs font-bold"><SquareTerminal size={14} className="text-[hsl(var(--accent))]" /> stdin</div><p className="mb-3 text-[11px] leading-relaxed text-[hsl(var(--muted-foreground))]">Answers for input(), one per line. A single cell starts from the first line. Run all goes down the lines in order.</p><textarea data-testid="textarea-stdin" value={stdin} onChange={e => setStdin(e.target.value)} placeholder="Type input here…" className="code-text h-36 w-full resize-none rounded-xl border border-[hsl(var(--border))] bg-[color:var(--pd-bg-17101e,#17101e)] p-3 text-xs outline-none focus:border-[hsl(var(--primary))]" />
       <div className="mb-2 mt-5 flex items-center justify-between text-xs font-bold"><span>Data files</span><label className="button-soft flex cursor-pointer items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[hsl(var(--primary))]"><Upload size={13} /> Add<input data-testid="input-data-files" type="file" multiple className="sr-only" onChange={e => { void addDataFiles(e.target.files); e.target.value = ''; }} /></label></div>
       <p className="mb-3 text-[11px] leading-relaxed text-[hsl(var(--muted-foreground))]">{runPlace === 'browser' ? 'Add a CSV, Excel file or picture, then open it by name. Files stay on this computer until you close or refresh the tab.' : 'Data files only work when code runs in this browser. You can switch that in Packages.'}</p>
       {dataFiles.map(item => <div key={item.name} className="flex items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-xs"><code className="code-text min-w-0 truncate">{item.name}</code><IconButton label={`Remove ${item.name}`} onClick={() => setDataFiles(dataFiles.filter(other => other !== item))} className="p-1 text-[hsl(var(--muted-foreground))]"><X size={12} /></IconButton></div>)}

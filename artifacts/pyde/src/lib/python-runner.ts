@@ -7,23 +7,23 @@ export type RunResult = {
   pages: string[]; files: SavedFile[];
 };
 export const STOPPED = 130;
+const FORGOTTEN = 'Your variables were cleared, so run the earlier cells again.';
 
 const imageTypes: Record<string, string> = { jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp' };
 const emptyResult = (): RunResult => ({ stdout: '', stderr: '', durationMs: 0, exitCode: 0, interpreter: 'Python in your browser', runId: null, images: [], pages: [], files: [] });
 
 let worker: Worker | null = null;
 let finish: ((exitCode: number, note?: string) => void) | null = null;
-let urls: string[] = [];
+let sentFiles = new WeakSet<Uint8Array>(); // sending a data file again would undo changes an earlier cell made to it
 
 /** Runs code in the visitor's own browser. `onUpdate` gets the output as it appears. */
 export function runInBrowser(request: RunRequest, onUpdate: (result: RunResult, status: string) => void): Promise<RunResult> {
-  urls.forEach(url => URL.revokeObjectURL(url));
-  urls = [];
   const result = emptyResult();
   let status = 'Getting Python ready…';
   let frame = 0;
   const update = () => { frame ||= requestAnimationFrame(() => { frame = 0; if (finish) onUpdate({ ...result }, status); }); };
-  const link = (data: Uint8Array, type: string) => { const url = URL.createObjectURL(new Blob([data as BlobPart], { type })); urls.push(url); return url; };
+  const link = (data: Uint8Array, type: string) => { return URL.createObjectURL(new Blob([data as BlobPart], { type })); };
+  if (!worker) sentFiles = new WeakSet();
   const current = worker ??= new Worker(new URL('./python-worker.ts', import.meta.url), { type: 'module' });
 
   return new Promise(resolve => {
@@ -38,7 +38,7 @@ export function runInBrowser(request: RunRequest, onUpdate: (result: RunResult, 
       if (worker !== current) return; // an older run that was already stopped
       current.terminate();
       worker = null;
-      finish?.(1, `Python stopped: ${message || 'it may have run out of memory.'}\nCheck your connection and run again. Very large data may not fit in a browser tab.`);
+      finish?.(1, `Python stopped: ${message || 'it may have run out of memory.'}\nCheck your connection and run again. Very large data may not fit in a browser tab.\n${FORGOTTEN}`);
     };
     current.onerror = event => crash(event.message);
     current.onmessage = ({ data }) => {
@@ -58,7 +58,9 @@ export function runInBrowser(request: RunRequest, onUpdate: (result: RunResult, 
       }
       update();
     };
-    current.postMessage(request);
+    const files = request.files.filter(file => !sentFiles.has(file.data));
+    files.forEach(file => sentFiles.add(file.data));
+    current.postMessage({ ...request, files });
   });
 }
 
@@ -66,5 +68,13 @@ export function runInBrowser(request: RunRequest, onUpdate: (result: RunResult, 
 export function stopInBrowser(): void {
   worker?.terminate();
   worker = null;
-  finish?.(STOPPED, 'Stopped.');
+  finish?.(STOPPED, `Stopped. ${FORGOTTEN}`);
+}
+
+/** False before the first run and after a stop or crash, when no variables are left. */
+export const pythonIsAlive = () => worker !== null;
+
+/** Frees the pictures and files of an output that is no longer shown. */
+export function releaseResult(result: RunResult | null | undefined): void {
+  for (const url of [...(result?.images.map(image => image.dataUrl) ?? []), ...(result?.files.map(file => file.url) ?? [])]) if (url.startsWith('blob:')) URL.revokeObjectURL(url);
 }

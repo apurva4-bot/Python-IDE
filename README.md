@@ -14,6 +14,7 @@ I wanted one place to practise Python and machine learning without jumping betwe
 
 **Coding**
 
+- Code cells like Colab and Jupyter. Each cell has its own Run button and output, and cells in a file share variables. Shift+Enter runs a cell and moves to the next one
 - An editor with syntax colours, line numbers, code folding and search/replace
 - Output appears while the code is still running, and a Stop button ends endless loops
 - Input for `input()`, formatting with **black** and checking with **pyflakes**
@@ -21,7 +22,7 @@ I wanted one place to practise Python and machine learning without jumping betwe
 
 **Charts and machine learning**
 
-- matplotlib, seaborn, plotly, OpenCV and pandas results show up under the editor. Click a picture to enlarge it or save it
+- matplotlib, seaborn, plotly, OpenCV and pandas results show up under the cell that made them. Click a picture to enlarge it or save it
 - pandas, scikit-learn, XGBoost, LightGBM, SciPy, statsmodels and more load by themselves when you import them
 - Add your own CSV or Excel files and open them by name. Files your code saves can be downloaded
 
@@ -132,6 +133,8 @@ Both deploy from the `pyde` branch and update automatically when it changes.
 - There's no password reset yet, so don't forget yours.
 - The first run of a library downloads it, which can take up to a minute. After that it's quick.
 - TensorFlow and PyTorch don't run in the browser, and they're too big for the free server.
+- Outputs stay while the tab is open. After a refresh your code is still there, but you run the cells again, and the same goes for variables after you press Stop.
+- Cells are saved as a normal `.py` file with a `# %%` line between them, the same way VS Code does it.
 - Data files you add for your code stay on your computer and are gone when you refresh the page.
 - Questions to the Assistant are sent to Google Gemini or Groq together with the open file and its last output. On Gemini's free tier Google may use them to improve its products, so don't send anything private.
 - The free Render plan puts the API to sleep after about 15 minutes without use. The first thing you do after that can take a minute while it wakes up.

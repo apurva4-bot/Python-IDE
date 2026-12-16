@@ -8,6 +8,8 @@ PICTURES = (".png", ".jpg", ".jpeg", ".gif", ".webp")
 HOME = os.getcwd()
 DOWNLOAD_CACHES = {"seaborn-data", "scikit_learn_data", "nltk_data", "__pycache__"}
 _count = 0
+_session = None
+_sessions = {}
 
 
 # Harmless notice from a library about the browser itself, not about the user's code.
@@ -107,33 +109,42 @@ def snapshot():
     return found
 
 
-def execute(code, filename):
+def open_session(session):
+    """Every file keeps its own variables, and its cells share them. Swap them when another file runs."""
+    global _session
     scope = sys.modules["__main__"].__dict__
-    for name in [name for name in scope if not name.startswith("__")]:
-        del scope[name]
+    if session != _session:
+        _sessions[_session] = {name: scope.pop(name) for name in list(scope) if not name.startswith("__")}
+        scope.update(_sessions.pop(session, {}))
+        _session = session
     scope["__name__"] = "__main__"
+    return scope
+
+
+def execute(code, filename, session):
+    scope = open_session(session)
     linecache.cache[filename] = (len(code), None, code.splitlines(True), filename)
     tree = ast.parse(code, filename)
     last = tree.body.pop() if tree.body and isinstance(tree.body[-1], ast.Expr) else None
     exec(compile(tree, filename, "exec"), scope)
     if last:
-        # Like a notebook: a chart or table on the last line is shown.
+        # Like a notebook: the value on the last line is shown, unless the line ends with ";".
         value = eval(compile(ast.Expression(last.value), filename, "eval"), scope)
-        if value is not None:
-            show_rich(value)
+        if value is not None and not code.rstrip().endswith(";") and not show_rich(value):
+            print(repr(value))
 
 
-def run(code, filename, imports):
+def run(code, filename, imports, session, script):
     global _count
     _count = 0
     os.chdir(HOME)
-    sys.argv = [filename]
+    sys.argv = [script]
     builtins.display = display
     before = snapshot()
     status = 0
     try:
         prepare(set(imports))
-        execute(code, filename)
+        execute(code, filename, session)
     except SystemExit as stop:
         if isinstance(stop.code, int):
             status = stop.code
