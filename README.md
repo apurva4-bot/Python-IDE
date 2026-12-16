@@ -2,7 +2,7 @@
 
 A small Python IDE that runs in the browser. You write code, hit Run, and the output, charts and tables show up right there. Nothing to install, and your projects are still there the next time you log in.
 
-I wanted one place to practise Python and machine learning without jumping between PyCharm, Colab and a notes app, and I wanted it to look cosy instead of like office software. So it has a warm brown theme, a light version of it, cats for profile pictures, and it meows when your code works.
+I wanted one place to practise Python and machine learning without jumping between PyCharm, Colab and a notes app, and I wanted it to look cosy instead of like office software. So it has a warm brown theme, a light version of it, cats for profile pictures, and it hisses like a cat when your code breaks.
 
 **Live:** https://pyde-phi.vercel.app
 
@@ -14,7 +14,7 @@ I wanted one place to practise Python and machine learning without jumping betwe
 
 **Coding**
 
-- Code cells like Colab and Jupyter. Each cell has its own Run button and output, and cells in a file share variables. Shift+Enter runs a cell and moves to the next one
+- Code cells like Colab and Jupyter. Each cell has its own Run button and output, and cells in a file share variables. Ctrl+Enter runs a cell, Shift+Enter runs it and moves on, and Ctrl+Shift+Enter runs them all
 - An editor with syntax colours, line numbers, code folding and search/replace
 - Output appears while the code is still running, and a Stop button ends endless loops
 - Input for `input()`, formatting with **black** and checking with **pyflakes**
@@ -32,7 +32,8 @@ I wanted one place to practise Python and machine learning without jumping betwe
 - Notes with headings, numbered lists, checklists, colours, emojis, pictures, code blocks and attached files. Common typos are fixed as you type, and you can turn that off
 - A snippets page for code you keep reusing
 - Accounts, so your projects and notes stay private, with cat profile pictures to pick from
-- A meow when a run works and a hiss when it doesn't. The speaker button turns that off
+- A soft chime when a run works and a cat hiss when it doesn't. The speaker button mutes both
+- A sidebar that folds down to icons when you want more room
 - Dark and light themes
 
 ![Notes page, light theme](screenshots/notes-light.jpg)

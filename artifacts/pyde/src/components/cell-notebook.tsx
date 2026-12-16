@@ -55,7 +55,7 @@ export function CellNotebook({ cells, runs, activeId, focus, onActive, onFocus, 
         </section>
       </Fragment>;
     })}
-    <div className="cell-end"><button type="button" data-testid="button-add-cell" onClick={() => onAdd(cells.length)} className="button-soft flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-[hsl(var(--primary))]"><Plus size={14} /><span className="text-xs font-bold">Code</span></button><span>Shift+Enter runs a cell and moves to the next one</span></div>
+    <div className="cell-end"><button type="button" data-testid="button-add-cell" onClick={() => onAdd(cells.length)} className="button-soft flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-[hsl(var(--primary))]"><Plus size={14} /><span className="text-xs font-bold">Code</span></button><span>Ctrl+Enter runs the cell · Shift+Enter runs it and moves on · Ctrl+Shift+Enter runs all</span></div>
   </div>;
 }
 
