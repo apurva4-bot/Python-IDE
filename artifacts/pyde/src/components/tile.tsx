@@ -13,7 +13,7 @@ export function shortDate(value?: string): string {
   return new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short' }).format(Number.isNaN(date.getTime()) ? new Date() : date);
 }
 
-function NameBox({ name, maxLength, onDone }: { name: string; maxLength: number; onDone: (value: string | null) => void }) {
+export function NameBox({ name, maxLength, onDone }: { name: string; maxLength: number; onDone: (value: string | null) => void }) {
   const input = useRef<HTMLInputElement>(null);
   const finished = useRef(false);
   const finish = (value: string | null) => {

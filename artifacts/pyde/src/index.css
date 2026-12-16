@@ -134,14 +134,14 @@ button, input, textarea, select { font: inherit; } button { cursor: pointer; } b
 /* Saved files and notes are paper with dark ink: notes are small vanilla boxes, files are thin rows in five tints. The open one is filled with its own colour. */
 .tile-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); grid-auto-rows: max-content; align-content: start; gap: 7px; padding: 4px; }
 .tile { --ink: #2f180c; --ink-soft: #5b3d28; --paper: #eedfb8; --edge: #cfb27c; position: relative; display: flex; flex-direction: column; justify-content: space-between; min-width: 0; min-height: 66px; padding: 7px 7px 5px 9px; color: var(--ink); background: var(--paper); border: 1px solid var(--edge); border-radius: 9px; transition: translate .18s ease, box-shadow .18s ease, filter .18s ease; }
-.tint-1 { --paper: #eec9a6; --edge: #cd9a6c; } .tint-2 { --paper: #cdd3a8; --edge: #a3ab74; } .tint-3 { --paper: #e8bfb0; --edge: #c98f7b; } .tint-4 { --paper: #dccab0; --edge: #b49c79; }
+.tint-1 { --paper: #eec9a6; --edge: #cd9a6c; } .tint-2 { --paper: #e6cd94; --edge: #bf9a52; } .tint-3 { --paper: #e8bfb0; --edge: #c98f7b; } .tint-4 { --paper: #dccab0; --edge: #b49c79; }
 [data-theme="autumn-light"] .tile { --paper: #fbf0cf; --edge: #c9ab70; }
-[data-theme="autumn-light"] .tint-1 { --paper: #f8dcc0; --edge: #cf9b69; } [data-theme="autumn-light"] .tint-2 { --paper: #dde2bd; --edge: #a0a870; } [data-theme="autumn-light"] .tint-3 { --paper: #f4d2c6; --edge: #c98f7b; } [data-theme="autumn-light"] .tint-4 { --paper: #ead6be; --edge: #b3946d; }
+[data-theme="autumn-light"] .tint-1 { --paper: #f8dcc0; --edge: #cf9b69; } [data-theme="autumn-light"] .tint-2 { --paper: #f0d9a6; --edge: #c9a355; } [data-theme="autumn-light"] .tint-3 { --paper: #f4d2c6; --edge: #c98f7b; } [data-theme="autumn-light"] .tint-4 { --paper: #ead6be; --edge: #b3946d; }
 [data-theme="sky"] .tile { --ink: #0f2740; --ink-soft: #2c4d6e; --paper: #f1f9ff; --edge: #8fbbdd; }
 [data-theme="sky"] .tint-1 { --paper: #cfe8fb; --edge: #74aedb; } [data-theme="sky"] .tint-2 { --paper: #cdeeed; --edge: #6db8b8; } [data-theme="sky"] .tint-3 { --paper: #d9dffa; --edge: #8f9fdd; } [data-theme="sky"] .tint-4 { --paper: #c3dcf0; --edge: #7aa5c9; }
 .tile:hover { translate: 0 -1px; filter: brightness(1.05); box-shadow: 0 5px 12px color-mix(in srgb, var(--ink) 22%, transparent); }
-.pyde-shell .tile[data-active="true"] { --paper: #58752a; --edge: #a5c062; --ink: #fdfaec; --ink-soft: #dfe9bd; box-shadow: 0 3px 10px rgb(0 0 0 / .18); }
-.pyde-shell[data-theme="autumn-light"] .tile[data-active="true"] { --paper: #5d6b2f; --edge: #4a5624; --ink: #fbf7e6; --ink-soft: #e3e6c4; }
+.pyde-shell .tile[data-active="true"] { --paper: #9a5a33; --edge: #d69a6e; --ink: #fff8ee; --ink-soft: #f6dcc6; box-shadow: 0 3px 10px rgb(0 0 0 / .18); }
+.pyde-shell[data-theme="autumn-light"] .tile[data-active="true"] { --paper: #6f4a33; --edge: #573723; --ink: #fff6e9; --ink-soft: #ecd5bf; }
 .pyde-shell[data-theme="sky"] .tile[data-active="true"] { --paper: #2f6ea8; --edge: #255a8c; --ink: #f4faff; --ink-soft: #d3e6f6; }
 .tile-name { width: 100%; text-align: left; font-weight: 700; line-height: 1.25; outline: none; } .tile-name::after { content: ''; position: absolute; inset: 0; border-radius: 9px; }
 .tile-name:focus-visible::after { outline: 2px solid hsl(var(--primary)); outline-offset: 2px; }
