@@ -3,7 +3,8 @@ import { LegacyClaim } from '@/components/legacy-claim';
 import { QueryClient, QueryClientProvider, useQueryClient } from '@tanstack/react-query';
 import { ClerkProvider, SignIn, SignUp, useClerk } from '@clerk/react';
 import { clerkEnabled, clerkPubKey } from '@/lib/auth';
-import { AccountProvider, useAccount } from '@/lib/account';
+import { AccountProvider, authHeaders, useAccount } from '@/lib/account';
+import { apiOrigin } from '@/lib/api-origin';
 import { AssistantPanel } from '@/components/assistant-panel';
 import { AccountDialog, AccountMenu } from '@/components/account-menu';
 import { shadcn } from '@clerk/themes';
@@ -345,6 +346,24 @@ function Workspace() {
   useEffect(() => { if (notice !== 'Cell deleted') setDeleted(null); }, [notice]);
   const addProject = () => { if (!projectName.trim()) return; createProject.mutate({ data: { name: projectName.trim() } }, { onSuccess: p => { setProjectName(''); setNewProjectOpen(false); setProjectId(p.id); qc.invalidateQueries({ queryKey: getListProjectsQueryKey() }); } }); };
   const openFile = (id: string) => { saveNow(); setFileId(id); if (deleted) setNotice(''); };
+  // Projects are the folders files live in: rename or delete one from the Studio header or the file list.
+  const [renamingProject, setRenamingProject] = useState(false);
+  const renameProject = async (typed: string | null) => {
+    setRenamingProject(false);
+    const name = typed?.trim();
+    if (!project || !name || name === project.name) return;
+    const response = await fetch(`${apiOrigin}/api/projects/${project.id}`, {
+      method: 'PATCH', headers: { 'Content-Type': 'application/json', ...authHeaders() }, body: JSON.stringify({ name: name.slice(0, 80) }),
+    }).catch(() => null);
+    if (response?.ok) await qc.invalidateQueries({ queryKey: getListProjectsQueryKey() });
+    else setNotice('Could not rename the folder. Please try again.');
+  };
+  const removeProject = () => {
+    if (!project) return;
+    if (!confirm(`Delete the folder “${project.name}” and the ${files.length} file${files.length === 1 ? '' : 's'} in it? This can't be undone.`)) return;
+    saveNow();
+    deleteProject.mutate({ id: project.id }, { onSuccess: () => { setProjectId(''); setFileId(''); qc.invalidateQueries({ queryKey: getListProjectsQueryKey() }); } });
+  };
   const addFile = () => {
     if (createFile.isPending) return;
     let number = files.length + 1;
@@ -397,7 +416,8 @@ function Workspace() {
       if (index < 0 || !list[index].code.trim()) { show(null); continue; }
       const count = (runCount.get(from) ?? 0) + 1;
       const runId = crypto.randomUUID();
-      const update = (partial: RunResult | null, status: string) => { setResult(partial); setRunStatus(status); show({ state: 'running', count: null, status, result: partial && { ...partial, runId } }); };
+      const startedAt = Date.now();
+      const update = (partial: RunResult | null, status: string) => { setResult(partial); setRunStatus(status); show({ state: 'running', count: null, status, result: partial && { ...partial, runId }, startedAt }); };
       let finished: RunResult;
       ran++;
       try {
@@ -418,13 +438,13 @@ function Workspace() {
       exitCode = finished.exitCode;
       setResult(finished);
       runCount.set(from, count);
-      show({ state: 'done', count, status: '', result: { ...finished, runId } });
+      show({ state: 'done', count, status: '', result: { ...finished, runId }, startedAt, endedAt: Date.now() });
       if (runPlaceNow.current === 'browser' && !pythonIsAlive()) forgetOrder();
       if (exitCode !== 0) clearQueue(); // the cells after it usually need this one
     }
     busy.current = false;
     setRunning(false);
-    if (ran && exitCode !== STOPPED) playSound(exitCode === 0 ? 'chime' : 'hiss');
+    if (ran && exitCode !== STOPPED) playSound(exitCode === 0 ? 'chime' : 'oops');
   };
   const runAll = () => runCells(cells.filter(cell => cell.code.trim()).map(cell => cell.id), true);
   const stopCode = () => {
@@ -454,7 +474,7 @@ function Workspace() {
     if (event.shiftKey) { if (!running) void runAll(); } else void runCells([(cells.find(cell => cell.id === activeCell) ?? cells[0]).id]);
   };
   useEffect(() => { const press = (event: KeyboardEvent) => shortcut.current(event); window.addEventListener('keydown', press); return () => window.removeEventListener('keydown', press); }, []);
-  const toggleSound = () => { const next = !sound; setSound(next); setSoundOn(next); if (next) playSound('chime'); };
+  const toggleSound = () => { const next = !sound; setSound(next); setSoundOn(next); };
   const placeIssues = (list: Cell[], found: LintIssue[]): LocatedIssue[] => found.map(issue => ({ ...issue, ...locate(list, issue.line) }));
   const formatCode = () => format.mutate({ data: { code } }, { onSuccess: r => {
     const old = cellsNow();
@@ -483,13 +503,19 @@ function Workspace() {
     <div className="mb-5 flex flex-wrap items-end justify-between gap-4 fade-up">
       <div><div className="mb-1 flex items-center gap-2 text-xs text-[hsl(var(--muted-foreground))]"><span className="h-1.5 w-1.5 rounded-full bg-[hsl(var(--accent))]" /> your coding studio</div><h1 className="studio-title text-3xl font-bold md:text-4xl">Make something <span className="text-[hsl(var(--primary))]">useful.</span></h1></div>
       <div className="flex items-center gap-2">
-        <select data-testid="select-project" value={projectId} onChange={e => { saveNow(); setProjectId(e.target.value); setFileId(''); if (deleted) setNotice(''); }} className="button-soft max-w-[190px] rounded-xl px-3 py-2 text-sm text-[hsl(var(--foreground))] outline-none"><option value="" className="bg-[color:var(--pd-bg-3a241b,#3a241b)]">Scratch files</option>{projects.map(p => <option key={p.id} value={p.id} className="bg-[color:var(--pd-bg-3a241b,#3a241b)]">{p.name}</option>)}</select>
+        {renamingProject && project
+          ? <span data-testid="rename-project" className="w-[190px] rounded-xl [--edge:hsl(var(--primary))]"><NameBox name={project.name} maxLength={80} onDone={value => void renameProject(value)} /></span>
+          : <select data-testid="select-project" value={projectId} onChange={e => { saveNow(); setProjectId(e.target.value); setFileId(''); if (deleted) setNotice(''); }} className="button-soft max-w-[190px] rounded-xl px-3 py-2 text-sm text-[hsl(var(--foreground))] outline-none"><option value="" className="bg-[color:var(--pd-bg-3a241b,#3a241b)]">Scratch files</option>{projects.map(p => <option key={p.id} value={p.id} className="bg-[color:var(--pd-bg-3a241b,#3a241b)]">{p.name}</option>)}</select>}
+        {project && !renamingProject && <>
+          <IconButton label={`Rename folder ${project.name}`} onClick={() => setRenamingProject(true)} className="button-soft rounded-xl p-2.5 text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--primary))]"><Pencil size={14} /></IconButton>
+          <IconButton label={`Delete folder ${project.name}`} onClick={removeProject} className="button-soft rounded-xl p-2.5 text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--destructive))]"><Trash2 size={14} /></IconButton>
+        </>}
         <button data-testid="button-new-project" onClick={() => setNewProjectOpen(true)} className="button-primary flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-bold"><Plus size={16} /> <span className="hidden sm:inline">Project</span></button>
       </div>
     </div>
     {newProjectOpen && <div className="surface mb-4 flex max-w-xl items-center gap-2 rounded-xl p-3 fade-up"><input autoFocus data-testid="input-project-name" value={projectName} onChange={e => setProjectName(e.target.value)} onKeyDown={e => e.key === 'Enter' && addProject()} placeholder="Name your next project" className="min-w-0 flex-1 bg-transparent px-2 text-sm outline-none placeholder:text-[hsl(var(--muted-foreground))]" /><button data-testid="button-create-project" onClick={addProject} className="button-primary rounded-lg px-3 py-2 text-xs font-bold">{createProject.isPending ? 'Creating…' : 'Create'}</button><IconButton label="Cancel new project" onClick={() => setNewProjectOpen(false)} className="text-[hsl(var(--muted-foreground))]"><X size={15} /></IconButton></div>}
     {!project && !files.length ? <EmptyProjects onCreate={() => setNewProjectOpen(true)} /> : <div className={`grid min-h-0 flex-1 gap-4 transition-[grid-template-columns] duration-200 xl:grid-rows-[minmax(0,1fr)] ${fileRailCollapsed ? 'min-[56rem]:grid-cols-[60px_minmax(0,1fr)] xl:grid-cols-[60px_minmax(0,1fr)_275px]' : 'min-[56rem]:grid-cols-[215px_minmax(0,1fr)] xl:grid-cols-[215px_minmax(0,1fr)_275px]'}`}>
-      <FileRail project={project} files={files} activeId={fileId} collapsed={fileRailCollapsed} onToggleCollapse={() => setFileRailCollapsed(value => !value)} renamingId={renamingFile} onRenaming={setRenamingFile} onSelect={id => { if (id !== fileId) openFile(id); }} onAdd={addFile} onRename={nameFile} onDelete={removeFile} loading={filesQ.isLoading} onDeleteProject={() => { if (!projectId) return; if (confirm(`Delete ${project?.name ?? 'this project'}?`)) deleteProject.mutate({ id: projectId }, { onSuccess: () => { setProjectId(''); qc.invalidateQueries({ queryKey: getListProjectsQueryKey() }); } }); }} />
+      <FileRail project={project} files={files} activeId={fileId} collapsed={fileRailCollapsed} onToggleCollapse={() => setFileRailCollapsed(value => !value)} renamingId={renamingFile} onRenaming={setRenamingFile} onSelect={id => { if (id !== fileId) openFile(id); }} onAdd={addFile} onRename={nameFile} onDelete={removeFile} loading={filesQ.isLoading} onDeleteProject={removeProject} onRenameProject={() => setRenamingProject(true)} />
       <div className="surface flex h-[70dvh] min-h-[400px] min-w-0 flex-col overflow-hidden rounded-2xl fade-up xl:h-full xl:min-h-0">
          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[hsl(var(--border))] bg-[color:var(--pd-overlay,#fff)]/[.018] px-3 py-2.5"><div className="flex items-center gap-3 text-xs"><FileCode2 size={15} className="text-[hsl(var(--primary))]" /><span data-testid="text-active-file" className="code-text">{file?.name ?? 'no_file.py'}</span>{file?.name.endsWith('.py') && <span className="rounded-md bg-[hsl(var(--accent))]/10 px-1.5 py-0.5 text-[10px] text-[hsl(var(--accent))]">python</span>}</div><div className="flex items-center gap-1"><span data-testid="status-save" className="mr-2 hidden items-center gap-1 text-[10px] text-[hsl(var(--muted-foreground))] sm:flex">{updateFile.isPending ? <LoaderCircle size={11} className="animate-spin" /> : <Check size={11} className="text-[hsl(var(--accent))]" />} {updateFile.isPending ? 'saving' : 'saved'}</span><IconButton label="Format code" onClick={formatCode} disabled={!file || plain || format.isPending} className="text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--primary))]"><WandSparkles size={15} /></IconButton><IconButton label="Open Assistant" onClick={() => setAssistantOpen(open => !open)} className="button-soft flex items-center gap-1.5 px-2.5 text-[hsl(var(--primary))]"><MessageSquareText size={15} /><span className="hidden text-xs font-bold sm:inline">Assistant</span></IconButton><IconButton label="Restart Python" onClick={restartPython} disabled={!file || plain} className="text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--primary))]"><RotateCcw size={15} /></IconButton><IconButton label={sound ? 'Mute run sounds' : 'Turn run sounds on'} onClick={toggleSound} className="text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--primary))]">{sound ? <Volume2 size={15} /> : <VolumeX size={15} />}</IconButton>{running ? <IconButton label="Stop Python" onClick={stopCode} className="button-primary px-3"><Square size={13} fill="currentColor" /><span className="ml-1 hidden text-xs font-bold sm:inline">Stop</span></IconButton> : <IconButton label="Run all cells" hint="Ctrl+Shift+Enter" onClick={runAll} disabled={!file || plain} className="button-primary px-3"><Play size={15} fill="currentColor" /><span className="ml-1 hidden whitespace-nowrap text-xs font-bold sm:inline">Run all</span></IconButton>}</div></div>
          {!file ? <div className="flex flex-1 items-center justify-center p-6 text-center text-xs text-[hsl(var(--muted-foreground))]">{filesQ.isLoading ? 'Opening your files…' : 'Add a file on the left to start writing.'}</div>
@@ -504,11 +530,11 @@ function Workspace() {
   </div>;
 }
 
-function FileRail({ project, files, activeId, collapsed, renamingId, onRenaming, onToggleCollapse, onSelect, onAdd, onRename, onDelete, onDeleteProject, loading }: { renamingId: string; onRenaming: (id: string) => void; onRename: (id: string, name: string) => void; project: Project | undefined; files: CodeFile[]; activeId: string; collapsed: boolean; onToggleCollapse: () => void; onSelect: (id: string) => void; onAdd: () => void; onDelete: (id: string) => void; onDeleteProject: () => void; loading: boolean }) {
+function FileRail({ project, files, activeId, collapsed, renamingId, onRenaming, onToggleCollapse, onSelect, onAdd, onRename, onDelete, onDeleteProject, onRenameProject, loading }: { onRenameProject: () => void; renamingId: string; onRenaming: (id: string) => void; onRename: (id: string, name: string) => void; project: Project | undefined; files: CodeFile[]; activeId: string; collapsed: boolean; onToggleCollapse: () => void; onSelect: (id: string) => void; onAdd: () => void; onDelete: (id: string) => void; onDeleteProject: () => void; loading: boolean }) {
   const sorted = [...files].sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
   return <div className={`surface flex min-h-0 flex-col rounded-2xl p-3 fade-up min-[56rem]:h-[70dvh] min-[56rem]:min-h-[400px] xl:h-auto xl:min-h-0 ${collapsed ? 'items-center' : ''}`}>
     <div className={`mb-2 flex shrink-0 items-center ${collapsed ? 'justify-center' : 'justify-between'} px-1`}>
-      {collapsed ? <IconButton label="Expand file sidebar" onClick={onToggleCollapse} className="p-1.5 text-[hsl(var(--primary))] hover:bg-[color:var(--pd-overlay,#fff)]/[.06]"><ChevronRight size={16} /></IconButton> : <><div className="flex min-w-0 items-center gap-2"><FolderOpen size={15} className="text-[hsl(var(--primary))]" /><span className="truncate text-xs font-bold">{project?.name ?? 'Scratch'}</span></div><div className="flex items-center gap-0.5"><IconButton label="Collapse file sidebar" onClick={onToggleCollapse} className="hidden p-1.5 text-[hsl(var(--muted-foreground))] hover:bg-[color:var(--pd-overlay,#fff)]/[.06] min-[56rem]:inline-flex"><ChevronDown size={15} /></IconButton><IconButton label="Add file" onClick={onAdd} className="p-1.5 text-[hsl(var(--primary))] hover:bg-[color:var(--pd-overlay,#fff)]/[.06]"><FilePlus2 size={15} /></IconButton></div></>}
+      {collapsed ? <IconButton label="Expand file sidebar" onClick={onToggleCollapse} className="p-1.5 text-[hsl(var(--primary))] hover:bg-[color:var(--pd-overlay,#fff)]/[.06]"><ChevronRight size={16} /></IconButton> : <><div className="flex min-w-0 items-center gap-2"><FolderOpen size={15} className="text-[hsl(var(--primary))]" /><span title={project ? 'Double-click to rename this folder' : undefined} onDoubleClick={() => project && onRenameProject()} className="truncate text-xs font-bold">{project?.name ?? 'Scratch'}</span></div><div className="flex items-center gap-0.5"><IconButton label="Collapse file sidebar" onClick={onToggleCollapse} className="hidden p-1.5 text-[hsl(var(--muted-foreground))] hover:bg-[color:var(--pd-overlay,#fff)]/[.06] min-[56rem]:inline-flex"><ChevronDown size={15} /></IconButton><IconButton label="Add file" onClick={onAdd} className="p-1.5 text-[hsl(var(--primary))] hover:bg-[color:var(--pd-overlay,#fff)]/[.06]"><FilePlus2 size={15} /></IconButton></div></>}
     </div>
     <div data-testid="list-files" className={`panel-scroll scrollbar-thin max-h-[230px] w-full min-[56rem]:max-h-none ${collapsed ? 'flex flex-wrap content-start justify-center gap-2 py-1' : 'tile-rows'}`}>{loading ? [1, 2].map(i => <div key={i} className="h-[32px] w-full animate-pulse rounded-lg bg-[color:var(--pd-overlay,#fff)]/[.05]" />)
       : sorted.map(f => collapsed
@@ -516,7 +542,7 @@ function FileRail({ project, files, activeId, collapsed, renamingId, onRenaming,
         : <Tile key={f.id} name={f.name} date={f.updatedAt} active={f.id === activeId} tint={tintOf(f.id)} testId={`button-select-file-${f.id}`} renaming={renamingId === f.id}
           onRenaming={on => onRenaming(on ? f.id : '')} onSelect={() => onSelect(f.id)} onRename={name => onRename(f.id, name)} onDelete={() => onDelete(f.id)} />)}</div>
     {!collapsed && !loading && !files.length && <div className="rounded-xl border border-dashed border-[hsl(var(--border))] p-3 text-center text-[11px] leading-relaxed text-[hsl(var(--muted-foreground))]">This project is a blank page.<button data-testid="button-create-first-file" onClick={onAdd} className="mt-2 block w-full text-[hsl(var(--primary))]">Add a Python file</button></div>}
-    {!collapsed && project && <button data-testid="button-delete-project" onClick={onDeleteProject} style={{ fontSize: 12 }} className="mt-auto flex shrink-0 items-center gap-2 rounded-lg px-2 py-2 text-[11px] text-[hsl(var(--muted-foreground))] hover:bg-[hsl(var(--destructive))]/10 hover:text-[hsl(var(--destructive))]"><Trash2 size={13} /> Delete project</button>}
+    {!collapsed && project && <button data-testid="button-delete-project" onClick={onDeleteProject} style={{ fontSize: 12 }} className="mt-auto flex shrink-0 items-center gap-2 rounded-lg px-2 py-2 text-[11px] text-[hsl(var(--muted-foreground))] hover:bg-[hsl(var(--destructive))]/10 hover:text-[hsl(var(--destructive))]"><Trash2 size={13} /> Delete this folder</button>}
   </div>;
 }
 

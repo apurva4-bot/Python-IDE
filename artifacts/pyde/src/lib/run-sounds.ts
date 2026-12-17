@@ -1,5 +1,6 @@
 // Run sounds made from scratch with Web Audio, so there are no sound files to download.
-export type RunSound = 'chime' | 'hiss';
+// They play only when a cell run ends: a chime when it worked, a soft "uh-oh" when it failed.
+export type RunSound = 'chime' | 'oops';
 const KEY = 'pyde:sound';
 let context: AudioContext | null = null;
 
@@ -32,39 +33,34 @@ function addChime(ctx: BaseAudioContext, out: AudioNode, t: number) {
   }
 }
 
-function addHiss(ctx: BaseAudioContext, out: AudioNode, t: number) {
-  const length = 0.7;
-  const buffer = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * length), ctx.sampleRate);
-  const samples = buffer.getChannelData(0);
-  for (let i = 0; i < samples.length; i++) samples[i] = Math.random() * 2 - 1;
-  const air = ctx.createBufferSource();
-  air.buffer = buffer;
-  const teeth = ctx.createBiquadFilter();
-  teeth.type = 'bandpass';
-  teeth.Q.value = 0.9;
-  glide(teeth.frequency, t, [[0, 2600], [0.12, 5200], [length, 3800]]);
-  const airLoud = ctx.createGain();
-  glide(airLoud.gain, t, [[0, 0], [0.04, 0.7], [0.3, 0.45], [length, 0]]);
-  air.connect(teeth).connect(airLoud).connect(out);
-  const growl = ctx.createOscillator();
-  growl.type = 'sawtooth';
-  glide(growl.frequency, t, [[0, 190], [0.15, 230], [length, 120]]);
-  const throat = ctx.createBiquadFilter();
-  throat.type = 'lowpass';
-  throat.frequency.value = 900;
-  const growlLoud = ctx.createGain();
-  glide(growlLoud.gain, t, [[0, 0], [0.08, 0.28], [length, 0]]);
-  growl.connect(throat).connect(growlLoud).connect(out);
-  air.start(t);
-  growl.start(t);
-  growl.stop(t + length);
+/**
+ * Two soft, low notes that fall, the second drooping a little: a gentle "uh-oh".
+ * It is as quiet as the chime but goes down where the chime goes up, so the two are easy to tell apart.
+ */
+function addOops(ctx: BaseAudioContext, out: AudioNode, t: number) {
+  const soften = ctx.createBiquadFilter();
+  soften.type = 'lowpass';
+  soften.frequency.value = 1100;
+  soften.connect(out);
+  for (const [delay, pitch, droop, level] of [[0, 392, 392, 0.7], [0.17, 329.63, 300, 0.6]]) {
+    const note = ctx.createOscillator();
+    note.type = 'triangle';
+    glide(note.frequency, t + delay, [[0, pitch], [0.32, droop]]);
+    const loud = ctx.createGain();
+    loud.gain.setValueAtTime(0, t + delay);
+    loud.gain.linearRampToValueAtTime(level, t + delay + 0.025);
+    loud.gain.exponentialRampToValueAtTime(0.001, t + delay + 0.5);
+    note.connect(loud).connect(soften);
+    note.start(t + delay);
+    note.stop(t + delay + 0.52);
+  }
 }
 
 export function scheduleSound(ctx: BaseAudioContext, sound: RunSound, at: number): void {
   const volume = ctx.createGain();
-  volume.gain.value = sound === 'chime' ? 0.13 : 0.35;
+  volume.gain.value = sound === 'chime' ? 0.13 : 0.14;
   volume.connect(ctx.destination);
-  (sound === 'chime' ? addChime : addHiss)(ctx, volume, at);
+  (sound === 'chime' ? addChime : addOops)(ctx, volume, at);
 }
 
 export function playSound(sound: RunSound): void {

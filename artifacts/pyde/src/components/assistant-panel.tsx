@@ -7,14 +7,44 @@ type Message = { role: 'user' | 'assistant'; content: string; error?: string };
 type Props = { fileName: string; code: string; output: string; failed: boolean; onUseCode: (code: string) => void; onClose: () => void };
 
 // Keep within the limits in api-server/src/routes/assistant.ts
-const MAX_MESSAGES = 8;
+const MAX_MESSAGES = 16;
 const MAX_CHARS = 5000;
+const MAX_HISTORY_CHARS = 36_000;
+// The chat is remembered in this browser for each account, also after closing the panel or a refresh.
+const KEPT_MESSAGES = 40;
+const memoryKey = (userId: string) => `pyde:assistant:${userId}`;
+const recall = (userId: string): Message[] => {
+  try { return (JSON.parse(localStorage.getItem(memoryKey(userId)) ?? '[]') as Message[]).filter(message => message.content.trim()); } catch { return []; }
+};
+const remember = (userId: string, messages: Message[]) => {
+  try {
+    const kept = messages.filter(message => message.content.trim()).slice(-KEPT_MESSAGES).map(({ role, content }) => ({ role, content }));
+    if (kept.length) localStorage.setItem(memoryKey(userId), JSON.stringify(kept)); else localStorage.removeItem(memoryKey(userId));
+  } catch { /* storage full or off: the chat lasts for this page only */ }
+};
+
+/** The recent conversation that fits the server's limits: newest first, older answers shortened. */
+function historyFor(messages: Message[]) {
+  const picked: { role: Message['role']; content: string }[] = [];
+  let used = 0;
+  for (let i = messages.length - 1; i >= 0 && picked.length < MAX_MESSAGES; i--) {
+    const old = i < messages.length - 3;
+    const content = messages[i].content.slice(0, old ? 2000 : MAX_CHARS);
+    if (used + content.length > MAX_HISTORY_CHARS) break;
+    used += content.length;
+    picked.unshift({ role: messages[i].role, content });
+  }
+  while (picked[0]?.role === 'assistant') picked.shift(); // the server wants the talk to start with the user
+  return picked;
+}
 
 export function AssistantPanel({ fileName, code, output, failed, onUseCode, onClose }: Props) {
   const { user, setDialogOpen } = useAccount();
-  const [messages, setMessages] = useState<Message[]>([]);
+  const [messages, setMessages] = useState<Message[]>(() => user ? recall(user.id) : []);
   const [draft, setDraft] = useState('');
   const [busy, setBusy] = useState(false);
+  useEffect(() => { setMessages(user ? recall(user.id) : []); }, [user?.id]);
+  useEffect(() => { if (user && !busy) remember(user.id, messages); }, [user, messages, busy]);
   const abortRef = useRef<AbortController | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   useEffect(() => () => abortRef.current?.abort(), []);
@@ -35,7 +65,7 @@ export function AssistantPanel({ fileName, code, output, failed, onUseCode, onCl
         method: 'POST', signal: abort.signal, headers: { 'Content-Type': 'application/json', ...authHeaders() },
         body: JSON.stringify({
           fileName, code: code.slice(0, 24000), output: output.slice(-3000),
-          messages: history.slice(-MAX_MESSAGES).map(message => ({ role: message.role, content: message.content.slice(0, MAX_CHARS) })),
+          messages: historyFor(history),
         }),
       });
       if (!response.ok || !response.body) {
@@ -85,6 +115,7 @@ export function AssistantPanel({ fileName, code, output, failed, onUseCode, onCl
         <button type="button" aria-label="Close Assistant" title="Close" onClick={onClose} className="rounded-lg p-2 hover:bg-[hsl(var(--secondary))]"><X size={16} /></button>
       </div>
     </header>
+    {user && messages.length > 0 && <p data-testid="assistant-memory" className="border-b border-[hsl(var(--border))] px-4 py-1.5 text-[10.5px] text-[hsl(var(--muted-foreground))]">Remembers this chat ({Math.min(messages.length, KEPT_MESSAGES)} messages) in this browser. The bin icon clears it.</p>}
     <div ref={scrollRef} aria-live="polite" className="scrollbar-thin min-h-0 flex-1 space-y-4 overflow-y-auto p-4">
       {!user ? <div className="flex h-full flex-col items-center justify-center text-center"><p className="studio-title text-lg font-bold">Log in to ask the Assistant</p><p className="mt-1.5 max-w-[270px] text-xs leading-relaxed text-[hsl(var(--muted-foreground))]">It can explain your code, find bugs and suggest fixes.</p><button type="button" onClick={() => setDialogOpen(true)} className="button-primary mt-4 flex items-center gap-2 rounded-lg px-4 py-2"><LogIn size={14} /><span className="text-xs font-bold">Log in</span></button></div>
         : !messages.length ? <div><p className="text-sm">Ask anything about <b>{fileName}</b>.</p><div className="mt-3 space-y-2">{suggestions.map(text => <button key={text} type="button" onClick={() => ask(text)} className="button-soft block w-full rounded-xl px-3 py-2.5 text-left"><span className="text-xs">{text}</span></button>)}</div></div>

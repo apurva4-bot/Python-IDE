@@ -202,6 +202,23 @@ router.post("/projects", async (req, res): Promise<void> => {
   res.status(201).json(project);
 });
 
+// Rename a project (a folder of files).
+router.patch("/projects/:id", async (req, res): Promise<void> => {
+  const params = DeleteProjectParams.safeParse(req.params);
+  const name = typeof req.body?.name === "string" ? req.body.name.trim() : "";
+  if (!params.success || !name || name.length > 80) {
+    res.status(400).json({ error: "Give the folder a name of up to 80 characters." });
+    return;
+  }
+  const [project] = await db.update(projectsTable).set({ name })
+    .where(and(eq(projectsTable.id, params.data.id), visibleTo(req, projectsTable.ownerId))).returning();
+  if (!project) {
+    res.status(404).json({ error: "Project not found" });
+    return;
+  }
+  res.json(project);
+});
+
 router.delete("/projects/:id", async (req, res): Promise<void> => {
   const parsed = DeleteProjectParams.safeParse(req.params);
   if (!parsed.success) {

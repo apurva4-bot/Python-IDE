@@ -200,6 +200,7 @@ button, input, textarea, select { font: inherit; } button { cursor: pointer; } b
 .cell-output { margin-top: 6px; padding: 8px 12px; border-left: 3px solid hsl(var(--accent) / .6); border-radius: 4px 10px 10px 4px; background: hsl(var(--secondary) / .45); } .cell-output[data-failed="true"] { border-left-color: hsl(var(--destructive)); }
 .cell-output pre { max-height: 400px; overflow: auto; margin-bottom: 8px; font-size: 13px; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; color: hsl(var(--editor-foreground)); } .cell-output section { margin-bottom: 8px; }
 .cell-status { display: flex; align-items: center; gap: 6px; font-size: 10.5px; color: hsl(var(--muted-foreground)); }
+.cell-timer { display: inline-flex; align-items: center; gap: 3px; margin-left: 4px; padding: 1px 6px; border-radius: 999px; background: hsl(var(--primary) / .1); color: hsl(var(--primary)); font-family: var(--font-mono, ui-monospace, monospace); font-variant-numeric: tabular-nums; font-size: 10.5px; }
 .cm-editor .cm-foldPlaceholder { background: hsl(var(--secondary)); border: 1px solid hsl(var(--border)); }
 .cm-editor .cm-tooltip { background: hsl(var(--card)); border: 1px solid hsl(var(--border)); color: hsl(var(--foreground)); }
 .cm-editor .cm-diagnostic-error { border-bottom: 2px wavy hsl(var(--destructive)); } .cm-editor .cm-search { background: hsl(var(--card)); border: 1px solid hsl(var(--border)); }

@@ -1,12 +1,12 @@
-import { Fragment, useSyncExternalStore } from 'react';
-import { ArrowDown, ArrowUp, Eraser, LoaderCircle, Play, Plus, Square, Trash2 } from 'lucide-react';
+import { Fragment, useEffect, useState, useSyncExternalStore } from 'react';
+import { ArrowDown, ArrowUp, Eraser, LoaderCircle, Play, Plus, Square, Timer, Trash2 } from 'lucide-react';
 import { PythonEditor } from '@/components/python-editor';
 import { VisualOutput } from '@/components/visual-output';
 import { namesIn, type Cell } from '@/lib/cells';
 import { STOPPED, type RunResult } from '@/lib/python-runner';
 
 /** What a cell last did. `count` is its place in the running order, and null once Python has forgotten it. */
-export type CellRun = { state: 'waiting' | 'running' | 'done'; count: number | null; status: string; result: RunResult | null };
+export type CellRun = { state: 'waiting' | 'running' | 'done'; count: number | null; status: string; result: RunResult | null; startedAt?: number; endedAt?: number };
 export type CellFocus = { id: string; at: 'start' | 'end' } | null;
 
 type Props = {
@@ -66,9 +66,17 @@ function CellOutput({ run }: { run: CellRun }) {
   return <div data-testid="cell-output" data-failed={failed} aria-live="polite" className="cell-output">
     {result && (result.stdout || result.stderr) && <pre className="code-text scrollbar-thin">{result.stdout}{result.stderr && <span className="text-[hsl(var(--destructive))]">{result.stdout && !result.stdout.endsWith('\n') ? '\n' : ''}{result.stderr}</span>}</pre>}
     {result && <VisualOutput result={result} />}
-    <p className="cell-status">{running ? <><LoaderCircle size={11} className="animate-spin" /> {status}</>
-      : result && <>{result.exitCode === 0 ? 'Done' : result.exitCode === STOPPED ? 'Stopped' : 'Error'} · {took(result.durationMs)}</>}</p>
+    <p className="cell-status">{running ? <><LoaderCircle size={11} className="animate-spin" /> {status}{run.startedAt && <RunTimer since={run.startedAt} />}</>
+      : result && <>{result.exitCode === 0 ? 'Done' : result.exitCode === STOPPED ? 'Stopped' : 'Error'}<span data-testid="cell-time" className="cell-timer" title={run.startedAt && run.endedAt ? `Python ran for ${took(result.durationMs)}; ${took(run.endedAt - run.startedAt)} in all, with loading` : 'How long Python ran'}><Timer size={11} />{took(result.durationMs)}</span></>}</p>
   </div>;
+}
+
+/** A small clock that counts up while a cell runs. */
+function RunTimer({ since }: { since: number }) {
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => { const tick = window.setInterval(() => setNow(Date.now()), 100); return () => window.clearInterval(tick); }, []);
+  const seconds = Math.max(0, now - since) / 1000;
+  return <span data-testid="cell-timer" className="cell-timer" aria-label={`Running for ${Math.floor(seconds)} seconds`}><Timer size={11} />{seconds < 60 ? `${seconds.toFixed(1)} s` : `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`}</span>;
 }
 
 /** Cells of every file opened in this tab, so outputs are still there after switching files or pages. */

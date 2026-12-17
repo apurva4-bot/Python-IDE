@@ -2,7 +2,7 @@
 
 A small Python IDE that runs in the browser. You write code, hit Run, and the output, charts and tables show up right there. Nothing to install, and your projects are still there the next time you log in.
 
-I wanted one place to practise Python and machine learning without jumping between PyCharm, Colab and a notes app, and I wanted it to look cosy instead of like office software. So it has a warm brown theme, a light version of it, a sky blue one, cats for profile pictures, and it hisses like a cat when your code breaks.
+I wanted one place to practise Python and machine learning without jumping between PyCharm, Colab and a notes app, and I wanted it to look cosy instead of like office software. So it has a warm brown theme, a light version of it, a sky blue one, cats for profile pictures, and a soft little "uh-oh" when your code breaks.
 
 **Live:** https://pyde-phi.vercel.app
 
@@ -18,7 +18,7 @@ I wanted one place to practise Python and machine learning without jumping betwe
 - An editor with syntax colours, line numbers, code folding and search/replace
 - Output appears while the code is still running, and a Stop button ends endless loops
 - Input for `input()`, formatting with **black** and checking with **pyflakes**
-- Files sorted into projects, saved automatically. Each one is a slim coloured row you can rename
+- Files sorted into projects (folders), saved automatically. Each file is a slim coloured row you can rename. Folders can be renamed and deleted with the pencil and bin next to the folder picker
 
 **Charts and machine learning**
 
@@ -30,13 +30,13 @@ I wanted one place to practise Python and machine learning without jumping betwe
 
 - A Practice page with 45 placement-style problems (math, strings, arrays, searching and sorting, recursion, matrices, dynamic programming, graphs). You write a function, try it on the examples, then submit it against hidden tests with edge cases and big inputs. Each problem has a time limit, so a slow answer fails just like in a real coding round. There's also a timed mock test: 3 questions in 45 minutes, no hints
 - A Progress page that charts what you've solved: problems per day, each topic, typical time to solve by level, mock test scores, your streak, and what to practise next
-- A Dictionary page: 177 words from Python, DSA, machine learning and pyDE itself, each in one plain sentence with a tiny example. Search it or filter by topic
+- A Dictionary page: 350 words from Python, DSA, machine learning, DBMS and SQL, operating systems, networks, Git and pyDE itself, each in one plain sentence with a tiny example, and interview tips on the ones placement rounds ask about. Search it or filter by topic
 - 79 ready-made snippets for placement practice: number programs, strings, arrays, sorting, recursion and patterns, linked lists, trees and graphs, dynamic programming and Python concepts, plus tips for online coding tests. Each one runs as it is, with a note on when to use it and how fast it is
-- An Assistant that can see your open file and last output, so you can ask why something broke. It runs on free AI services
+- An Assistant that can see your open file and last output, so you can ask why something broke. It talks like a person, follows up on what you said earlier, and remembers the chat in your browser (the last 40 messages, per account) until you clear it. It runs on free AI services
 - Notes with headings, numbered lists, checklists, colours, emojis, pictures, code blocks and attached files. Common typos are fixed as you type, and you can turn that off
 - A snippets page for code you keep reusing
 - Accounts with a Gmail address and password, so your projects and notes stay private, with cat profile pictures to pick from
-- A soft chime when a run works and a cat hiss when it doesn't. The speaker button mutes both
+- A soft chime when a cell run works and a soft falling "uh-oh" when it fails. They play only when a run finishes, and the speaker button mutes both. A small timer on each cell counts up while it runs and shows how long it took
 - A sidebar that folds down to icons when you want more room
 - Dark, light and sky blue themes, all on one button
 

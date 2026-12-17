@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { BookA, Search, X } from 'lucide-react';
+import { BookA, Lightbulb, Search, X } from 'lucide-react';
 import { topics, words, type Topic, type Word } from '@/lib/dictionary';
 
 // Sorted by the first letter, so "__init__" sits under I and "*args" under A.
@@ -13,7 +13,7 @@ export function DictionaryPage() {
   const found = useMemo(() => {
     const query = search.trim().toLowerCase();
     return sorted.filter(word => (topic === 'all' || word.topic === topic)
-      && (!query || `${word.term} ${word.meaning} ${word.example ?? ''}`.toLowerCase().includes(query)));
+      && (!query || `${word.term} ${word.meaning} ${word.example ?? ''} ${word.tip ?? ''}`.toLowerCase().includes(query)));
   }, [search, topic]);
   const groups = useMemo(() => {
     const byLetter = new Map<string, Word[]>();
@@ -25,7 +25,7 @@ export function DictionaryPage() {
     <div className="mb-6 fade-up">
       <div className="mb-2 flex items-center gap-2 text-xs text-[hsl(var(--muted-foreground))]"><BookA size={14} className="text-[hsl(var(--primary))]" /> one word, one line</div>
       <h1 className="studio-title text-4xl font-bold">Dictionary<span className="text-[hsl(var(--primary))]">.</span></h1>
-      <p className="mt-2 text-sm text-[hsl(var(--muted-foreground))]">Every word you meet in Python, DSA and machine learning, said simply. {words.length} words.</p>
+      <p className="mt-2 text-sm text-[hsl(var(--muted-foreground))]">Every word you meet in Python, DSA, machine learning and the CS basics placement interviews ask about (DBMS, OS, networks, Git), said simply. {words.length} words, {words.filter(word => word.tip).length} with an interview tip.</p>
     </div>
     <div className="mb-3 flex flex-wrap gap-2">
       <div className="relative min-w-[220px] flex-1">
@@ -47,6 +47,7 @@ export function DictionaryPage() {
             <button type="button" onClick={() => setTopic(word.topic)} title={`Show all ${word.topic} words`} style={{ fontSize: 9.5 }} className="shrink-0 rounded-md bg-[hsl(var(--accent))]/10 px-1.5 py-0.5 text-[9.5px] font-bold uppercase tracking-wide text-[hsl(var(--accent))]">{word.topic}</button>
           </div>
           <p className="text-[13px] leading-relaxed text-[hsl(var(--foreground))]/85">{word.meaning}</p>
+          {word.tip && <p data-testid="dictionary-tip" className="mt-2 flex gap-1.5 rounded-lg bg-[hsl(var(--primary))]/[.08] px-2.5 py-1.5 text-[12px] leading-relaxed"><Lightbulb size={13} className="mt-0.5 shrink-0 text-[hsl(var(--primary))]" /><span><b className="text-[hsl(var(--primary))]">Tip: </b>{word.tip}</span></p>}
           {word.example && <pre className="code-text mt-2 overflow-x-auto whitespace-pre rounded-lg bg-[color:var(--pd-bg-17101e,#17101e)] px-2.5 py-1.5 text-[11.5px] leading-relaxed text-[color:var(--pd-text-d6c8b8,#d6c8b8)]">{word.example}</pre>}
         </article>)}
       </div>

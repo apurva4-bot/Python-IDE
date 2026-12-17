@@ -9,7 +9,6 @@ import {
   writeDraft, writeMock, writeTime, type Attempt, type Mock,
 } from '@/lib/practice';
 import { problems, problemTopics, type Difficulty, type Problem } from '@/lib/practice-problems';
-import { playSound, wakeSound } from '@/lib/run-sounds';
 import { warmPython } from '@/lib/python-runner';
 
 const DIFFICULTY_STYLE: Record<Difficulty, string> = {
@@ -208,12 +207,10 @@ function ProblemView({ problem }: { problem: Problem }) {
 
   const check = async (mode: 'run' | 'submit') => {
     if (busy) return;
-    wakeSound();
     setBusy(mode); setSaveNote('');
     const outcome = await judge(problem, code, mode);
     setResult({ ...outcome, mode });
     setBusy(null);
-    playSound(outcome.verdict === 'Accepted' ? 'chime' : 'hiss');
     if (mode !== 'submit') return;
     const total = problem.examples.length + problem.hidden.length;
     const saved = await saveAttempt({
