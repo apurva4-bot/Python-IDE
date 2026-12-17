@@ -39,7 +39,7 @@ I wanted one place to practise Python and machine learning without jumping betwe
 - Accounts with a Gmail address and password, so your projects and notes stay private, with cat profile pictures to pick from
 - A soft chime when a cell run works and a soft falling "uh-oh" when it fails. Each theme has its own pair: a bell in dark, wooden marimba taps in light, glass bells in pink and a music box in midnight. The good sound always goes up and the error always comes down, so you can tell them apart without looking. They play only when a run finishes, and the speaker button mutes both. A small timer on each cell counts up while it runs and shows how long it took
 - A sidebar that folds down to icons when you want more room
-- Dark, light, pink and midnight themes, all on one button. Pink and midnight have rounded frosted panels, pill buttons and a pill switch for the output tabs. The two brown themes (dark and light) have their own look: soft-cornered panels stitched like leather with a brass stud in each corner, round icon buttons and stitched buttons
+- Dark, light, pink and midnight themes, all on one button. Every theme has the same modern look in its own colours: rounder frosted panels, pill buttons and a pill switch for the output tabs. In the dark and light brown themes the panels also have a thin gold edge and a soft lamp-like glow along the top
 
 ![Notes page, light theme](screenshots/notes-light.jpg)
 

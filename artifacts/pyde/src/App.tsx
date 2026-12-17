@@ -99,7 +99,7 @@ const clerkAppearance = {
 };
 
 function IconButton({ label, hint, onClick, children, className = '', disabled = false }: { label: string; hint?: string; onClick: () => void; children: ReactNode; className?: string; disabled?: boolean }) {
-  return <button type="button" aria-label={label} title={hint ? `${label} (${hint})` : label} data-testid={`button-${label.toLowerCase().replaceAll(' ', '-')}`} onClick={onClick} disabled={disabled} className={`icon-btn inline-flex items-center justify-center rounded-lg p-2 transition ${className}`}>{children}</button>;
+  return <button type="button" aria-label={label} title={hint ? `${label} (${hint})` : label} data-testid={`button-${label.toLowerCase().replaceAll(' ', '-')}`} onClick={onClick} disabled={disabled} className={`inline-flex items-center justify-center rounded-lg p-2 transition ${className}`}>{children}</button>;
 }
 
 // The theme button steps through these in order.

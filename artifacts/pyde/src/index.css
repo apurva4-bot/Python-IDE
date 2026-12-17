@@ -386,38 +386,15 @@ button, input, textarea, select { font: inherit; } button { cursor: pointer; } b
 .pyde-shell .tile-rows .tile::before { inset: 50% auto auto 9px; width: 7px; height: 7px; border-radius: 50%; transform: translateY(-50%); }
 .pyde-shell .tile-rows .tile[data-active="true"]::before { background: var(--dot-on); }
 
-/* ---------- Brown themes only (dark and light): rectangles for things that hold content, circles for icon buttons and
-   markers, and panels like stitched leather with a brass stud in each corner. The other themes keep the rounded look above. ---------- */
-.pyde-shell[data-theme="autumn"] { --stitch: hsl(36 55% 66% / .3); --stud: hsl(36 48% 50%); --stud-hi: hsl(42 85% 82%); --stud-edge: hsl(25 45% 12% / .8); }
-.pyde-shell[data-theme="autumn-light"] { --stitch: hsl(22 42% 36% / .34); --stud: hsl(30 52% 42%); --stud-hi: hsl(42 80% 80%); --stud-edge: hsl(22 50% 22% / .55); }
-.pyde-shell[data-theme^="autumn"] .rounded-lg { border-radius: 9px; }
-.pyde-shell[data-theme^="autumn"] .rounded-xl { border-radius: 12px; }
-.pyde-shell[data-theme^="autumn"] .rounded-2xl { border-radius: 16px; }
-.pyde-shell[data-theme^="autumn"] :is(.button-primary, .button-soft, .screen-pill) { border-radius: 999px; }
-.pyde-shell[data-theme^="autumn"] .icon-btn { border-radius: 50%; }
-.pyde-shell[data-theme^="autumn"] .sidebar-wallpaper nav a { border-radius: 12px; }
-.pyde-shell[data-theme^="autumn"] .sidebar-note { border-radius: 16px; }
-.pyde-shell[data-theme^="autumn"] .inspector-tabs { border-radius: 12px; }
-.pyde-shell[data-theme^="autumn"] .inspector-tab { position: relative; border-radius: 9px; }
-.pyde-shell[data-theme^="autumn"] .inspector-tab[data-active="true"]::after { content: ''; position: absolute; left: 50%; bottom: 2px; width: 4px; height: 4px; margin-left: -2px; border-radius: 50%; background: hsl(var(--primary)); }
-.pyde-shell[data-theme^="autumn"] .cell-box { border-radius: 14px; }
-.pyde-shell[data-theme^="autumn"] .cell-output { border-radius: 4px 12px 12px 4px; }
-.pyde-shell[data-theme^="autumn"] .cell-tools button { border-radius: 50%; }
-.pyde-shell[data-theme^="autumn"] .tile { border-radius: 12px; }
-.pyde-shell[data-theme^="autumn"] .tile-rows .tile { border-radius: 10px; }
-.pyde-shell[data-theme^="autumn"] .surface:is(.rounded-2xl, .rounded-xl) {
-  --stud-at: radial-gradient(circle, var(--stud-hi) 0 1px, var(--stud) 1.7px 2.7px, var(--stud-edge) 2.9px 3.4px, transparent 3.9px);
+/* ---------- Brown and vanilla only: a thin gold rim on each panel, brightest at the top-left, and a soft lamp glow
+   across the top, as if a desk lamp is on. Panels whose border shows a state (a passed or failed submit) keep it. ---------- */
+.pyde-shell[data-theme="autumn"] { --rim-a: hsl(38 85% 68% / .7); --rim-b: hsl(20 65% 52% / .3); --rim-c: hsl(28 30% 30% / .35); --lamp: hsl(38 95% 65% / .09); }
+.pyde-shell[data-theme="autumn-light"] { --rim-a: hsl(32 80% 52% / .8); --rim-b: hsl(350 50% 58% / .35); --rim-c: hsl(36 55% 90% / .9); --lamp: hsl(42 100% 97% / .75); }
+.pyde-shell[data-theme^="autumn"] .surface:not(.prob-card):not([class*="border-["]) {
+  border-color: transparent;
   background:
-    var(--stud-at) 6px 6px / 8px 8px no-repeat, var(--stud-at) calc(100% - 6px) 6px / 8px 8px no-repeat,
-    var(--stud-at) 6px calc(100% - 6px) / 8px 8px no-repeat, var(--stud-at) calc(100% - 6px) calc(100% - 6px) / 8px 8px no-repeat,
-    repeating-linear-gradient(90deg, var(--stitch) 0 7px, transparent 7px 12px) 20px 9px / calc(100% - 40px) 1px no-repeat,
-    repeating-linear-gradient(90deg, var(--stitch) 0 7px, transparent 7px 12px) 20px calc(100% - 9px) / calc(100% - 40px) 1px no-repeat,
-    repeating-linear-gradient(180deg, var(--stitch) 0 7px, transparent 7px 12px) 9px 20px / 1px calc(100% - 40px) no-repeat,
-    repeating-linear-gradient(180deg, var(--stitch) 0 7px, transparent 7px 12px) calc(100% - 9px) 20px / 1px calc(100% - 40px) no-repeat,
-    linear-gradient(160deg, var(--glass-a), var(--glass-b));
+    radial-gradient(90% 55% at 18% 0, var(--lamp), transparent 70%) padding-box,
+    linear-gradient(160deg, var(--glass-a), var(--glass-b)) padding-box,
+    linear-gradient(hsl(var(--background)), hsl(var(--background))) padding-box,
+    linear-gradient(135deg, var(--rim-a), var(--rim-b) 45%, var(--rim-c)) border-box;
 }
-.pyde-shell[data-theme^="autumn"] :is(.button-primary, .button-soft:not(select), .icon-btn.button-soft) { outline: 1px dashed var(--stitch); outline-offset: -4px; }
-.pyde-shell[data-theme="autumn"] .button-primary { outline-color: hsl(36 60% 96% / .45); }
-.pyde-shell[data-theme="autumn-light"] .button-primary { outline-color: hsl(36 70% 92% / .5); }
-.pyde-shell[data-theme^="autumn"] :is(.sidebar-note, .note-media-panel) { outline: 1px dashed var(--stitch); outline-offset: -7px; }
-.pyde-shell[data-theme^="autumn"] :is(.button-primary, .button-soft, .icon-btn):focus-visible { outline: 2px solid hsl(var(--ring)); outline-offset: 2px; }
