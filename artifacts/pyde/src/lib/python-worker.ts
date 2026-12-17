@@ -8,7 +8,10 @@ const MAX_TEXT = 200_000;
 const scope = self as unknown as { postMessage: (message: unknown, transfer?: Transferable[]) => void; onmessage: ((event: MessageEvent) => void) | null };
 
 /** `stdin: null` carries on from the line the previous cell stopped at. Cells with the same `session` share variables. */
-export type RunRequest = { code: string; stdin: string | null; label: string; fileName: string; session: string; files: { name: string; data: Uint8Array }[]; packages: string[] };
+/** `interactive`: when the answers run out, input() pauses and the page asks for one (the Studio does; the Practice checker does not). */
+export type RunRequest = { code: string; stdin: string | null; label: string; fileName: string; session: string; files: { name: string; data: Uint8Array }[]; packages: string[]; interactive?: boolean };
+/** The visitor's answer to an input() the run is waiting on; null ends the input (Ctrl+D). */
+export type AnswerMessage = { answer: string | null };
 /** Gets Python and the libraries these cells import ready ahead of a run. */
 export type WarmRequest = { warm: string[] };
 
@@ -48,6 +51,14 @@ async function boot() {
     image: (name: string, data: any) => scope.postMessage({ type: 'image', name, data: toBytes(data) }),
     file: (name: string, data: any) => scope.postMessage({ type: 'file', name, data: toBytes(data) }),
     html: (html: string) => scope.postMessage({ type: 'html', html }),
+    has_answer: () => answers.length > 0,
+    can_ask: () => interactive,
+    ask: () => new Promise<string | undefined>(resolve => {
+      const since = performance.now();
+      // undefined reaches Python as None (null would arrive as jsnull)
+      reply = answer => { reply = null; waitedMs += performance.now() - since; resolve(answer ?? undefined); };
+      scope.postMessage({ type: 'input' });
+    }),
   });
   py.FS.mkdirTree('/opt/pyde');
   py.FS.writeFile('/opt/pyde/pyde_runner.py', runnerSource);
@@ -126,11 +137,15 @@ function readMagics(code: string): { code: string; names: string[] } {
 }
 
 let answers: string[] = [];
+let interactive = false;
+let reply: ((answer: string | null) => void) | null = null; // set while input() waits for the page
+let waitedMs = 0; // time spent waiting for the visitor to type, left out of how long the code took
 let python: Promise<any> | undefined;
 let runsWaiting = 0;
 let warming = ''; // what is being made ready, shown when a run has to wait for it
 let queue: Promise<void> = Promise.resolve(); // one thing at a time
-scope.onmessage = ({ data }: MessageEvent<RunRequest | WarmRequest>) => {
+scope.onmessage = ({ data }: MessageEvent<RunRequest | WarmRequest | AnswerMessage>) => {
+  if ('answer' in data) { reply?.(data.answer); return; }
   if ('warm' in data) { queue = queue.then(() => warm(data.warm)); return; }
   runsWaiting++;
   if (warming) status(warming);
@@ -183,6 +198,9 @@ async function runCell(request: RunRequest) {
     for (const file of data.files) py.FS.writeFile(`/home/pyodide/${file.name}`, file.data);
     if (data.stdin !== null) answers = data.stdin ? data.stdin.replace(/\n$/, '').split('\n') : [];
     py.setStdin({ stdin: () => answers.shift(), autoEOF: true });
+    // Pausing for typed input needs JSPI, the same browser feature that lets asyncio code wait.
+    interactive = !!data.interactive && 'Suspending' in WebAssembly;
+    waitedMs = 0;
     status('Running…');
     const runner = py.pyimport('pyde_runner');
     const startedAt = performance.now();
@@ -190,7 +208,7 @@ async function runCell(request: RunRequest) {
     const exitCode = 'Suspending' in WebAssembly
       ? await runner.run.callPromising(data.code, data.label, py.toPy(imports), data.session, data.fileName)
       : runner.run(data.code, data.label, py.toPy(imports), data.session, data.fileName);
-    const durationMs = Math.round(performance.now() - startedAt);
+    const durationMs = Math.round(performance.now() - startedAt - waitedMs);
     runner.destroy();
     scope.postMessage({ type: 'done', exitCode, durationMs, version: py.runPython('import sys; sys.version.split()[0]') });
   } catch (error) {

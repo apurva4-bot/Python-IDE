@@ -5,6 +5,8 @@ export type RunResult = {
   stdout: string; stderr: string; durationMs: number; exitCode: number; interpreter: string; runId: string | null;
   images: { name: string; mimeType: string; dataUrl: string; sizeBytes: number }[];
   pages: string[]; files: SavedFile[];
+  /** True while the code waits at input() for the visitor to type a line. */
+  asking?: boolean;
 };
 export const STOPPED = 130;
 const FORGOTTEN = 'Your variables were cleared, so run the earlier cells again.';
@@ -14,6 +16,7 @@ const emptyResult = (): RunResult => ({ stdout: '', stderr: '', durationMs: 0, e
 
 let worker: Worker | null = null;
 let finish: ((exitCode: number, note?: string) => void) | null = null;
+let respond: ((answer: string | null) => void) | null = null; // set while a run waits at input()
 let sentFiles = new WeakSet<Uint8Array>(); // sending a data file again would undo changes an earlier cell made to it
 
 function startWorker(): Worker {
@@ -45,6 +48,8 @@ export function runInBrowser(request: RunRequest, onUpdate: (result: RunResult, 
   return new Promise(resolve => {
     finish = (exitCode, note) => {
       finish = null;
+      respond = null;
+      result.asking = false;
       cancelAnimationFrame(frame);
       result.exitCode = exitCode;
       if (note) result.stderr += `${result.stderr ? '\n' : ''}${note}`;
@@ -66,7 +71,17 @@ export function runInBrowser(request: RunRequest, onUpdate: (result: RunResult, 
         result.images = [...result.images, { name: data.name, mimeType, dataUrl: link(data.data, mimeType), sizeBytes: data.data.length }];
       } else if (data.type === 'html') result.pages = [...result.pages, data.html].slice(0, 12);
       else if (data.type === 'file') result.files = [...result.files, { name: data.name, url: link(data.data, 'application/octet-stream'), sizeBytes: data.data.length }];
-      else if (data.type === 'crash') return crash(data.message);
+      else if (data.type === 'input') {
+        result.asking = true;
+        status = 'Waiting for your input…';
+        respond = answer => {
+          respond = null;
+          result.asking = false;
+          status = 'Running…';
+          current.postMessage({ answer });
+          update();
+        };
+      } else if (data.type === 'crash') return crash(data.message);
       else if (data.type === 'done') {
         result.durationMs = data.durationMs;
         result.interpreter = `Python ${data.version} in your browser`;
@@ -79,6 +94,14 @@ export function runInBrowser(request: RunRequest, onUpdate: (result: RunResult, 
     current.postMessage({ ...request, files });
   });
 }
+
+/** Sends a line typed in the cell to the input() the run is waiting on; null ends the input, like Ctrl+D in a terminal. */
+export function answerInBrowser(answer: string | null): void {
+  respond?.(answer);
+}
+
+/** Whether this browser can pause Python at input() and ask in the cell. */
+export const canAskForInput = typeof WebAssembly !== 'undefined' && 'Suspending' in WebAssembly;
 
 /** Ends the run straight away, even in an endless loop. */
 export function stopInBrowser(): void {

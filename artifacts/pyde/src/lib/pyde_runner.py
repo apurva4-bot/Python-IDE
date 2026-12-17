@@ -167,12 +167,71 @@ def execute(code, filename, session):
             print(repr(value))
 
 
+def can_ask():
+    """True when this run may pause for typed input: the Studio asked for it and the browser can pause Python."""
+    try:
+        from pyodide.ffi import can_run_sync
+    except ImportError:
+        return False
+    return bool(_pyde.can_ask()) and can_run_sync()
+
+
+class Keyboard(io.TextIOBase):
+    """sys.stdin for a run, like a terminal. Answers typed in the Input tab come first. When they run out, the run
+    pauses, the cell shows a box to type in, and Enter sends the line (Ctrl+D ends the input). What was read is
+    echoed after the prompt, as a terminal shows it."""
+
+    def __init__(self, real):
+        self.real = real
+
+    def readable(self):
+        return True
+
+    @property
+    def encoding(self):
+        return "utf-8"
+
+    def isatty(self):
+        return False
+
+    def readline(self, size=-1):
+        if _pyde.has_answer() or not can_ask():
+            line = self.real.readline()
+        else:
+            from pyodide.ffi import run_sync
+            sys.stdout.flush()
+            sys.stderr.flush()
+            answer = run_sync(_pyde.ask())
+            line = "" if answer is None else str(answer) + "\n"
+        if line:
+            sys.stdout.write(line if line.endswith("\n") else line + "\n")
+        return line
+
+    def read(self, size=-1):
+        if _pyde.has_answer() or not can_ask():
+            return self.real.read(size)
+        return "".join(iter(self.readline, ""))  # keeps asking until Ctrl+D
+
+    def readlines(self, hint=-1):
+        return list(iter(self.readline, ""))
+
+    def __iter__(self):
+        return self
+
+    def __next__(self):
+        line = self.readline()
+        if not line:
+            raise StopIteration
+        return line
+
+
 def run(code, filename, imports, session, script):
     global _count
     _count = 0
     os.chdir(HOME)
     sys.argv = [script]
     builtins.display = display
+    sys.stdin = Keyboard(sys.stdin.real if isinstance(sys.stdin, Keyboard) else sys.stdin)
     before = snapshot()
     status = 0
     try:
@@ -190,7 +249,10 @@ def run(code, filename, imports, session, script):
             trace = trace.tb_next
         traceback.print_exception(type(error), error, trace)
         if isinstance(error, EOFError):
-            print("\nYour code asks for input. Type it in the Input tab, one answer per line, then run again.", file=sys.stderr)
+            if can_ask():
+                print("\nThe input was ended (Ctrl+D) before your code had everything it asked for.", file=sys.stderr)
+            else:
+                print("\nYour code asks for input. Type it in the Input tab, one answer per line, then run again.", file=sys.stderr)
         status = 1
     try:
         if "matplotlib.pyplot" in sys.modules:

@@ -17,7 +17,8 @@ I wanted one place to practise Python and machine learning without jumping betwe
 - Code cells like Colab and Jupyter. Each cell has its own Run button and output, and cells in a file share variables. Ctrl+Enter runs a cell, Shift+Enter runs it and moves on, and Ctrl+Shift+Enter runs them all. A Clear button on each output wipes it when you're done with it
 - An editor with syntax colours, line numbers, code folding and search/replace
 - Output appears while the code is still running, and a Stop button ends endless loops
-- Input for `input()`, formatting with **black** and checking with **pyflakes**
+- `input()` works like a terminal: when your code asks, a box appears right after the prompt in the cell, you type and press Enter, and the same run carries on (Ctrl+D ends the input). Answers can also be written ahead of time in the Input tab, one per line, and those are used first. Typing into a running cell needs a browser that can pause Python (Chrome and Edge can); elsewhere the Input tab is the way
+- Formatting with **black** and checking with **pyflakes**
 - Files sorted into projects (folders), saved automatically. Each file is a slim coloured row you can rename. Folders can be renamed and deleted with the pencil and bin next to the folder picker
 
 **Charts and machine learning**
