@@ -419,3 +419,52 @@ button, input, textarea, select { font: inherit; } button { cursor: pointer; } b
     linear-gradient(hsl(var(--background)), hsl(var(--background))) padding-box,
     linear-gradient(135deg, var(--rim-a), var(--rim-b) 45%, var(--rim-c)) border-box;
 }
+/* ---------- Progress page: every stat tile has its own colour, charts are bolder.
+   --k1 to --k6 are the tile colours (HSL numbers), six different hues in each theme. ---------- */
+.pyde-shell { --k1: 78 38% 58%; --k2: 24 47% 76%; --k3: 38 74% 63%; --k4: 170 30% 60%; --k5: 345 45% 72%; --k6: 7 73% 66%; --tile-glow: .2; --bar-glow: .32; }
+.pyde-shell[data-theme="autumn-light"] { --k1: 82 48% 27%; --k2: 19 56% 35%; --k3: 32 80% 35%; --k4: 180 45% 26%; --k5: 340 38% 36%; --k6: 6 68% 40%; --tile-glow: .13; --bar-glow: .2; }
+.pyde-shell[data-theme="blossom"] { --k1: 186 76% 25%; --k2: 268 42% 40%; --k3: 30 86% 34%; --k4: 210 70% 36%; --k5: 336 68% 40%; --k6: 8 75% 45%; --tile-glow: .12; --bar-glow: .22; }
+.pyde-shell[data-theme="midnight"] { --k1: 168 52% 64%; --k2: 258 85% 81%; --k3: 40 88% 68%; --k4: 205 85% 74%; --k5: 22 88% 76%; --k6: 340 82% 77%; --tile-glow: .22; --bar-glow: .4; }
+/* Midnight's glass edge is almost invisible on the dark page, so the Progress panels get a lavender one. */
+.pyde-shell[data-theme="midnight"] .surface:is(.prog-tile, .prog-card) { border-color: hsl(258 70% 80% / .2); }
+
+.prog-tile { position: relative; isolation: isolate; overflow: hidden; transition: translate .25s ease, box-shadow .25s ease; }
+.prog-tile::before { content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none; background: radial-gradient(90% 80% at 100% 0%, hsl(var(--c) / var(--tile-glow)), transparent 65%); }
+.prog-tile::after { content: ''; position: absolute; top: 0; left: 24px; right: 24px; height: 2px; border-radius: 2px; pointer-events: none; background: linear-gradient(90deg, transparent, hsl(var(--c)), transparent); opacity: .85; }
+.prog-tile:hover { translate: 0 -3px; }
+.prog-label { font-size: 10.5px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: hsl(var(--muted-foreground)); }
+.prog-value { margin-top: 8px; font-size: 32px; line-height: 1; font-weight: 800; color: hsl(var(--foreground)); font-variant-numeric: tabular-nums; }
+.prog-note { margin-top: 6px; font-size: 11.5px; color: hsl(var(--muted-foreground)); }
+.prog-chip { position: relative; display: grid; flex: none; place-items: center; width: 46px; height: 46px; border-radius: 50%; color: hsl(var(--c)); background: hsl(var(--c) / .14); box-shadow: inset 0 0 0 1px hsl(var(--c) / .3), 0 10px 20px -12px hsl(var(--c) / .8); }
+.prog-chip[data-ring] { box-shadow: 0 10px 20px -12px hsl(var(--c) / .8); }
+.prog-ring { position: absolute; inset: 0; width: 100%; height: 100%; rotate: -90deg; }
+.prog-ring circle { fill: none; stroke: hsl(var(--c) / .22); stroke-width: 3.5; }
+.prog-ring circle[data-fill] { stroke: hsl(var(--c)); stroke-linecap: round; }
+
+.prog-card-icon { display: grid; flex: none; place-items: center; width: 32px; height: 32px; border-radius: 11px; color: hsl(var(--primary)); background: hsl(var(--primary) / .14); box-shadow: inset 0 0 0 1px hsl(var(--primary) / .24); }
+.prog-chart .recharts-bar-rectangles, .prog-chart .recharts-area-curve { filter: drop-shadow(0 6px 12px hsl(var(--primary) / var(--bar-glow))); }
+.prog-chart .recharts-cartesian-axis-tick-value { font-variant-numeric: tabular-nums; }
+.prog-tip { padding: 8px 12px; border: 1px solid hsl(var(--primary) / .28); border-radius: 12px; background: hsl(var(--card) / .97); color: hsl(var(--foreground)); font-size: 11.5px; line-height: 1.5; box-shadow: 0 14px 30px -14px hsl(0 0% 0% / .55); }
+.prog-key { display: inline-flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 600; color: hsl(var(--muted-foreground)); }
+.prog-key > i { width: 10px; height: 10px; border-radius: 3px; }
+
+.prog-meter { height: 9px; overflow: hidden; border-radius: 999px; background: hsl(var(--foreground) / .08); box-shadow: inset 0 1px 2px hsl(0 0% 0% / .14); }
+.prog-meter > i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, var(--title-a), var(--title-b)); transition: width .6s ease; }
+
+.prog-level { padding: 10px 12px; border: 1px solid hsl(var(--c) / .24); border-radius: 14px; background: hsl(var(--c) / .08); }
+.prog-level-name { font-size: 10.5px; font-weight: 800; letter-spacing: .07em; text-transform: uppercase; color: hsl(var(--c)); }
+.prog-meter-level { height: 6px; } .prog-meter-level > i { background: hsl(var(--c)); }
+.prog-advice { display: flex; align-items: flex-start; gap: 10px; padding: 9px 12px; border: 1px solid hsl(var(--c) / .22); border-radius: 14px; background: hsl(var(--c) / .08); }
+.prog-advice > svg { flex: none; margin-top: 2px; color: hsl(var(--c)); }
+.prog-callout { display: flex; align-items: center; gap: 14px; padding: 14px 16px; border: 1px dashed hsl(var(--primary) / .35); border-radius: 18px; background: hsl(var(--primary) / .06); }
+.prog-callout-big { font-size: 34px; font-weight: 800; line-height: 1; color: hsl(var(--primary)); }
+
+.prog-table th { padding: 0 12px 8px 0; border-bottom: 1px solid hsl(var(--border)); font-size: 10px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: hsl(var(--muted-foreground)); white-space: nowrap; }
+.prog-table td { padding: 8px 12px 8px 0; border-bottom: 1px solid hsl(var(--border) / .5); }
+.prog-table tbody tr:last-child td { border-bottom: 0; }
+.prog-table tbody tr { transition: background-color .15s ease; }
+.prog-table tbody tr:hover { background: hsl(var(--primary) / .06); }
+.prog-pill { display: inline-flex; align-items: center; gap: 4px; padding: 2px 9px; border-radius: 999px; font-size: 10.5px; font-weight: 700; white-space: nowrap; color: hsl(var(--c)); background: hsl(var(--c) / .15); box-shadow: inset 0 0 0 1px hsl(var(--c) / .25); }
+.prog-details > summary { width: fit-content; padding: 4px 12px; border-radius: 999px; cursor: pointer; color: hsl(var(--muted-foreground)); background: hsl(var(--foreground) / .05); transition: color .15s ease, background-color .15s ease; }
+.prog-details > summary:hover { color: hsl(var(--foreground)); background: hsl(var(--primary) / .12); }
+@media (prefers-reduced-motion: reduce) { .prog-tile, .prog-meter > i { transition: none; } .prog-tile:hover { translate: none; } }
