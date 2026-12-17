@@ -99,7 +99,7 @@ const clerkAppearance = {
 };
 
 function IconButton({ label, hint, onClick, children, className = '', disabled = false }: { label: string; hint?: string; onClick: () => void; children: ReactNode; className?: string; disabled?: boolean }) {
-  return <button type="button" aria-label={label} title={hint ? `${label} (${hint})` : label} data-testid={`button-${label.toLowerCase().replaceAll(' ', '-')}`} onClick={onClick} disabled={disabled} className={`inline-flex items-center justify-center rounded-lg p-2 transition ${className}`}>{children}</button>;
+  return <button type="button" aria-label={label} title={hint ? `${label} (${hint})` : label} data-testid={`button-${label.toLowerCase().replaceAll(' ', '-')}`} onClick={onClick} disabled={disabled} className={`icon-btn inline-flex items-center justify-center rounded-lg p-2 transition ${className}`}>{children}</button>;
 }
 
 // The theme button steps through these in order.
@@ -156,7 +156,7 @@ function AppShell({ children }: { children: ReactNode }) {
       </div>
       <div className={`mb-3 px-3 text-[10px] font-bold uppercase tracking-[.18em] text-[hsl(var(--muted-foreground))] ${navCollapsed ? 'md:hidden' : ''}`}>Workspace</div>
       <nav className="space-y-1">
-        {nav.map(({ href, label, icon: Icon }) => <Link href={href} key={href} aria-label={label} title={navCollapsed ? label : undefined} data-testid={`link-nav-${label.toLowerCase()}`} onClick={() => setMobileOpen(false)} className={`group flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm transition ${isHere(href) ? 'bg-[hsl(var(--secondary))] text-[hsl(var(--foreground))]' : 'text-[hsl(var(--muted-foreground))] hover:bg-[color:var(--pd-overlay,#fff)]/[.04] hover:text-[hsl(var(--foreground))]'}`}>
+        {nav.map(({ href, label, icon: Icon }) => <Link href={href} key={href} aria-label={label} title={navCollapsed ? label : undefined} data-testid={`link-nav-${label.toLowerCase()}`} data-active={isHere(href)} onClick={() => setMobileOpen(false)} className={`group flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm transition ${isHere(href) ? 'bg-[hsl(var(--secondary))] text-[hsl(var(--foreground))]' : 'text-[hsl(var(--muted-foreground))] hover:bg-[color:var(--pd-overlay,#fff)]/[.04] hover:text-[hsl(var(--foreground))]'}`}>
           <Icon size={17} className={isHere(href) ? 'text-[hsl(var(--primary))]' : ''} /><span className={navCollapsed ? 'md:hidden' : ''}>{label}</span>{isHere(href) && <span className={`ml-auto h-1.5 w-1.5 rounded-full bg-[hsl(var(--primary))] ${navCollapsed ? 'md:hidden' : ''}`} />}
         </Link>)}
       </nav>
