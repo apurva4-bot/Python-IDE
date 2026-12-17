@@ -136,7 +136,7 @@ Both deploy from the `pyde` branch and update automatically when it changes.
 - TensorFlow and PyTorch don't run in the browser, and they're too big for the free server.
 - Outputs stay while the tab is open. After a refresh your code is still there, but you run the cells again, and the same goes for variables after you press Stop.
 - Cells are saved as a normal `.py` file with a `# %%` line between them, the same way VS Code does it.
-- Data files you add for your code stay on your computer and are gone when you refresh the page.
+- Data files you add for your code are kept in your browser, so they are still there after a refresh, but only on that computer and that browser. Clearing the browser's site data removes them.
 - Questions to the Assistant are sent to Google Gemini or Groq together with the open file and its last output. On Gemini's free tier Google may use them to improve its products, so don't send anything private.
 - The free Render plan puts the API to sleep after about 15 minutes without use. The first thing you do after that can take a minute while it wakes up.
 - The free Render database expires after 30 days unless you upgrade it.

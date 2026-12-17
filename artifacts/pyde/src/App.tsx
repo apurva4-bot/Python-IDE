@@ -24,6 +24,7 @@ import type { CodeFile, LintIssue, PackageInfo, Project, Snippet } from '@worksp
 import { ErrorBoundary } from '@/components/error-boundary';
 import { ClickGlow } from '@/components/click-glow';
 import { NameBox, Tile, tintOf } from '@/components/tile';
+import { loadDataFiles, saveDataFiles, type DataFile } from '@/lib/data-files';
 import { PythonEditor } from '@/components/python-editor';
 import { CellNotebook, changeRuns, currentRuns, openCells, useCellRuns, type CellFocus, type CellRun } from '@/components/cell-notebook';
 import { isPlainFile, joinCells, locate, newCell, serverCode, splitCells, type Cell } from '@/lib/cells';
@@ -166,9 +167,10 @@ let assistantWasOpen = false;
 
 type RunPlace = 'browser' | 'server';
 const RUN_PLACE_KEY = 'pyde:run-on';
-type DataFile = { name: string; data: Uint8Array };
-// Kept while the tab is open, like a Colab session. They never leave this computer.
+// Kept in this browser for each account (see data-files.ts). They never leave this computer.
 let dataFilesInTab: DataFile[] = [];
+let dataFilesOwner: string | null = null;
+let dataFilesLoaded: Promise<void> = Promise.resolve();
 let packagesInTab: string[] = [];
 let placeInTab = { userId: '', projectId: '', fileId: '' }; // reopened when coming back from Notes or Snippets
 const runCount = new Map<string, number>(); // how many cells each file has run, for the [1] [2] [3] beside them
@@ -222,8 +224,24 @@ function Workspace() {
   const [runStatus, setRunStatus] = useState('');
   const [runPlace, setRunPlaceState] = useState<RunPlace>(() => { try { return localStorage.getItem(RUN_PLACE_KEY) === 'server' ? 'server' : 'browser'; } catch { return 'browser'; } });
   const setRunPlace = (place: RunPlace) => { setRunPlaceState(place); try { localStorage.setItem(RUN_PLACE_KEY, place); } catch { /* storage unavailable */ } };
-  const [dataFiles, setDataFilesState] = useState(dataFilesInTab);
-  const setDataFiles = (next: DataFile[]) => { dataFilesInTab = next; setDataFilesState(next); };
+  const [dataFiles, setDataFilesState] = useState(dataFilesOwner === userId ? dataFilesInTab : []);
+  const setDataFiles = (next: DataFile[]) => {
+    dataFilesInTab = next;
+    setDataFilesState(next);
+    void saveDataFiles(userId, next).then(kept => { if (!kept) setNotice('This browser would not keep the data files, so they will be gone after a refresh.'); });
+  };
+  useEffect(() => {
+    if (dataFilesOwner === userId) return;
+    dataFilesOwner = userId;
+    dataFilesInTab = [];
+    setDataFilesState([]);
+    dataFilesLoaded = loadDataFiles(userId).then(saved => {
+      if (dataFilesOwner !== userId) return;
+      // Anything added while loading wins over a saved file with the same name.
+      dataFilesInTab = [...saved.filter(old => !dataFilesInTab.some(item => item.name === old.name)), ...dataFilesInTab];
+      setDataFilesState(dataFilesInTab);
+    });
+  }, [userId]);
   const [sound, setSound] = useState(soundOn);
   const serverRunId = useRef('');
   useEffect(() => () => stopOnLeave.current(), []);
@@ -375,6 +393,7 @@ function Workspace() {
       try {
         if (runPlaceNow.current === 'browser') {
           update(null, pythonIsAlive() ? 'Running…' : 'Getting Python ready…');
+          await dataFilesLoaded;
           finished = await runInBrowser({ code: list[index].code, stdin: job.carryInput ? null : latestStdin.current, label: `Cell ${index + 1}`, fileName, session: from, files: dataFilesInTab, packages: packagesInTab }, update);
         } else {
           update(null, 'Running on the server…');
@@ -522,7 +541,7 @@ function Inspector({ panel, setPanel, result, issues, stdin, setStdin, lintCode,
     {panel === 'problems' && <div><div className="mb-3 flex items-center justify-between"><span className="text-xs font-bold">Lint problems</span><button data-testid="button-lint-code" onClick={lintCode} className="text-[10px] text-[hsl(var(--primary))]">Scan file</button></div>{issues.length ? issues.map((issue, i) => <div data-testid={`row-lint-issue-${i}`} key={i} className="mb-2 rounded-xl border border-[hsl(var(--border))] bg-[color:var(--pd-overlay,#fff)]/[.02] p-3"><div className="flex items-center justify-between text-[10px]"><span className={issue.severity === 'error' ? 'text-[hsl(var(--destructive))]' : 'text-[hsl(var(--primary))]'}>{issue.severity}</span><span className="code-text text-[hsl(var(--muted-foreground))]">{issue.cell ? `cell ${issue.cell}, ` : ''}line {issue.line}:{issue.column}</span></div><p className="mt-1 text-xs">{issue.message}</p></div>) : <div className="flex min-h-[220px] flex-col items-center justify-center text-center text-xs text-[hsl(var(--muted-foreground))]"><Check className="mb-3 text-[hsl(var(--accent))]" size={21} /><span>No findings yet.</span><span className="mt-1 text-[10px]">Scan when you are ready.</span></div>}</div>}
     {panel === 'terminal' && <div><div className="mb-3 flex items-center gap-2 text-xs font-bold"><SquareTerminal size={14} className="text-[hsl(var(--accent))]" /> stdin</div><p className="mb-3 text-[11px] leading-relaxed text-[hsl(var(--muted-foreground))]">Answers for input(), one per line. A single cell starts from the first line. Run all goes down the lines in order.</p><textarea data-testid="textarea-stdin" value={stdin} onChange={e => setStdin(e.target.value)} placeholder="Type input here…" className="code-text h-36 w-full resize-none rounded-xl border border-[hsl(var(--border))] bg-[color:var(--pd-bg-17101e,#17101e)] p-3 text-xs outline-none focus:border-[hsl(var(--primary))]" />
       <div className="mb-2 mt-5 flex items-center justify-between text-xs font-bold"><span>Data files</span><label className="button-soft flex cursor-pointer items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[hsl(var(--primary))]"><Upload size={13} /> Add<input data-testid="input-data-files" type="file" multiple className="sr-only" onChange={e => { void addDataFiles(e.target.files); e.target.value = ''; }} /></label></div>
-      <p className="mb-3 text-[11px] leading-relaxed text-[hsl(var(--muted-foreground))]">{runPlace === 'browser' ? 'Add a CSV, Excel file or picture, then open it by name. Files stay on this computer until you close or refresh the tab.' : 'Data files only work when code runs in this browser. You can switch that in Packages.'}</p>
+      <p className="mb-3 text-[11px] leading-relaxed text-[hsl(var(--muted-foreground))]">{runPlace === 'browser' ? 'Add a CSV, Excel file or picture, then open it by name. They stay in this browser, also after a refresh, and are never uploaded.' : 'Data files only work when code runs in this browser. You can switch that in Packages.'}</p>
       {dataFiles.map(item => <div key={item.name} className="flex items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-xs">{renamingData === item.name
         ? <span className="min-w-0 flex-1 [--edge:hsl(var(--primary))]"><NameBox name={item.name} maxLength={120} onDone={value => renameDataFile(item, value)} /></span>
         : <><code title={item.name} onDoubleClick={() => { setDataNotice(''); setRenamingData(item.name); }} className="code-text min-w-0 flex-1 truncate">{item.name}</code><IconButton label={`Rename ${item.name}`} onClick={() => { setDataNotice(''); setRenamingData(item.name); }} className="p-1 text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--primary))]"><Pencil size={12} /></IconButton></>}<IconButton label={`Remove ${item.name}`} onClick={() => setDataFiles(dataFiles.filter(other => other !== item))} className="p-1 text-[hsl(var(--muted-foreground))]"><X size={12} /></IconButton></div>)}
