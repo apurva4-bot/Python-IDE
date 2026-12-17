@@ -398,3 +398,21 @@ button, input, textarea, select { font: inherit; } button { cursor: pointer; } b
     linear-gradient(hsl(var(--background)), hsl(var(--background))) padding-box,
     linear-gradient(135deg, var(--rim-a), var(--rim-b) 45%, var(--rim-c)) border-box;
 }
+
+/* ---------- Notes: a picture behind the page you write on, one per theme. A wash of the panel colour sits on top
+   so the writing stays easy to read. ---------- */
+.pyde-shell { --note-art: url('/notes-art-brown.jpg'); --note-at: center; --note-wash: hsl(25 30% 9% / .5); }
+.pyde-shell[data-theme="autumn-light"] { --note-art: url('/notes-art-vanilla.jpg'); --note-at: center; --note-wash: hsl(38 60% 95% / .6); }
+.pyde-shell[data-theme="blossom"] { --note-art: url('/notes-art-blossom.jpg'); --note-at: left 12%; --note-wash: hsl(345 100% 98% / .55); }
+.pyde-shell[data-theme="midnight"] { --note-art: url('/notes-art-midnight.jpg'); --note-at: left 64%; --note-wash: hsl(246 40% 8% / .35); }
+.pyde-shell .surface.note-editor-panel {
+  background: linear-gradient(var(--note-wash), var(--note-wash)), var(--note-art) var(--note-at) / cover no-repeat, hsl(var(--card));
+}
+/* The brown themes keep their gold edge around the picture. */
+.pyde-shell[data-theme^="autumn"] .surface.note-editor-panel:not(.prob-card):not([class*="border-["]) {
+  background:
+    linear-gradient(var(--note-wash), var(--note-wash)) padding-box,
+    var(--note-art) var(--note-at) / cover no-repeat padding-box,
+    linear-gradient(hsl(var(--background)), hsl(var(--background))) padding-box,
+    linear-gradient(135deg, var(--rim-a), var(--rim-b) 45%, var(--rim-c)) border-box;
+}
