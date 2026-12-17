@@ -141,11 +141,31 @@ export function AssistantPanel({ fileName, code, output, failed, onUseCode, onCl
 /** Shows fenced code as blocks and keeps everything else as plain text (never as HTML). */
 function Answer({ text, onUseCode, canUse }: { text: string; onUseCode: (code: string) => void; canUse: boolean }) {
   return <>{text.split(/^[ \t]*```/m).map((part, index) => {
-    if (index % 2 === 0) return part.trim() ? <div key={index} className="whitespace-pre-wrap break-words">{inline(part.trim())}</div> : null;
+    if (index % 2 === 0) return part.trim() ? <Prose key={index} text={part.trim()} /> : null;
     const newline = part.indexOf('\n');
     const language = (newline < 0 ? part : part.slice(0, newline)).trim().toLowerCase();
     const code = newline < 0 ? '' : part.slice(newline + 1).replace(/\s+$/, '');
     return <CodeBlock key={index} code={code} onUse={canUse && code && ['', 'python', 'py'].includes(language) ? () => onUseCode(`${code}\n`) : undefined} />;
+  })}</>;
+}
+
+/** Plain text, with markdown tables drawn as real tables (models sometimes use them). */
+function Prose({ text }: { text: string }) {
+  const blocks: { table: boolean; lines: string[] }[] = [];
+  for (const line of text.split('\n')) {
+    const table = /^\s*\|.*\|\s*$/.test(line);
+    const last = blocks.at(-1);
+    if (last && last.table === table) last.lines.push(line); else blocks.push({ table, lines: [line] });
+  }
+  const cells = (line: string) => line.trim().replace(/^\||\|$/g, '').split('|').map(cell => cell.trim());
+  return <>{blocks.map((block, i) => {
+    if (!block.table || block.lines.length < 2) return block.lines.join('\n').trim() ? <div key={i} className="whitespace-pre-wrap break-words">{inline(block.lines.join('\n').trim())}</div> : null;
+    const rows = block.lines.filter(line => !/^\s*\|?[\s:|-]+\|?\s*$/.test(line)).map(cells);
+    const [head, ...body] = rows;
+    return <div key={i} className="scrollbar-thin my-2 overflow-x-auto"><table className="w-full border-collapse text-[12px]">
+      <thead><tr>{head.map((cell, j) => <th key={j} className="border-b border-[hsl(var(--border))] px-2 py-1 text-left font-bold">{inline(cell)}</th>)}</tr></thead>
+      <tbody>{body.map((row, r) => <tr key={r}>{row.map((cell, j) => <td key={j} className="border-b border-[hsl(var(--border))]/50 px-2 py-1 align-top">{inline(cell)}</td>)}</tr>)}</tbody>
+    </table></div>;
   })}</>;
 }
 
