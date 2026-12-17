@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useState, useSyncExternalStore } from 'react';
-import { ArrowDown, ArrowUp, Eraser, LoaderCircle, Play, Plus, Square, Timer, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowUp, Eraser, LoaderCircle, Play, Plus, Square, Timer, Trash2, X } from 'lucide-react';
 import { PythonEditor } from '@/components/python-editor';
 import { VisualOutput } from '@/components/visual-output';
 import { namesIn, type Cell } from '@/lib/cells';
@@ -50,7 +50,7 @@ export function CellNotebook({ cells, runs, activeId, focus, onActive, onFocus, 
                 <button type="button" aria-label={`Delete ${name}`} title="Delete cell" onClick={() => onDelete(cell.id)}><Trash2 size={13} /></button>
               </div>
             </div>
-            {run && run.state !== 'waiting' && <CellOutput run={run} />}
+            {run && run.state !== 'waiting' && <CellOutput run={run} name={name} onClear={() => onClear(cell.id)} />}
           </div>
         </section>
       </Fragment>;
@@ -59,7 +59,7 @@ export function CellNotebook({ cells, runs, activeId, focus, onActive, onFocus, 
   </div>;
 }
 
-function CellOutput({ run }: { run: CellRun }) {
+function CellOutput({ run, name, onClear }: { run: CellRun; name: string; onClear: () => void }) {
   const { result, state, status } = run;
   const running = state === 'running';
   const failed = !running && !!result && result.exitCode !== 0;
@@ -67,7 +67,8 @@ function CellOutput({ run }: { run: CellRun }) {
     {result && (result.stdout || result.stderr) && <pre className="code-text scrollbar-thin">{result.stdout}{result.stderr && <span className="text-[hsl(var(--destructive))]">{result.stdout && !result.stdout.endsWith('\n') ? '\n' : ''}{result.stderr}</span>}</pre>}
     {result && <VisualOutput result={result} />}
     <p className="cell-status">{running ? <><LoaderCircle size={11} className="animate-spin" /> {status}{run.startedAt && <RunTimer since={run.startedAt} />}</>
-      : result && <>{result.exitCode === 0 ? 'Done' : result.exitCode === STOPPED ? 'Stopped' : 'Error'}<span data-testid="cell-time" className="cell-timer" title={run.startedAt && run.endedAt ? `Python ran for ${took(result.durationMs)}; ${took(run.endedAt - run.startedAt)} in all, with loading` : 'How long Python ran'}><Timer size={11} />{took(result.durationMs)}</span></>}</p>
+      : result && <>{result.exitCode === 0 ? 'Done' : result.exitCode === STOPPED ? 'Stopped' : 'Error'}<span data-testid="cell-time" className="cell-timer" title={run.startedAt && run.endedAt ? `Python ran for ${took(result.durationMs)}; ${took(run.endedAt - run.startedAt)} in all, with loading` : 'How long Python ran'}><Timer size={11} />{took(result.durationMs)}</span>
+        <button type="button" data-testid="button-clear-output" aria-label={`Clear output of ${name}`} title="Clear this output" onClick={onClear} className="cell-clear"><X size={11} strokeWidth={2.5} /> Clear</button></>}</p>
   </div>;
 }
 

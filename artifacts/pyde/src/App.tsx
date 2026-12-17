@@ -514,7 +514,6 @@ function Workspace() {
           : <select data-testid="select-project" value={projectId} onChange={e => { saveNow(); setProjectId(e.target.value); setFileId(''); if (deleted) setNotice(''); }} className="button-soft max-w-[190px] rounded-xl px-3 py-2 text-sm text-[hsl(var(--foreground))] outline-none"><option value="" className="bg-[color:var(--pd-bg-3a241b,#3a241b)]">Scratch files</option>{projects.map(p => <option key={p.id} value={p.id} className="bg-[color:var(--pd-bg-3a241b,#3a241b)]">{p.name}</option>)}</select>}
         {project && !renamingProject && <>
           <IconButton label={`Rename folder ${project.name}`} onClick={() => setRenamingProject(true)} className="button-soft rounded-xl p-2.5 text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--primary))]"><Pencil size={14} /></IconButton>
-          <IconButton label={`Delete folder ${project.name}`} onClick={removeProject} className="button-soft rounded-xl p-2.5 text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--destructive))]"><Trash2 size={14} /></IconButton>
         </>}
         <button data-testid="button-new-project" onClick={() => setNewProjectOpen(true)} className="button-primary flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-bold"><Plus size={16} /> <span className="hidden sm:inline">Project</span></button>
       </div>

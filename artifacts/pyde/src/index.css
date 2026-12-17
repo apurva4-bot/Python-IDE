@@ -115,7 +115,6 @@
 @media (min-width: 768px) { [data-theme="midnight"] .sidebar-wallpaper[data-collapsed="true"] { background-size: 100% auto, 0 0, 100% auto, auto; } }
 [data-theme="midnight"] .sidebar-wallpaper .sidebar-note { background: hsl(248 40% 9% / .8); backdrop-filter: blur(6px); }
 [data-theme="midnight"] .sidebar-wallpaper a[aria-label][class*="bg-[hsl(var(--secondary))]"] { background: hsl(252 40% 26% / .78); }
-[data-theme="midnight"].pyde-shell { background: radial-gradient(ellipse 70% 55% at 100% 0%, hsl(258 70% 60% / .13), transparent 70%), radial-gradient(ellipse 60% 50% at 0% 100%, hsl(20 80% 70% / .07), transparent 72%), hsl(var(--background)); background-attachment: fixed; }
 [data-theme="midnight"] .shadow-\[0_8px_22px_rgba\(229\,126\,45\,\.2\)\] { box-shadow: 0 8px 22px hsl(var(--primary) / .28); }
 [data-theme="dark"] { --background: 222 22% 10%; --foreground: 213 25% 92%; --card: 222 20% 14%; --card-foreground: 213 25% 92%; --card-border: 222 17% 24%; --border: 222 17% 24%; --input: 222 17% 19%; --primary: 188 74% 62%; --primary-foreground: 222 28% 10%; --secondary: 222 18% 20%; --secondary-foreground: 213 22% 84%; --muted: 222 18% 18%; --muted-foreground: 214 12% 63%; --accent: 145 52% 60%; --accent-foreground: 222 28% 10%; --destructive: 2 76% 68%; --destructive-foreground: 222 28% 10%; --ring: 188 74% 62%; --sidebar: 223 25% 12%; --sidebar-foreground: 213 25% 92%; --sidebar-border: 222 17% 23%; --editor: 222 25% 12%; --editor-foreground: 213 25% 90%; --shadow: 0 18px 55px rgba(2,8,18,.34); }
 [data-theme="light"] { --background: 36 30% 94%; --foreground: 270 25% 16%; --card: 36 40% 98%; --card-foreground: 270 25% 16%; --card-border: 34 22% 82%; --border: 34 22% 82%; --input: 36 28% 96%; --primary: 278 39% 42%; --primary-foreground: 36 40% 98%; --secondary: 34 27% 88%; --secondary-foreground: 270 25% 21%; --muted: 34 25% 89%; --muted-foreground: 270 12% 45%; --accent: 163 45% 35%; --accent-foreground: 36 40% 98%; --destructive: 4 67% 48%; --destructive-foreground: 36 40% 98%; --ring: 278 39% 42%; --sidebar: 34 30% 91%; --sidebar-foreground: 270 25% 16%; --sidebar-border: 34 22% 80%; --editor: 36 33% 97%; --editor-foreground: 270 25% 19%; --shadow: 0 18px 45px rgba(87,63,37,.11); }
@@ -232,6 +231,8 @@ button, input, textarea, select { font: inherit; } button { cursor: pointer; } b
 .cell-output { margin-top: 6px; padding: 8px 12px; border-left: 3px solid hsl(var(--accent) / .6); border-radius: 4px 10px 10px 4px; background: hsl(var(--secondary) / .45); } .cell-output[data-failed="true"] { border-left-color: hsl(var(--destructive)); }
 .cell-output pre { max-height: 400px; overflow: auto; margin-bottom: 8px; font-size: 13px; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; color: hsl(var(--editor-foreground)); } .cell-output section { margin-bottom: 8px; }
 .cell-status { display: flex; align-items: center; gap: 6px; font-size: 10.5px; color: hsl(var(--muted-foreground)); }
+.cell-clear { display: inline-flex; align-items: center; gap: 3px; margin-left: auto; padding: 2px 9px 2px 7px; border: 1px solid hsl(var(--border)); border-radius: 999px; background: hsl(var(--card) / .7); color: hsl(var(--muted-foreground)); font-size: 10.5px !important; font-weight: 700; line-height: 1.4; transition: color .15s ease, border-color .15s ease, background .15s ease; }
+.cell-clear:hover, .cell-clear:focus-visible { color: hsl(var(--destructive)); border-color: hsl(var(--destructive) / .55); background: hsl(var(--destructive) / .08); }
 .cell-timer { display: inline-flex; align-items: center; gap: 3px; margin-left: 4px; padding: 1px 6px; border-radius: 999px; background: hsl(var(--primary) / .1); color: hsl(var(--primary)); font-family: var(--font-mono, ui-monospace, monospace); font-variant-numeric: tabular-nums; font-size: 10.5px; }
 .cm-editor .cm-foldPlaceholder { background: hsl(var(--secondary)); border: 1px solid hsl(var(--border)); }
 .cm-editor .cm-tooltip { background: hsl(var(--card)); border: 1px solid hsl(var(--border)); color: hsl(var(--foreground)); }
@@ -304,43 +305,83 @@ button, input, textarea, select { font: inherit; } button { cursor: pointer; } b
 .screen-pill-total { padding-left: 9px; border-left: 1px solid hsl(var(--border)); font-size: 11px; color: hsl(var(--muted-foreground)); font-variant-numeric: tabular-nums; }
 @media (max-width: 640px) { .screen-pill-total, .screen-pill-bars { display: none; } }
 
-/* ---------- Blossom's modern shape: soft colour blobs behind frosted, rounded panels, pill buttons and pill tabs ---------- */
-[data-theme="blossom"].pyde-shell {
-  background:
-    radial-gradient(40% 50% at 8% 10%, hsl(330 95% 88% / .9), transparent 70%),
-    radial-gradient(34% 44% at 97% 3%, hsl(186 55% 84% / .8), transparent 70%),
-    radial-gradient(45% 50% at 88% 96%, hsl(22 100% 89% / .85), transparent 70%),
-    radial-gradient(40% 45% at 35% 100%, hsl(285 70% 91% / .65), transparent 70%),
-    hsl(var(--background));
-  background-attachment: fixed;
+/* ---------- The modern shape, in every theme: soft colour glows behind frosted, rounded panels, pill buttons and pill tabs.
+   Each theme gives its own colours below; the shapes are shared. ---------- */
+.pyde-shell {
+  --mesh: radial-gradient(40% 50% at 6% 8%, hsl(24 60% 45% / .16), transparent 70%), radial-gradient(34% 44% at 97% 2%, hsl(36 70% 55% / .1), transparent 70%),
+    radial-gradient(45% 50% at 90% 96%, hsl(78 35% 45% / .1), transparent 70%), radial-gradient(40% 45% at 35% 100%, hsl(12 55% 40% / .1), transparent 70%), hsl(var(--background));
+  --glass-a: hsl(25 28% 15% / .86); --glass-b: hsl(25 30% 11% / .8); --glass-edge: hsl(30 35% 40% / .32); --glass-shine: hsl(35 70% 92% / .07); --glass-shadow: hsl(20 60% 3% / .7);
+  --btn-a: hsl(26 58% 82%); --btn-b: hsl(18 46% 68%); --btn-glow: hsl(22 60% 40% / .55);
+  --soft-bg: hsl(25 25% 18% / .6); --soft-edge: hsl(28 26% 27%); --soft-hover: hsl(25 25% 22%);
+  --tabs-bg: hsl(25 26% 8% / .6); --tab-on: hsl(25 26% 22%); --tab-on-shadow: hsl(20 60% 3% / .6);
+  --title-a: hsl(24 60% 80%); --title-b: hsl(38 75% 66%);
+  --cell-edge: hsl(28 24% 25%); --cell-shadow: hsl(20 60% 3% / .55); --dot-on: #fff2e3;
+  --header-bg: hsl(25 29% 8% / .45); --header-edge: hsl(28 25% 22% / .8);
 }
-[data-theme="blossom"].pyde-shell > div > header { background: hsl(0 0% 100% / .32); backdrop-filter: blur(12px); border-color: hsl(0 0% 100% / .65); }
-[data-theme="blossom"] .rounded-lg { border-radius: 12px; }
-[data-theme="blossom"] .rounded-xl { border-radius: 16px; }
-[data-theme="blossom"] .rounded-2xl { border-radius: 26px; }
-[data-theme="blossom"] .surface {
-  border-color: hsl(0 0% 100% / .8);
-  background: linear-gradient(160deg, hsl(0 0% 100% / .8), hsl(345 100% 97% / .66));
-  box-shadow: inset 0 1px 0 hsl(0 0% 100% / .9), 0 22px 44px -24px hsl(336 65% 42% / .42), 0 2px 6px hsl(336 60% 50% / .05);
+.pyde-shell[data-theme="autumn-light"] {
+  --mesh: radial-gradient(40% 50% at 6% 8%, hsl(24 70% 80% / .55), transparent 70%), radial-gradient(34% 44% at 97% 2%, hsl(40 70% 84% / .55), transparent 70%),
+    radial-gradient(45% 50% at 90% 96%, hsl(350 45% 80% / .4), transparent 70%), radial-gradient(40% 45% at 35% 100%, hsl(80 35% 78% / .35), transparent 70%), hsl(var(--background));
+  --glass-a: hsl(36 55% 93% / .82); --glass-b: hsl(32 42% 87% / .72); --glass-edge: hsl(36 60% 97% / .75); --glass-shine: hsl(40 80% 98% / .9); --glass-shadow: hsl(22 50% 25% / .35);
+  --btn-a: hsl(20 56% 40%); --btn-b: hsl(12 55% 29%); --btn-glow: hsl(16 60% 25% / .55);
+  --soft-bg: hsl(36 60% 95% / .55); --soft-edge: hsl(28 32% 72%); --soft-hover: hsl(36 60% 96%);
+  --tabs-bg: hsl(30 35% 78% / .75); --tab-on: hsl(36 60% 96%); --tab-on-shadow: hsl(22 50% 25% / .4);
+  --title-a: hsl(19 60% 34%); --title-b: hsl(350 48% 36%);
+  --cell-edge: hsl(28 30% 74%); --cell-shadow: hsl(22 50% 25% / .4); --dot-on: #f8e3cc;
+  --header-bg: hsl(36 60% 94% / .3); --header-edge: hsl(36 60% 97% / .6);
 }
-[data-theme="blossom"] :is(.button-primary, .button-soft, .screen-pill) { border-radius: 999px; }
-[data-theme="blossom"] .button-primary { background: linear-gradient(135deg, hsl(184 68% 31%), hsl(194 78% 21%)); box-shadow: 0 10px 20px -10px hsl(190 80% 20% / .75), inset 0 1px 0 hsl(0 0% 100% / .22); }
-[data-theme="blossom"] .button-soft, [data-theme="blossom"] .screen-pill { background: hsl(0 0% 100% / .62); border-color: hsl(342 62% 86%); }
-[data-theme="blossom"] .button-soft:hover, [data-theme="blossom"] .screen-pill:hover { background: #fff; border-color: hsl(var(--primary) / .45); }
-[data-theme="blossom"] select.button-soft { padding-left: 16px; padding-right: 12px; }
-[data-theme="blossom"] h1.studio-title > span { background: linear-gradient(100deg, hsl(186 76% 27%), hsl(336 70% 44%)); -webkit-background-clip: text; background-clip: text; color: transparent; }
-[data-theme="blossom"] .sidebar-wallpaper nav a { border-radius: 999px; }
-/* The output tabs become one pill with a white thumb on the open tab. */
-[data-theme="blossom"] .inspector-tabs { margin: 10px 8px 2px; padding: 3px; gap: 1px; border: 0; border-radius: 999px; background: hsl(343 72% 91% / .9); scrollbar-width: none; }
-[data-theme="blossom"] .inspector-tab > svg { display: none; }
-[data-theme="blossom"] .inspector-tab { padding: 7px 3px; border: 0; border-radius: 999px; }
-[data-theme="blossom"] .inspector-tab[data-active="true"] { background: #fff; box-shadow: 0 4px 12px -5px hsl(336 60% 40% / .45); }
+.pyde-shell[data-theme="blossom"] {
+  --mesh: radial-gradient(40% 50% at 8% 10%, hsl(330 95% 88% / .9), transparent 70%), radial-gradient(34% 44% at 97% 3%, hsl(186 55% 84% / .8), transparent 70%),
+    radial-gradient(45% 50% at 88% 96%, hsl(22 100% 89% / .85), transparent 70%), radial-gradient(40% 45% at 35% 100%, hsl(285 70% 91% / .65), transparent 70%), hsl(var(--background));
+  --glass-a: hsl(0 0% 100% / .8); --glass-b: hsl(345 100% 97% / .66); --glass-edge: hsl(0 0% 100% / .8); --glass-shine: hsl(0 0% 100% / .9); --glass-shadow: hsl(336 65% 42% / .42);
+  --btn-a: hsl(184 68% 31%); --btn-b: hsl(194 78% 21%); --btn-glow: hsl(190 80% 20% / .75);
+  --soft-bg: hsl(0 0% 100% / .62); --soft-edge: hsl(342 62% 86%); --soft-hover: #fff;
+  --tabs-bg: hsl(343 72% 91% / .9); --tab-on: #fff; --tab-on-shadow: hsl(336 60% 40% / .45);
+  --title-a: hsl(186 76% 27%); --title-b: hsl(336 70% 44%);
+  --cell-edge: hsl(342 55% 86%); --cell-shadow: hsl(336 60% 40% / .5); --dot-on: #ffd1e1;
+  --header-bg: hsl(0 0% 100% / .32); --header-edge: hsl(0 0% 100% / .65);
+}
+.pyde-shell[data-theme="midnight"] {
+  --mesh: radial-gradient(40% 50% at 6% 8%, hsl(230 60% 50% / .12), transparent 70%), radial-gradient(40% 50% at 97% 2%, hsl(258 70% 60% / .17), transparent 70%),
+    radial-gradient(45% 50% at 90% 96%, hsl(20 80% 70% / .08), transparent 70%), radial-gradient(40% 45% at 35% 100%, hsl(290 50% 50% / .09), transparent 70%), hsl(var(--background));
+  --glass-a: hsl(248 32% 16% / .84); --glass-b: hsl(248 34% 11% / .78); --glass-edge: hsl(255 60% 80% / .14); --glass-shine: hsl(255 90% 92% / .07); --glass-shadow: hsl(250 70% 3% / .75);
+  --btn-a: hsl(258 88% 85%); --btn-b: hsl(270 68% 72%); --btn-glow: hsl(262 70% 50% / .5);
+  --soft-bg: hsl(249 28% 19% / .55); --soft-edge: hsl(250 26% 28%); --soft-hover: hsl(250 28% 23%);
+  --tabs-bg: hsl(248 36% 7% / .6); --tab-on: hsl(252 32% 25%); --tab-on-shadow: hsl(250 70% 3% / .6);
+  --title-a: hsl(258 85% 82%); --title-b: hsl(22 88% 76%);
+  --cell-edge: hsl(250 26% 24%); --cell-shadow: hsl(250 70% 3% / .55); --dot-on: #e9e3ff;
+  --header-bg: hsl(246 34% 8% / .45); --header-edge: hsl(250 26% 22% / .8);
+}
+
+.pyde-shell { background: var(--mesh); background-attachment: fixed; }
+/* No blur on the header: a blur would trap the profile menu under the page. */
+.pyde-shell > div > header { background: var(--header-bg); border-color: var(--header-edge); }
+.pyde-shell .rounded-lg { border-radius: 12px; }
+.pyde-shell .rounded-xl { border-radius: 16px; }
+.pyde-shell .rounded-2xl { border-radius: 26px; }
+.pyde-shell .surface {
+  border-color: var(--glass-edge);
+  background: linear-gradient(160deg, var(--glass-a), var(--glass-b));
+  box-shadow: inset 0 1px 0 var(--glass-shine), 0 22px 44px -24px var(--glass-shadow), 0 2px 6px hsl(0 0% 0% / .04);
+}
+.pyde-shell :is(.button-primary, .button-soft, .screen-pill) { border-radius: 999px; }
+.pyde-shell .button-primary { background: linear-gradient(135deg, var(--btn-a), var(--btn-b)); box-shadow: 0 10px 20px -10px var(--btn-glow), inset 0 1px 0 hsl(0 0% 100% / .22); }
+.pyde-shell :is(.button-soft, .screen-pill) { background: var(--soft-bg); border-color: var(--soft-edge); }
+.pyde-shell :is(.button-soft, .screen-pill):hover { background: var(--soft-hover); border-color: hsl(var(--primary) / .45); }
+.pyde-shell select.button-soft { padding-left: 16px; padding-right: 12px; }
+.pyde-shell h1.studio-title > span { background: linear-gradient(100deg, var(--title-a), var(--title-b)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.pyde-shell .sidebar-wallpaper nav a { border-radius: 999px; }
+.pyde-shell .sidebar-note { border-radius: 22px; }
+/* The output tabs are one pill, with a raised thumb on the open tab. */
+.pyde-shell .inspector-tabs { margin: 10px 8px 2px; padding: 3px; gap: 1px; border: 0; border-radius: 999px; background: var(--tabs-bg); scrollbar-width: none; }
+.pyde-shell .inspector-tab > svg { display: none; }
+.pyde-shell .inspector-tab { padding: 7px 3px; border: 0; border-radius: 999px; }
+.pyde-shell .inspector-tab[data-active="true"] { background: var(--tab-on); box-shadow: 0 4px 12px -5px var(--tab-on-shadow); }
 /* Code cells: rounder, with a soft lift. */
-[data-theme="blossom"] .cell-box { border-radius: 20px; border-color: hsl(342 55% 86%); box-shadow: 0 12px 26px -20px hsl(336 60% 40% / .5); }
-[data-theme="blossom"] .cell-output { border-radius: 6px 16px 16px 6px; }
-[data-theme="blossom"] .cell-tools { border-radius: 999px; }
+.pyde-shell .cell-box { border-radius: 20px; border-color: var(--cell-edge); box-shadow: 0 12px 26px -20px var(--cell-shadow); }
+.pyde-shell .cell-output { border-radius: 6px 16px 16px 6px; }
+.pyde-shell .cell-tools { border-radius: 999px; }
 /* File rows are pills with a coloured dot instead of a stripe; note tiles are rounder. */
-[data-theme="blossom"] .tile { border-radius: 16px; }
-[data-theme="blossom"] .tile-rows .tile { border-radius: 999px; padding-left: 20px; }
-[data-theme="blossom"] .tile-rows .tile::before { inset: 50% auto auto 9px; width: 7px; height: 7px; border-radius: 50%; transform: translateY(-50%); }
-[data-theme="blossom"] .tile-rows .tile[data-active="true"]::before { background: #ffd1e1; }
+.pyde-shell .tile { border-radius: 16px; }
+.pyde-shell .tile-rows .tile { border-radius: 999px; padding-left: 20px; }
+.pyde-shell .tile-rows .tile::before { inset: 50% auto auto 9px; width: 7px; height: 7px; border-radius: 50%; transform: translateY(-50%); }
+.pyde-shell .tile-rows .tile[data-active="true"]::before { background: var(--dot-on); }

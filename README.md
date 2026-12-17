@@ -14,7 +14,7 @@ I wanted one place to practise Python and machine learning without jumping betwe
 
 **Coding**
 
-- Code cells like Colab and Jupyter. Each cell has its own Run button and output, and cells in a file share variables. Ctrl+Enter runs a cell, Shift+Enter runs it and moves on, and Ctrl+Shift+Enter runs them all
+- Code cells like Colab and Jupyter. Each cell has its own Run button and output, and cells in a file share variables. Ctrl+Enter runs a cell, Shift+Enter runs it and moves on, and Ctrl+Shift+Enter runs them all. A Clear button on each output wipes it when you're done with it
 - An editor with syntax colours, line numbers, code folding and search/replace
 - Output appears while the code is still running, and a Stop button ends endless loops
 - Input for `input()`, formatting with **black** and checking with **pyflakes**
@@ -39,7 +39,7 @@ I wanted one place to practise Python and machine learning without jumping betwe
 - Accounts with a Gmail address and password, so your projects and notes stay private, with cat profile pictures to pick from
 - A soft chime when a cell run works and a soft falling "uh-oh" when it fails. Each theme has its own pair: a bell in dark, wooden marimba taps in light, glass bells in pink and a music box in midnight. The good sound always goes up and the error always comes down, so you can tell them apart without looking. They play only when a run finishes, and the speaker button mutes both. A small timer on each cell counts up while it runs and shows how long it took
 - A sidebar that folds down to icons when you want more room
-- Dark, light, pink and midnight themes, all on one button. The pink one is also the most modern-looking: rounder frosted panels, pill buttons and a pill switch for the output tabs
+- Dark, light, pink and midnight themes, all on one button. Every theme has the same modern look in its own colours: rounder frosted panels, pill buttons and a pill switch for the output tabs
 
 ![Notes page, light theme](screenshots/notes-light.jpg)
 
