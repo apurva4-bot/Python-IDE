@@ -1,7 +1,10 @@
-import { useMemo, type ReactNode } from 'react';
+import { useEffect, useMemo, type ReactNode } from 'react';
 import { Link } from 'wouter';
 import { Bar, BarChart, CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
-import { ChartNoAxesColumn, Target } from 'lucide-react';
+import { ChartNoAxesColumn, Hourglass, Target } from 'lucide-react';
+import { getListProjectsQueryKey, useListProjects } from '@workspace/api-client-react';
+import { useAccount } from '@/lib/account';
+import { formatScreenTime, localDay, SCRATCH, useScreenTime, withPending, type ScreenTimeRow } from '@/lib/screen-time';
 import { formatDuration, MOCK_MINUTES, mockSize, useAttempts, type Attempt } from '@/lib/practice';
 import { problems, problemTopics, type Difficulty } from '@/lib/practice-problems';
 
@@ -84,12 +87,13 @@ export function ProgressPage() {
     <div className="mb-6 fade-up">
       <div className="mb-2 flex items-center gap-2 text-xs text-[hsl(var(--muted-foreground))]"><ChartNoAxesColumn size={14} className="text-[hsl(var(--primary))]" /> from every answer you submit on Practice</div>
       <h1 className="studio-title text-4xl font-bold">Progress<span className="text-[hsl(var(--primary))]">.</span></h1>
-      <p className="mt-2 text-sm text-[hsl(var(--muted-foreground))]">What you have solved, how long it takes you, and where to practise next.</p>
+      <p className="mt-2 text-sm text-[hsl(var(--muted-foreground))]">What you have solved, how long it takes you, where to practise next, and your screen time in the Studio.</p>
     </div>
     {attemptsQ.isLoading ? <div className="grid gap-3 sm:grid-cols-3">{[1, 2, 3].map(i => <div key={i} className="surface h-24 animate-pulse rounded-2xl" />)}</div>
       : attemptsQ.isError ? <div className="surface rounded-2xl p-10 text-center"><h2 className="studio-title text-xl font-bold">Could not load your progress.</h2><button onClick={() => attemptsQ.refetch()} className="button-soft mt-4 rounded-xl px-4 py-2 text-sm">Try again</button></div>
       : !data.attempts.length ? <div data-testid="progress-empty" className="surface rounded-2xl p-12 text-center"><Target size={26} className="mx-auto mb-3 text-[hsl(var(--primary))]" /><h2 className="studio-title text-xl font-bold">Nothing to show yet.</h2><p className="mx-auto mt-2 max-w-md text-sm text-[hsl(var(--muted-foreground))]">Submit an answer on the Practice page and your charts start here.</p><Link href="/practice" className="button-primary mt-5 inline-block rounded-xl px-4 py-2 text-sm font-bold">Start practising</Link></div>
       : <Dashboard data={data} />}
+    <ScreenTimeSection ready={!attemptsQ.isLoading} />
   </div>;
 }
 
@@ -214,4 +218,90 @@ function Dashboard({ data }: { data: ReturnType<typeof analyse> }) {
       ])} />
     </Card>
   </div>;
+}
+
+/** Studio screen time: the days, and the folders it went into. */
+function analyseTime(rows: ScreenTimeRow[], names: Map<string, string>) {
+  const dayAt = (back: number) => { const date = new Date(); date.setHours(12, 0, 0, 0); date.setDate(date.getDate() - back); return date; };
+  const perDay = new Map<string, number>();
+  for (const row of rows) perDay.set(row.day, (perDay.get(row.day) ?? 0) + row.seconds);
+  const days = Array.from({ length: 14 }, (_, i) => {
+    const date = dayAt(13 - i);
+    const seconds = perDay.get(localDay(date.getTime())) ?? 0;
+    return { label: date.toLocaleDateString(undefined, { day: 'numeric', month: 'short' }), seconds, minutes: Math.round(seconds / 6) / 10 };
+  });
+  const week = Array.from({ length: 7 }, (_, i) => perDay.get(localDay(dayAt(i).getTime())) ?? 0).reduce((sum, seconds) => sum + seconds, 0);
+  const total = rows.reduce((sum, row) => sum + row.seconds, 0);
+  const usedDays = [...perDay.values()].filter(seconds => seconds > 0).length;
+  const longest = [...perDay.entries()].sort((a, b) => b[1] - a[1])[0];
+
+  const perFolder = new Map<string, { name: string; seconds: number; days: Set<string> }>();
+  for (const row of rows) {
+    const name = row.projectId === SCRATCH ? 'Scratch files' : names.get(row.projectId) ?? 'Deleted folders';
+    const folder = perFolder.get(name) ?? { name, seconds: 0, days: new Set<string>() };
+    folder.seconds += row.seconds; folder.days.add(row.day);
+    perFolder.set(name, folder);
+  }
+  const folders = [...perFolder.values()].sort((a, b) => b.seconds - a.seconds);
+  return { days, today: perDay.get(localDay()) ?? 0, week, total, usedDays, average: usedDays ? total / usedDays : 0, longest, folders };
+}
+
+function ScreenTimeSection({ ready }: { ready: boolean }) {
+  const timeQ = useScreenTime();
+  const projectsQ = useListProjects({ query: { queryKey: getListProjectsQueryKey() } });
+  const { user } = useAccount();
+  const names = useMemo(() => new Map((projectsQ.data ?? []).map(project => [project.id, project.name])), [projectsQ.data]);
+  const data = useMemo(() => analyseTime(withPending(timeQ.data ?? [], user?.id ?? 'guest'), names), [timeQ.data, names, user?.id]);
+  // The Studio's screen time pill links here.
+  // The Studio's screen time pill links here. Wait until the practice charts above have their size, then scroll.
+  useEffect(() => {
+    if (window.location.hash !== '#screen-time' || !ready || timeQ.isLoading) return;
+    const frame = requestAnimationFrame(() => document.getElementById('screen-time')?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+    return () => cancelAnimationFrame(frame);
+  }, [ready, timeQ.isLoading]);
+  const tallest = Math.max(...data.folders.map(folder => folder.seconds), 1);
+
+  return <section id="screen-time" aria-labelledby="screen-time-title" className="mt-10 scroll-mt-6 space-y-4">
+    <div className="fade-up">
+      <div className="mb-1 flex items-center gap-2 text-xs text-[hsl(var(--muted-foreground))]"><Hourglass size={14} className="text-[hsl(var(--primary))]" /> counted while the Studio is on your screen and you are working</div>
+      <h2 id="screen-time-title" className="studio-title text-2xl font-bold">Screen time<span className="text-[hsl(var(--primary))]">.</span></h2>
+    </div>
+    {timeQ.isLoading ? <div className="surface h-24 animate-pulse rounded-2xl" />
+      : timeQ.isError ? <div className="surface rounded-2xl p-6 text-sm">Could not load your screen time. <button onClick={() => timeQ.refetch()} className="button-soft ml-2 rounded-xl px-3 py-1.5 text-xs">Try again</button></div>
+      : !data.total ? <div data-testid="screen-time-empty" className="surface rounded-2xl p-8 text-center text-sm text-[hsl(var(--muted-foreground))]">No Studio time yet. Open the <Link href="/" className="font-bold text-[hsl(var(--primary))]">Studio</Link> and it starts counting.</div>
+      : <>
+        <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+          <Tile label="Today" value={formatScreenTime(data.today)} note="in the Studio" />
+          <Tile label="Last 7 days" value={formatScreenTime(data.week)} note={`about ${formatScreenTime(data.week / 7)} a day`} />
+          <Tile label="All time" value={formatScreenTime(data.total)} note={`over ${data.usedDays} ${data.usedDays === 1 ? 'day' : 'days'}`} />
+          <Tile label="On a day you code" value={formatScreenTime(data.average)} note={data.longest ? `longest ${formatScreenTime(data.longest[1])}` : undefined} />
+        </div>
+        <div className="grid gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+          <Card title="Time each day" subtitle="Minutes in the Studio, last 14 days. Hover a day for its time."
+            table={<NumberTable head={['Day', 'Time']} rows={data.days.filter(day => day.seconds).map(day => [day.label, formatScreenTime(day.seconds)])} />}>
+            <div className="h-48" data-testid="chart-screen-time">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={data.days} margin={{ top: 4, right: 4, bottom: 0, left: -18 }}>
+                  <CartesianGrid vertical={false} stroke={GRID} strokeOpacity={0.6} />
+                  <XAxis dataKey="label" {...axis} interval={1} />
+                  <YAxis allowDecimals={false} {...axis} axisLine={false} unit="m" />
+                  <Tooltip cursor={{ fill: 'hsl(var(--primary) / 0.08)' }} content={<Tip render={(row: { label: string; seconds: number }) => <><b>{row.label}</b><br />{formatScreenTime(row.seconds)} in the Studio</>} />} />
+                  <Bar dataKey="minutes" fill={INK} radius={[4, 4, 0, 0]} maxBarSize={26} />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          </Card>
+          <Card title="Where the time went" subtitle="Each folder, all time"
+            table={<NumberTable head={['Folder', 'Time', 'Share', 'Days']} rows={data.folders.map(folder => [folder.name, formatScreenTime(folder.seconds), `${Math.round(folder.seconds / data.total * 100)}%`, folder.days.size])} />}>
+            <div className="space-y-2.5" data-testid="chart-folders">
+              {data.folders.slice(0, 7).map(folder => <div key={folder.name} title={`${folder.name}: ${formatScreenTime(folder.seconds)}, ${Math.round(folder.seconds / data.total * 100)}% of your Studio time`}>
+                <div className="mb-1 flex justify-between gap-3 text-[11.5px]"><span className="truncate">{folder.name}</span><span className="shrink-0 text-[hsl(var(--muted-foreground))]" style={{ fontVariantNumeric: 'tabular-nums' }}>{formatScreenTime(folder.seconds)} · {Math.round(folder.seconds / data.total * 100)}%</span></div>
+                <div className="h-2 overflow-hidden rounded-full bg-[hsl(var(--primary))]/12"><div className="h-full rounded-full bg-[hsl(var(--primary))]" style={{ width: `${folder.seconds / tallest * 100}%` }} /></div>
+              </div>)}
+              {data.folders.length > 7 && <p className="text-[11px] text-[hsl(var(--muted-foreground))]">and {data.folders.length - 7} more in the numbers below</p>}
+            </div>
+          </Card>
+        </div>
+      </>}
+  </section>;
 }

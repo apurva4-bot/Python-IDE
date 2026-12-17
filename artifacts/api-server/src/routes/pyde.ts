@@ -1,6 +1,6 @@
 import express, { Router, type IRouter, type Request } from "express";
-import { and, asc, desc, eq, isNull, or } from "drizzle-orm";
-import { db, filesTable, noteAttachmentsTable, noteFilesTable, notesTable, practiceAttemptsTable, projectsTable, snippetsTable } from "@workspace/db";
+import { and, asc, desc, eq, isNull, or, sql } from "drizzle-orm";
+import { db, filesTable, noteAttachmentsTable, noteFilesTable, notesTable, practiceAttemptsTable, projectsTable, screenTimeTable, snippetsTable } from "@workspace/db";
 import {
   CreateNoteAttachmentBody,
   CreateNoteAttachmentParams,
@@ -182,7 +182,12 @@ router.post("/guest/merge", async (req, res): Promise<void> => {
       tx.update(snippetsTable).set({ ownerId: userId }).where(eq(snippetsTable.ownerId, guest)).returning({ id: snippetsTable.id }),
       tx.update(practiceAttemptsTable).set({ ownerId: userId }).where(eq(practiceAttemptsTable.ownerId, guest)).returning({ id: practiceAttemptsTable.id }),
     ]);
-    return counts.reduce((sum, rows) => sum + rows.length, 0);
+    // Screen time adds up: a guest's day in a folder joins the same day in the account.
+    const time = await tx.execute(sql`insert into ${screenTimeTable} (owner_id, project_id, day, seconds)
+      select ${userId}, project_id, day, seconds from ${screenTimeTable} where owner_id = ${guest}
+      on conflict (owner_id, project_id, day) do update set seconds = least(${screenTimeTable}.seconds + excluded.seconds, 86400)`);
+    await tx.delete(screenTimeTable).where(eq(screenTimeTable.ownerId, guest));
+    return counts.reduce((sum, rows) => sum + rows.length, 0) + (time.rowCount ?? 0);
   });
   res.json({ moved });
 });

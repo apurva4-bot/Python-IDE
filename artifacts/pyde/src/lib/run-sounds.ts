@@ -2,7 +2,7 @@
 // They play only when a cell run ends: a happy sound when it worked, a soft "uh-oh" when it failed.
 // Every theme has its own pair. In each pair the good sound rises and the error falls, so they are easy to tell apart.
 export type RunSound = 'chime' | 'oops';
-export type SoundTheme = 'autumn' | 'autumn-light' | 'sky' | 'midnight';
+export type SoundTheme = 'autumn' | 'autumn-light' | 'blossom' | 'midnight';
 const KEY = 'pyde:sound';
 let context: AudioContext | null = null;
 
@@ -64,8 +64,8 @@ const VOICES: Record<SoundTheme, Record<RunSound, Voice>> = {
       { at: 0.16, pitch: 174.61, level: 0.7, fade: 0.5, attack: 0.008, overtones: [[3, 0.25, 0.08]] },
     ] },
   },
-  // Sky: small glass bells. Three bright notes up; two notes falling, like a drop of water.
-  sky: {
+  // Blossom (pink): small glass bells. Three bright notes up; two notes falling, like a drop of water.
+  blossom: {
     chime: { volume: 0.095, notes: [
       { at: 0, pitch: 659.25, level: 0.6, fade: 0.7, attack: 0.008, overtones: [[2.76, 0.18, 0.22]] },
       { at: 0.07, pitch: 830.61, level: 0.55, fade: 0.7, attack: 0.008, overtones: [[2.76, 0.16, 0.22]] },

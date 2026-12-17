@@ -66,30 +66,27 @@
   --pd-text-c8b778: #5f5216; --pd-text-d2b89d: #573b21; --pd-text-d5a27d: #7c3f18; --pd-text-d6c8b8: #4a3724;
   --pd-text-d7d0c5: #3f3427; --pd-text-e1e5b8: #444a13; --pd-text-e4d0bc: #4a3018; --pd-text-ead7c2: #472d14; --pd-text-f0e7d8: #33230f;
 }
-/* Sky: the light design again, in sky blues, with the sidebar's wine for buttons and highlights. */
-[data-theme="sky"] {
-  color-scheme: light; --scrollbar: #6f9fc6;
-  --background: 206 56% 83%; --foreground: 214 60% 14%; --card: 204 72% 91%; --card-foreground: 214 60% 14%;
-  --card-border: 206 46% 68%; --border: 206 44% 69%; --input: 204 80% 95%;
-  --primary: 346 56% 32%; --primary-foreground: 204 90% 97%; --secondary: 205 58% 78%; --secondary-foreground: 214 55% 18%;
-  --muted: 205 54% 80%; --muted-foreground: 212 42% 28%; --accent: 187 85% 22%; --accent-foreground: 204 90% 97%;
-  --destructive: 4 85% 41%; --destructive-foreground: 204 90% 97%; --ring: 346 56% 32%;
-  --sidebar: 205 62% 76%; --sidebar-foreground: 214 60% 14%; --sidebar-border: 206 46% 63%;
-  --editor: 203 82% 95%; --editor-foreground: 214 55% 15%; --shadow: 0 16px 38px rgba(22,66,110,.2);
-  --syn-keyword: #8a1456; --syn-string: #1f5614; --syn-number: #963800; --syn-constant: #552590; --syn-comment: #7a2bc4;
-  --syn-function: #0b4aa0; --syn-class: #6b4600; --syn-property: #07565a; --syn-operator: #1d3d60;
-  --pd-overlay: #1f5183; --pd-code-bg: rgba(31,81,131,.13);
-  --pd-bg-170f0b: #d5e6f5; --pd-bg-17101e: #cbe0f3; --pd-bg-180f0b: #d5e6f5; --pd-bg-21150f: #cbdff2;
-  --pd-bg-211710: #bfd7ee; --pd-bg-241710: #cee1f3; --pd-bg-271811: #c8ddf1; --pd-bg-291a13: #b2cee8;
-  --pd-bg-38402a: #b5d7dd; --pd-bg-3a241b: #b1cee8; --pd-bg-3a251a: #b1cee8; --pd-bg-b4a66f: #20629f; --pd-bg-c58f6e: #166fc2;
-  --pd-border-72503b: #629bd0; --pd-border-8c6447: #4c89c3; --pd-border-b4a66f: #2a99aa; --pd-border-c58f6e: #1a6ebd;
-  --pd-text-a48a73: #26537e; --pd-text-a88e77: #23507b; --pd-text-ad927a: #214e79; --pd-text-ad9a86: #274c6f;
-  --pd-text-b79c83: #1c4a75; --pd-text-c2b47c: #0b5a67; --pd-text-c58f6e: #115595; --pd-text-c6a98e: #154470;
-  --pd-text-c8b778: #0c5d69; --pd-text-d2b89d: #0f3e69; --pd-text-d5a27d: #0f4c85; --pd-text-d6c8b8: #163858;
-  --pd-text-d7d0c5: #1d3449; --pd-text-e1e5b8: #094a54; --pd-text-e4d0bc: #0a3258; --pd-text-ead7c2: #092f52; --pd-text-f0e7d8: #07223b;
+/* Blossom: baby pink with deep teal for buttons and highlights, raspberry for small happy details and plum ink for text. */
+[data-theme="blossom"] {
+  color-scheme: light; --scrollbar: #d9879f;
+  --background: 345 78% 92%; --foreground: 330 45% 15%; --card: 345 100% 97%; --card-foreground: 330 45% 15%;
+  --card-border: 342 52% 82%; --border: 342 48% 81%; --input: 345 100% 98.5%;
+  --primary: 186 76% 25%; --primary-foreground: 345 100% 98%; --secondary: 343 70% 87%; --secondary-foreground: 330 42% 18%;
+  --muted: 343 62% 88%; --muted-foreground: 330 26% 32%; --accent: 336 68% 40%; --accent-foreground: 345 100% 98%;
+  --destructive: 8 82% 40%; --destructive-foreground: 345 100% 98%; --ring: 186 76% 25%;
+  --sidebar: 340 70% 87%; --sidebar-foreground: 330 45% 15%; --sidebar-border: 340 44% 76%;
+  --editor: 345 100% 98.5%; --editor-foreground: 330 42% 16%; --shadow: 0 16px 38px rgba(150,40,85,.14);
+  --syn-keyword: #a3155d; --syn-string: #0b6a55; --syn-number: #a84600; --syn-constant: #6a2fb0; --syn-comment: #8b55a8;
+  --syn-function: #0b5a8c; --syn-class: #865000; --syn-property: #0b636e; --syn-operator: #5b2a48;
+  --pd-overlay: #8e255a; --pd-bg-170f0b: #f8dde5; --pd-bg-17101e: #f6d5df; --pd-bg-180f0b: #f8dde5; --pd-bg-21150f: #f5d4de; --pd-bg-211710: #f2cad6;
+  --pd-bg-241710: #f6d7e0; --pd-bg-271811: #f4d2dc; --pd-bg-291a13: #edbecc; --pd-bg-38402a: #b5d7dd; --pd-bg-3a241b: #edbecc; --pd-bg-3a251a: #edbecc;
+  --pd-bg-b4a66f: #17707a; --pd-bg-c58f6e: #127a84; --pd-border-72503b: #da7896; --pd-border-8c6447: #ce6282; --pd-border-b4a66f: #2a99aa; --pd-border-c58f6e: #1a8a94;
+  --pd-text-a48a73: #8b2d5c; --pd-text-a88e77: #872a59; --pd-text-ad927a: #852756; --pd-text-ad9a86: #7a2e54; --pd-text-b79c83: #812252; --pd-text-c2b47c: #0b5a67;
+  --pd-text-c58f6e: #0f5f68; --pd-text-c6a98e: #7b1a4b; --pd-text-c8b778: #0c5d69; --pd-text-d2b89d: #731343; --pd-text-d5a27d: #8f1452; --pd-text-d6c8b8: #621b3e;
+  --pd-text-d7d0c5: #51223a; --pd-text-e1e5b8: #094a54; --pd-text-e4d0bc: #600d37; --pd-text-ead7c2: #5a0c33; --pd-text-f0e7d8: #420a26;
 }
-/* Text without its own color inherits from <body> (dark-theme cream), so set it for light and sky */
-:is([data-theme="autumn-light"], [data-theme="sky"]).pyde-shell { color: hsl(var(--foreground)); }
+/* Text without its own color inherits from <body> (dark-theme cream), so set it for the light themes */
+:is([data-theme="autumn-light"], [data-theme="blossom"]).pyde-shell { color: hsl(var(--foreground)); }
 [data-theme="autumn-light"] .sidebar-wallpaper {
   --foreground: 20 68% 14%; --muted-foreground: 20 68% 14%; --primary: 18 66% 23%;
   color: hsl(var(--foreground)); font-weight: 700; text-shadow: 0 0 6px hsl(var(--sidebar)), 0 0 2px hsl(var(--sidebar));
@@ -97,20 +94,18 @@
   background-position: center;
 }
 [data-theme="autumn-light"] .sidebar-wallpaper .sidebar-note { background: hsl(var(--sidebar) / .72); }
-/* The sky sidebar is dusk: the page's blue fading through rose into wine, over the light theme's stars. The cat sits on the note card. */
-[data-theme="sky"] .sidebar-wallpaper {
-  --foreground: 222 58% 15%; --muted-foreground: 222 50% 20%; --primary: 346 62% 29%; --border: 345 30% 52%; --sidebar-border: 330 22% 64%; text-shadow: 0 0 5px rgb(200 222 240 / .9);
+/* The blossom sidebar: a cherry branch in flower over a pink sky, petals drifting down. It sits just above the note card. */
+[data-theme="blossom"] .sidebar-wallpaper {
+  --foreground: 330 52% 13%; --muted-foreground: 330 42% 21%; --primary: 186 80% 22%; --sidebar-border: 340 40% 74%;
   color: hsl(var(--foreground)); font-weight: 700;
-  background: url('/sidebar-cat-sky.png') no-repeat left 16px bottom 162px / 196px auto, linear-gradient(rgb(176 211 235 / .5), rgb(178 190 218 / .42) 45%, rgb(160 112 140 / .4)), linear-gradient(#a9cfe8, #a5c3de 34%, #aba6c4 56%, #a37c97 76%, #84506a), url('/sidebar-stars-light.jpg') center / cover;
-  background-blend-mode: normal, normal, hard-light, normal;
+  background: url('/sidebar-blossom.svg') no-repeat right bottom / 100% auto, url('/sidebar-blossom-petals.svg') repeat-y center top / 100% auto, linear-gradient(#fde5ec, #fad4df 45%, #f7c5d4 75%, #f4bacd);
 }
-[data-theme="sky"] .sidebar-wallpaper a[aria-label]:not([class*=" text-[hsl(var(--muted"]) { background: hsl(204 72% 93% / .62); }
-[data-theme="sky"] .sidebar-wallpaper .nav-toggle { background: hsl(204 72% 93% / .5); }
-[data-theme="sky"] .sidebar-wallpaper .sidebar-note { text-shadow: none; --foreground: 340 60% 96%; --muted-foreground: 340 45% 90%; --primary: 203 85% 82%; --accent: 203 85% 82%; color: hsl(var(--foreground)); background: hsl(343 42% 27%); }
-@media (min-width: 768px) { [data-theme="sky"] .sidebar-wallpaper[data-collapsed="true"] { background-position: left 3px bottom 0, 0 0, 0 0, center; background-size: 60px auto, auto, auto, cover; } }
-@media (max-height: 640px) { [data-theme="sky"] .sidebar-wallpaper:not([data-collapsed="true"]) { background-size: 128px auto, auto, auto, cover; background-position: left 50px bottom 162px, 0 0, 0 0, center; } }
-/* The same dusk glows faintly behind the page, so the two sides meet. */
-[data-theme="sky"].pyde-shell { background: radial-gradient(ellipse 75% 70% at 0% 100%, hsl(338 42% 66% / .5), transparent 72%), radial-gradient(ellipse 50% 45% at 100% 0%, hsl(338 50% 78% / .38), transparent 70%), hsl(var(--background)); background-attachment: fixed; }
+[data-theme="blossom"] .sidebar-wallpaper a[aria-label][class*="bg-[hsl(var(--secondary))]"] { background: hsl(0 0% 100% / .74); box-shadow: 0 8px 18px -12px hsl(336 60% 40% / .55); }
+[data-theme="blossom"] .sidebar-wallpaper .nav-toggle { background: hsl(0 0% 100% / .55); }
+[data-theme="blossom"] .sidebar-wallpaper .sidebar-note { --foreground: 180 60% 97%; --muted-foreground: 184 42% 88%; --primary: 340 92% 86%; --accent: 340 92% 86%; color: hsl(var(--foreground)); border: 0; border-radius: 22px; background: linear-gradient(150deg, hsl(184 68% 28%), hsl(194 72% 19%)); box-shadow: 0 14px 30px -14px hsl(190 80% 18% / .7); }
+/* On shorter screens the branch shrinks, so it stays in the space between the links and the note. */
+@media (max-height: 800px) { [data-theme="blossom"] .sidebar-wallpaper:not([data-collapsed="true"]) { background-size: 82% auto, 100% auto, auto; } }
+@media (max-height: 680px) { [data-theme="blossom"] .sidebar-wallpaper:not([data-collapsed="true"]) { background-size: 64% auto, 100% auto, auto; } }
 /* The midnight sidebar: a moonlit hill with a cat watching the moon, over a starry sky. The cat sits just above the note card. */
 [data-theme="midnight"] .sidebar-wallpaper {
   background: url('/sidebar-midnight.svg') no-repeat left bottom / 100% auto, url('/sidebar-midnight-moon.svg') no-repeat right 18px bottom 340px / 150px auto, url('/sidebar-midnight-stars.svg') repeat-y center top / 100% auto, linear-gradient(#0d0b21, #141130 38%, #1f1844 66%, #2a2258);
@@ -164,22 +159,22 @@ button, input, textarea, select { font: inherit; } button { cursor: pointer; } b
   background-repeat: no-repeat;
 }
 .nav-toggle { border: 1px solid hsl(var(--sidebar-border)); background: hsl(var(--sidebar) / .8); } .nav-toggle:hover { background: hsl(var(--secondary)); }
-[data-theme="sky"] .note-media-panel { background-blend-mode: luminosity; } [data-theme="sky"] .shadow-\[0_8px_22px_rgba\(229\,126\,45\,\.2\)\] { box-shadow: 0 8px 22px hsl(var(--primary) / .25); }
+[data-theme="blossom"] .note-media-panel { background-blend-mode: luminosity; } [data-theme="blossom"] .shadow-\[0_8px_22px_rgba\(229\,126\,45\,\.2\)\] { box-shadow: 0 8px 22px hsl(var(--primary) / .25); }
 /* Saved files and notes are paper with dark ink: notes are small vanilla boxes, files are thin rows in five tints. The open one is filled with its own colour. */
 .tile-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); grid-auto-rows: max-content; align-content: start; gap: 7px; padding: 4px; }
 .tile { --ink: #2f180c; --ink-soft: #5b3d28; --paper: #eedfb8; --edge: #cfb27c; position: relative; display: flex; flex-direction: column; justify-content: space-between; min-width: 0; min-height: 66px; padding: 7px 7px 5px 9px; color: var(--ink); background: var(--paper); border: 1px solid var(--edge); border-radius: 9px; transition: translate .18s ease, box-shadow .18s ease, filter .18s ease; }
 .tint-1 { --paper: #eec9a6; --edge: #cd9a6c; } .tint-2 { --paper: #e6cd94; --edge: #bf9a52; } .tint-3 { --paper: #e8bfb0; --edge: #c98f7b; } .tint-4 { --paper: #dccab0; --edge: #b49c79; }
 [data-theme="autumn-light"] .tile { --paper: #fbf0cf; --edge: #c9ab70; }
 [data-theme="autumn-light"] .tint-1 { --paper: #f8dcc0; --edge: #cf9b69; } [data-theme="autumn-light"] .tint-2 { --paper: #f0d9a6; --edge: #c9a355; } [data-theme="autumn-light"] .tint-3 { --paper: #f4d2c6; --edge: #c98f7b; } [data-theme="autumn-light"] .tint-4 { --paper: #ead6be; --edge: #b3946d; }
-[data-theme="sky"] .tile { --ink: #0f2740; --ink-soft: #2c4d6e; --paper: #f1f9ff; --edge: #8fbbdd; }
-[data-theme="sky"] .tint-1 { --paper: #cfe8fb; --edge: #74aedb; } [data-theme="sky"] .tint-2 { --paper: #cdeeed; --edge: #6db8b8; } [data-theme="sky"] .tint-3 { --paper: #d9dffa; --edge: #8f9fdd; } [data-theme="sky"] .tint-4 { --paper: #c3dcf0; --edge: #7aa5c9; }
+[data-theme="blossom"] .tile { --ink: #3d1430; --ink-soft: #6e3557; --paper: #fff5f8; --edge: #f0b3c7; }
+[data-theme="blossom"] .tint-1 { --paper: #fde1ea; --edge: #ee9fba; } [data-theme="blossom"] .tint-2 { --paper: #ffe7d9; --edge: #efae8c; } [data-theme="blossom"] .tint-3 { --paper: #f2e4fb; --edge: #c8a3e5; } [data-theme="blossom"] .tint-4 { --paper: #ddf1f1; --edge: #8ccaca; }
 [data-theme="midnight"] .tile { --ink: #1b1640; --ink-soft: #453d78; --paper: #e3dcfb; --edge: #a99be0; }
 [data-theme="midnight"] .tint-1 { --paper: #d9d0fa; --edge: #9c8cdf; } [data-theme="midnight"] .tint-2 { --paper: #f6d9cb; --edge: #d9a189; } [data-theme="midnight"] .tint-3 { --paper: #f0d3e6; --edge: #c995b9; } [data-theme="midnight"] .tint-4 { --paper: #d5dcf7; --edge: #8d9dd6; }
 .tile:hover { translate: 0 -1px; filter: brightness(1.05); box-shadow: 0 5px 12px color-mix(in srgb, var(--ink) 22%, transparent); }
 .pyde-shell .tile[data-active="true"] { --paper: #9a5a33; --edge: #d69a6e; --ink: #fff8ee; --ink-soft: #f6dcc6; box-shadow: 0 3px 10px rgb(0 0 0 / .18); }
 .pyde-shell[data-theme="autumn-light"] .tile[data-active="true"] { --paper: #6f4a33; --edge: #573723; --ink: #fff6e9; --ink-soft: #ecd5bf; }
 .pyde-shell[data-theme="midnight"] .tile[data-active="true"] { --paper: #6b58c4; --edge: #8b79e0; --ink: #f7f4ff; --ink-soft: #ddd5ff; }
-.pyde-shell[data-theme="sky"] .tile[data-active="true"] { --paper: #2f6ea8; --edge: #255a8c; --ink: #f4faff; --ink-soft: #d3e6f6; }
+.pyde-shell[data-theme="blossom"] .tile[data-active="true"] { --paper: #14707a; --edge: #0f5d66; --ink: #f4fdff; --ink-soft: #cdeff2; }
 .tile-name { width: 100%; text-align: left; font-weight: 700; line-height: 1.25; outline: none; } .tile-name::after { content: ''; position: absolute; inset: 0; border-radius: 9px; }
 .tile-name:focus-visible::after { outline: 2px solid hsl(var(--primary)); outline-offset: 2px; }
 .tile-name span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
@@ -203,7 +198,7 @@ button, input, textarea, select { font: inherit; } button { cursor: pointer; } b
 .note-plain { height: 27px; padding: 0 10px; font-weight: 600; border: 1px solid hsl(var(--border)); border-radius: 8px; } .note-plain:hover { border-color: hsl(var(--primary)); }
 .note-emoji { width: 33px; height: 31px; line-height: 1; border-radius: 8px; transition: scale .15s ease; } .note-emoji:hover { scale: 1.2; background: hsl(var(--primary) / .12); }
 /* The soft glow on every click. */
-.click-glow { --glow: hsl(var(--primary)); position: absolute; width: 0; height: 0; } [data-theme="autumn-light"] .click-glow { --glow: #c8642a; }
+.click-glow { --glow: hsl(var(--primary)); position: absolute; width: 0; height: 0; } [data-theme="autumn-light"] .click-glow { --glow: #c8642a; } [data-theme="blossom"] .click-glow { --glow: #d63a7a; }
 .click-glow::before { content: ''; position: absolute; inset: -22px; border-radius: 50%; border: 1.5px solid var(--glow); background: radial-gradient(circle, color-mix(in srgb, var(--glow) 50%, transparent), transparent 68%); animation: glow-ring .7s cubic-bezier(.2,.7,.3,1) both; }
 .click-glow i { position: absolute; width: 0; height: 0; } .click-glow i::after { content: ''; position: absolute; left: -2px; top: -2px; width: 5px; height: 8px; border-radius: 60% 60% 50% 50%; background: var(--glow); animation: glow-petal .72s cubic-bezier(.2,.7,.3,1) both; }
 @keyframes glow-ring { from { scale: .15; opacity: 1; } 45% { opacity: .75; } to { scale: 1; opacity: 0; } } @keyframes glow-petal { from { translate: 0 -5px; opacity: 1; } 55% { opacity: .9; } to { translate: 0 -25px; opacity: 0; scale: .4; } }
@@ -254,7 +249,7 @@ button, input, textarea, select { font: inherit; } button { cursor: pointer; } b
 .pyde-shell { --lvl-easy: 78 38% 58%; --lvl-medium: 38 74% 63%; --lvl-hard: 7 73% 66%; --tab: 14 58% 74%; }
 .pyde-shell[data-theme="autumn-light"] { --lvl-easy: 82 48% 27%; --lvl-medium: 32 80% 35%; --lvl-hard: 6 68% 40%; --tab: 340 38% 36%; }
 .pyde-shell[data-theme="midnight"] { --lvl-easy: 168 52% 64%; --lvl-medium: 40 88% 68%; --lvl-hard: 350 82% 75%; --tab: 22 88% 76%; }
-.pyde-shell[data-theme="sky"] { --lvl-easy: 187 85% 24%; --lvl-medium: 30 86% 35%; --lvl-hard: 346 60% 38%; --tab: 214 62% 30%; }
+.pyde-shell[data-theme="blossom"] { --lvl-easy: 186 72% 25%; --lvl-medium: 30 86% 34%; --lvl-hard: 340 68% 40%; --tab: 268 42% 40%; }
 .lvl-easy { --lvl: var(--lvl-easy); } .lvl-medium { --lvl: var(--lvl-medium); } .lvl-hard { --lvl: var(--lvl-hard); } .lvl-any { --lvl: var(--foreground); }
 
 .practice-search { border-radius: 999px; }
@@ -296,3 +291,56 @@ button, input, textarea, select { font: inherit; } button { cursor: pointer; } b
 .prob-go { opacity: 0; transform: translateX(-4px); transition: opacity .18s ease, transform .18s ease; color: hsl(var(--lvl)); }
 .prob-card:hover .prob-go, .prob-card:focus-visible .prob-go { opacity: 1; transform: none; }
 .prob-state[data-state="solved"] { color: hsl(var(--accent)); } .prob-state[data-state="tried"] { color: hsl(var(--tab)); } .prob-state[data-state="new"] { color: hsl(var(--muted-foreground) / .55); }
+
+/* Screen time pill in the Studio header: today's time, tiny bars for the last 7 days, and the folder's total. */
+.screen-pill { display: inline-flex; align-items: center; gap: 7px; height: 38px; padding: 0 14px 0 12px; border-radius: 999px; border: 1px solid hsl(var(--border)); background: hsl(var(--secondary) / .5); color: hsl(var(--foreground)); font-size: 12px; line-height: 1; white-space: nowrap; transition: transform .18s ease, border-color .18s ease, background-color .18s ease; }
+.screen-pill:hover { transform: translateY(-1px); border-color: hsl(var(--primary) / .5); background: hsl(var(--secondary)); }
+.screen-pill-icon { flex-shrink: 0; color: hsl(var(--primary)); }
+.screen-pill-today { font-weight: 800; font-variant-numeric: tabular-nums; }
+.screen-pill-label { margin-left: -3px; color: hsl(var(--muted-foreground)); }
+.screen-pill-bars { display: inline-flex; align-items: flex-end; gap: 2px; height: 16px; margin: 0 2px 0 3px; }
+.screen-pill-bars i { width: 4px; border-radius: 2px; background: hsl(var(--primary) / .3); }
+.screen-pill-bars i[data-today="true"] { background: hsl(var(--primary)); }
+.screen-pill-total { padding-left: 9px; border-left: 1px solid hsl(var(--border)); font-size: 11px; color: hsl(var(--muted-foreground)); font-variant-numeric: tabular-nums; }
+@media (max-width: 640px) { .screen-pill-total, .screen-pill-bars { display: none; } }
+
+/* ---------- Blossom's modern shape: soft colour blobs behind frosted, rounded panels, pill buttons and pill tabs ---------- */
+[data-theme="blossom"].pyde-shell {
+  background:
+    radial-gradient(40% 50% at 8% 10%, hsl(330 95% 88% / .9), transparent 70%),
+    radial-gradient(34% 44% at 97% 3%, hsl(186 55% 84% / .8), transparent 70%),
+    radial-gradient(45% 50% at 88% 96%, hsl(22 100% 89% / .85), transparent 70%),
+    radial-gradient(40% 45% at 35% 100%, hsl(285 70% 91% / .65), transparent 70%),
+    hsl(var(--background));
+  background-attachment: fixed;
+}
+[data-theme="blossom"].pyde-shell > div > header { background: hsl(0 0% 100% / .32); backdrop-filter: blur(12px); border-color: hsl(0 0% 100% / .65); }
+[data-theme="blossom"] .rounded-lg { border-radius: 12px; }
+[data-theme="blossom"] .rounded-xl { border-radius: 16px; }
+[data-theme="blossom"] .rounded-2xl { border-radius: 26px; }
+[data-theme="blossom"] .surface {
+  border-color: hsl(0 0% 100% / .8);
+  background: linear-gradient(160deg, hsl(0 0% 100% / .8), hsl(345 100% 97% / .66));
+  box-shadow: inset 0 1px 0 hsl(0 0% 100% / .9), 0 22px 44px -24px hsl(336 65% 42% / .42), 0 2px 6px hsl(336 60% 50% / .05);
+}
+[data-theme="blossom"] :is(.button-primary, .button-soft, .screen-pill) { border-radius: 999px; }
+[data-theme="blossom"] .button-primary { background: linear-gradient(135deg, hsl(184 68% 31%), hsl(194 78% 21%)); box-shadow: 0 10px 20px -10px hsl(190 80% 20% / .75), inset 0 1px 0 hsl(0 0% 100% / .22); }
+[data-theme="blossom"] .button-soft, [data-theme="blossom"] .screen-pill { background: hsl(0 0% 100% / .62); border-color: hsl(342 62% 86%); }
+[data-theme="blossom"] .button-soft:hover, [data-theme="blossom"] .screen-pill:hover { background: #fff; border-color: hsl(var(--primary) / .45); }
+[data-theme="blossom"] select.button-soft { padding-left: 16px; padding-right: 12px; }
+[data-theme="blossom"] h1.studio-title > span { background: linear-gradient(100deg, hsl(186 76% 27%), hsl(336 70% 44%)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+[data-theme="blossom"] .sidebar-wallpaper nav a { border-radius: 999px; }
+/* The output tabs become one pill with a white thumb on the open tab. */
+[data-theme="blossom"] .inspector-tabs { margin: 10px 8px 2px; padding: 3px; gap: 1px; border: 0; border-radius: 999px; background: hsl(343 72% 91% / .9); scrollbar-width: none; }
+[data-theme="blossom"] .inspector-tab > svg { display: none; }
+[data-theme="blossom"] .inspector-tab { padding: 7px 3px; border: 0; border-radius: 999px; }
+[data-theme="blossom"] .inspector-tab[data-active="true"] { background: #fff; box-shadow: 0 4px 12px -5px hsl(336 60% 40% / .45); }
+/* Code cells: rounder, with a soft lift. */
+[data-theme="blossom"] .cell-box { border-radius: 20px; border-color: hsl(342 55% 86%); box-shadow: 0 12px 26px -20px hsl(336 60% 40% / .5); }
+[data-theme="blossom"] .cell-output { border-radius: 6px 16px 16px 6px; }
+[data-theme="blossom"] .cell-tools { border-radius: 999px; }
+/* File rows are pills with a coloured dot instead of a stripe; note tiles are rounder. */
+[data-theme="blossom"] .tile { border-radius: 16px; }
+[data-theme="blossom"] .tile-rows .tile { border-radius: 999px; padding-left: 20px; }
+[data-theme="blossom"] .tile-rows .tile::before { inset: 50% auto auto 9px; width: 7px; height: 7px; border-radius: 50%; transform: translateY(-50%); }
+[data-theme="blossom"] .tile-rows .tile[data-active="true"]::before { background: #ffd1e1; }

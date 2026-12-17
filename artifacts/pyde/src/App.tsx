@@ -1,5 +1,6 @@
 import { lazy, Suspense, type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { LegacyClaim } from '@/components/legacy-claim';
+import { ScreenTimePill } from '@/components/screen-time-pill';
 import { QueryClient, QueryClientProvider, useQueryClient } from '@tanstack/react-query';
 import { ClerkProvider, SignIn, SignUp, useClerk } from '@clerk/react';
 import { clerkEnabled, clerkPubKey } from '@/lib/auth';
@@ -10,10 +11,10 @@ import { AccountDialog, AccountMenu } from '@/components/account-menu';
 import { shadcn } from '@clerk/themes';
 import { Link, Route, Router as WouterRouter, Switch, useLocation } from 'wouter';
 import {
-  AlertCircle, Archive, BookA, BookOpen, Braces, ChartNoAxesColumn, Check, Target, ChevronDown, ChevronRight, CircleDot, Cloud,
+  AlertCircle, Archive, BookA, BookOpen, Braces, ChartNoAxesColumn, Check, Target, ChevronDown, ChevronRight, CircleDot,
   Code2, Command, Copy, FileCode2, FilePlus2, Folder, FolderOpen, Hash, Laptop2, List,
   LoaderCircle, Menu, Package, PanelLeftClose, PanelLeftOpen, Play, Plus, RefreshCw, Save, Search, Settings2, Sparkles,
-  SquareTerminal, Trash2, WandSparkles, X, Zap, MessageSquareText, Pencil, Sun, Moon, MoonStar, RotateCcw, Square, Upload, Volume2, VolumeX,
+  SquareTerminal, Trash2, WandSparkles, X, Zap, MessageSquareText, Pencil, Sun, Moon, MoonStar, Flower2, RotateCcw, Square, Upload, Volume2, VolumeX,
 } from 'lucide-react';
 import {
   getListFilesQueryKey, getListPackagesQueryKey, getListProjectsQueryKey,
@@ -102,16 +103,20 @@ function IconButton({ label, hint, onClick, children, className = '', disabled =
 }
 
 // The theme button steps through these in order.
-const THEMES = ['autumn', 'autumn-light', 'sky', 'midnight'] as const;
+const THEMES = ['autumn', 'autumn-light', 'blossom', 'midnight'] as const;
 type ShellTheme = typeof THEMES[number];
 const nextTheme = (theme: ShellTheme) => THEMES[(THEMES.indexOf(theme) + 1) % THEMES.length];
-const THEME_BUTTON = { autumn: { label: 'Switch to dark theme', icon: Moon }, 'autumn-light': { label: 'Switch to light theme', icon: Sun }, sky: { label: 'Switch to sky blue theme', icon: Cloud }, midnight: { label: 'Switch to midnight theme', icon: MoonStar } };
+const THEME_BUTTON = { autumn: { label: 'Switch to dark theme', icon: Moon }, 'autumn-light': { label: 'Switch to light theme', icon: Sun }, blossom: { label: 'Switch to pink theme', icon: Flower2 }, midnight: { label: 'Switch to midnight theme', icon: MoonStar } };
 const THEME_KEY = 'pyde:theme';
 const NAV_KEY = 'pyde:sidebar';
 
 function useShellTheme(): [ShellTheme, () => void] {
   const [theme, setTheme] = useState<ShellTheme>(() => {
-    try { return THEMES.find(name => name === localStorage.getItem(THEME_KEY)) ?? 'autumn'; } catch { return 'autumn'; }
+    try {
+      const saved = localStorage.getItem(THEME_KEY);
+      // The sky blue theme became the pink one.
+      return THEMES.find(name => name === (saved === 'sky' ? 'blossom' : saved)) ?? 'autumn';
+    } catch { return 'autumn'; }
   });
   const toggle = () => setTheme(current => {
     const next = nextTheme(current);
@@ -502,7 +507,8 @@ function Workspace() {
     <LegacyClaim />
     <div className="mb-5 flex flex-wrap items-end justify-between gap-4 fade-up">
       <div><div className="mb-1 flex items-center gap-2 text-xs text-[hsl(var(--muted-foreground))]"><span className="h-1.5 w-1.5 rounded-full bg-[hsl(var(--accent))]" /> your coding studio</div><h1 className="studio-title text-3xl font-bold md:text-4xl">Make something <span className="text-[hsl(var(--primary))]">useful.</span></h1></div>
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2">
+        <ScreenTimePill projectId={projectId} projectName={project?.name ?? 'Scratch files'} busy={running} />
         {renamingProject && project
           ? <span data-testid="rename-project" className="w-[190px] rounded-xl [--edge:hsl(var(--primary))]"><NameBox name={project.name} maxLength={80} onDone={value => void renameProject(value)} /></span>
           : <select data-testid="select-project" value={projectId} onChange={e => { saveNow(); setProjectId(e.target.value); setFileId(''); if (deleted) setNotice(''); }} className="button-soft max-w-[190px] rounded-xl px-3 py-2 text-sm text-[hsl(var(--foreground))] outline-none"><option value="" className="bg-[color:var(--pd-bg-3a241b,#3a241b)]">Scratch files</option>{projects.map(p => <option key={p.id} value={p.id} className="bg-[color:var(--pd-bg-3a241b,#3a241b)]">{p.name}</option>)}</select>}
@@ -570,7 +576,7 @@ function Inspector({ panel, setPanel, result, issues, stdin, setStdin, lintCode,
   };
   const panels = [{ id: 'output', label: 'Output', icon: SquareTerminal }, { id: 'problems', label: 'Problems', icon: AlertCircle }, { id: 'terminal', label: 'Input', icon: List }, { id: 'packages', label: 'Packages', icon: Package }];
   const packages = packagesQ.data ?? [];
-  return <div className="surface flex min-h-[300px] flex-col overflow-hidden rounded-2xl min-[56rem]:col-span-2 xl:col-span-1 xl:min-h-0 fade-up"><div className="flex shrink-0 overflow-x-auto border-b border-[hsl(var(--border))]">{panels.map(({ id, label, icon: Icon }) => <button data-testid={`button-panel-${id}`} key={id} onClick={() => setPanel(id as 'output')} className={`flex items-center flex-1 justify-center gap-1 whitespace-nowrap border-b-2 px-1 py-3 text-[11px] transition ${panel === id ? 'border-[hsl(var(--primary))] text-[hsl(var(--primary))]' : 'border-transparent text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--foreground))]'}`}><Icon size={12} className="shrink-0" /><span className="text-[11px]">{label}</span>{id === 'problems' && issues.length > 0 && <span className="rounded-full bg-[hsl(var(--destructive))]/15 px-1.5 text-[9px]">{issues.length}</span>}</button>)}</div><div data-testid="inspector-content" className="panel-scroll min-h-0 flex-1 p-4">
+  return <div className="surface flex min-h-[300px] flex-col overflow-hidden rounded-2xl min-[56rem]:col-span-2 xl:col-span-1 xl:min-h-0 fade-up"><div className="inspector-tabs flex shrink-0 overflow-x-auto border-b border-[hsl(var(--border))]">{panels.map(({ id, label, icon: Icon }) => <button data-testid={`button-panel-${id}`} key={id} data-active={panel === id} onClick={() => setPanel(id as 'output')} className={`inspector-tab flex items-center flex-1 justify-center gap-1 whitespace-nowrap border-b-2 px-1 py-3 text-[11px] transition ${panel === id ? 'border-[hsl(var(--primary))] text-[hsl(var(--primary))]' : 'border-transparent text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--foreground))]'}`}><Icon size={12} className="shrink-0" /><span className="text-[11px]">{label}</span>{id === 'problems' && issues.length > 0 && <span className="rounded-full bg-[hsl(var(--destructive))]/15 px-1.5 text-[9px]">{issues.length}</span>}</button>)}</div><div data-testid="inspector-content" className="panel-scroll min-h-0 flex-1 p-4">
     {panel === 'output' && <div className="h-full"><div className="mb-3 flex items-center justify-between"><span className="text-xs font-bold">Latest output</span>{runStatus ? <span data-testid="status-running" className="flex min-w-0 items-center gap-1.5 text-[10px] text-[hsl(var(--primary))]"><LoaderCircle size={11} className="shrink-0 animate-spin" />{runStatus}</span> : result && <span data-testid="status-exit-code" className={`code-text text-[10px] ${result.exitCode === 0 ? 'text-[hsl(var(--accent))]' : 'text-[hsl(var(--destructive))]'}`}>{result.exitCode === 0 ? 'finished cleanly' : result.exitCode === STOPPED ? 'stopped' : `exit ${result.exitCode}`}</span>}</div>{result ? <><pre data-testid="text-stdout" className="code-text min-h-[150px] whitespace-pre-wrap break-words rounded-xl bg-[color:var(--pd-bg-17101e,#17101e)] p-3 text-[13px] font-medium leading-relaxed text-[color:var(--pd-text-d7d0c5,#d7d0c5)]">{result.stdout || (result.stderr && !runStatus) ? result.stdout : <span className="text-[hsl(var(--muted-foreground))]">{runStatus ? '…' : 'No printed output'}</span>}{result.stderr && <span className="text-[hsl(var(--destructive))]">{`${result.stdout ? '\n' : ''}${result.stderr}`}</span>}</pre>{result.images.length + result.pages.length > 0 && <p className="mt-2 text-[11px] text-[hsl(var(--primary))]">Charts and tables are under the cell.</p>}<div className="mt-3 flex gap-3 text-[10px] text-[hsl(var(--muted-foreground))]"><span>{result.durationMs}ms</span><span>{result.interpreter}</span></div></> : <div className="flex min-h-[220px] flex-col items-center justify-center text-center"><div className="mb-3 rounded-2xl bg-[hsl(var(--primary))]/10 p-3 text-[hsl(var(--primary))]"><Play size={18} /></div><p className="text-xs text-[hsl(var(--muted-foreground))]">Run a cell to see what it says.</p><p className="mt-1 text-[10px] text-[hsl(var(--muted-foreground))]/70">Ctrl+Enter runs the selected cell</p><p className="mt-1 text-[10px] text-[hsl(var(--muted-foreground))]/70">Ctrl+Shift+Enter runs them all</p></div>}</div>}
     {panel === 'problems' && <div><div className="mb-3 flex items-center justify-between"><span className="text-xs font-bold">Lint problems</span><button data-testid="button-lint-code" onClick={lintCode} className="text-[10px] text-[hsl(var(--primary))]">Scan file</button></div>{issues.length ? issues.map((issue, i) => <div data-testid={`row-lint-issue-${i}`} key={i} className="mb-2 rounded-xl border border-[hsl(var(--border))] bg-[color:var(--pd-overlay,#fff)]/[.02] p-3"><div className="flex items-center justify-between text-[10px]"><span className={issue.severity === 'error' ? 'text-[hsl(var(--destructive))]' : 'text-[hsl(var(--primary))]'}>{issue.severity}</span><span className="code-text text-[hsl(var(--muted-foreground))]">{issue.cell ? `cell ${issue.cell}, ` : ''}line {issue.line}:{issue.column}</span></div><p className="mt-1 text-xs">{issue.message}</p></div>) : <div className="flex min-h-[220px] flex-col items-center justify-center text-center text-xs text-[hsl(var(--muted-foreground))]"><Check className="mb-3 text-[hsl(var(--accent))]" size={21} /><span>No findings yet.</span><span className="mt-1 text-[10px]">Scan when you are ready.</span></div>}</div>}
     {panel === 'terminal' && <div><div className="mb-3 flex items-center gap-2 text-xs font-bold"><SquareTerminal size={14} className="text-[hsl(var(--accent))]" /> stdin</div><p className="mb-3 text-[11px] leading-relaxed text-[hsl(var(--muted-foreground))]">Answers for input(), one per line. A single cell starts from the first line. Run all goes down the lines in order.</p><textarea data-testid="textarea-stdin" value={stdin} onChange={e => setStdin(e.target.value)} placeholder="Type input here…" className="code-text h-36 w-full resize-none rounded-xl border border-[hsl(var(--border))] bg-[color:var(--pd-bg-17101e,#17101e)] p-3 text-xs outline-none focus:border-[hsl(var(--primary))]" />

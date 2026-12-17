@@ -98,6 +98,15 @@ export const practiceAttemptsTable = pgTable("pyde_practice_attempts", {
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (table) => [index("pyde_practice_attempts_owner").on(table.ownerId, table.createdAt)]);
 
+/** Seconds spent in the Studio, per folder and per day. "scratch" is the files that are not in a folder. */
+export const screenTimeTable = pgTable("pyde_screen_time", {
+  ownerId: text("owner_id").notNull(),
+  projectId: text("project_id").notNull(),
+  day: text("day").notNull(), // the user's own calendar day, YYYY-MM-DD
+  seconds: integer("seconds").notNull().default(0),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (table) => [primaryKey({ columns: [table.ownerId, table.projectId, table.day] })]);
+
 export const insertProjectSchema = createInsertSchema(projectsTable).omit({ id: true, createdAt: true });
 export const insertFileSchema = createInsertSchema(filesTable).omit({ id: true, createdAt: true, updatedAt: true });
 export const insertNoteSchema = createInsertSchema(notesTable).omit({ id: true, updatedAt: true });
