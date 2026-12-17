@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useParams } from 'wouter';
-import { ArrowLeft, Check, CircleDot, Clock, Eye, EyeOff, Flag, Lightbulb, LoaderCircle, Play, RotateCcw, Search, Send, Swords, Target, Timer, X } from 'lucide-react';
+import {
+  ArrowDownWideNarrow, ArrowLeft, ArrowRight, Brackets, Calculator, CaseSensitive, Check, CircleCheckBig, CircleDashed, CircleDotDashed, Clock, Eye, EyeOff, Flag,
+  Grid3x3, Layers, Lightbulb, LoaderCircle, Network, Play, Repeat, RotateCcw, Search, Send, SlidersHorizontal, Swords, Target, Timer, X,
+} from 'lucide-react';
 import { PythonEditor } from '@/components/python-editor';
 import { useAccount } from '@/lib/account';
 import { judge, type JudgeResult } from '@/lib/judge';
@@ -12,9 +15,9 @@ import { problems, problemTopics, type Difficulty, type Problem } from '@/lib/pr
 import { warmPython } from '@/lib/python-runner';
 
 const DIFFICULTY_STYLE: Record<Difficulty, string> = {
-  Easy: 'bg-[hsl(var(--accent))]/12 text-[hsl(var(--accent))]',
-  Medium: 'bg-[hsl(var(--primary))]/12 text-[hsl(var(--primary))]',
-  Hard: 'bg-[hsl(var(--destructive))]/12 text-[hsl(var(--destructive))]',
+  Easy: 'lvl-easy bg-[hsl(var(--lvl)/.14)] text-[hsl(var(--lvl))]',
+  Medium: 'lvl-medium bg-[hsl(var(--lvl)/.14)] text-[hsl(var(--lvl))]',
+  Hard: 'lvl-hard bg-[hsl(var(--lvl)/.14)] text-[hsl(var(--lvl))]',
 };
 const Tag = ({ children, className = '' }: { children: React.ReactNode; className?: string }) =>
   <span style={{ fontSize: 10 }} className={`rounded-md px-1.5 py-0.5 font-bold uppercase tracking-wide ${className}`}>{children}</span>;
@@ -30,6 +33,23 @@ function statusOf(attempts: Attempt[] | undefined) {
 }
 
 const useOwner = () => useAccount().user?.id ?? 'guest';
+
+const LEVEL_CLASS: Record<Difficulty, string> = { Easy: 'lvl-easy', Medium: 'lvl-medium', Hard: 'lvl-hard' };
+/** One, two or three dots: how hard a problem is, at a glance. */
+const Meter = ({ level }: { level: Difficulty }) => {
+  const filled = level === 'Easy' ? 1 : level === 'Medium' ? 2 : 3;
+  return <span className={`meter ${LEVEL_CLASS[level]}`} aria-hidden="true">{[1, 2, 3].map(dot => <i key={dot} className={dot <= filled ? 'on' : ''} />)}</span>;
+};
+const STATUS_TABS = [
+  { id: 'all', label: 'All', icon: Layers },
+  { id: 'new', label: 'Not tried', icon: CircleDashed },
+  { id: 'tried', label: 'Tried', icon: CircleDotDashed },
+  { id: 'solved', label: 'Solved', icon: CircleCheckBig },
+] as const;
+const TOPIC_ICONS: Record<string, typeof Target> = {
+  Math: Calculator, Strings: CaseSensitive, Arrays: Brackets, 'Searching & Sorting': ArrowDownWideNarrow,
+  Recursion: Repeat, Matrices: Grid3x3, 'Dynamic Programming': Layers, Graphs: Network,
+};
 
 /** The running mock test, kept in this browser so a refresh does not lose it. */
 const mockListeners = new Set<() => void>();
@@ -110,6 +130,13 @@ function ProblemList() {
     && (show === 'all' || (status.get(problem.id) ?? 'new') === show)
     && (!search.trim() || `${problem.title} ${problem.statement}`.toLowerCase().includes(search.trim().toLowerCase())));
   const solvedCount = problems.filter(problem => status.get(problem.id) === 'solved').length;
+  // Counts for the status tabs follow the other filters, so each tab says how many it would show.
+  const beforeStatus = problems.filter(problem => (topic === 'all' || problem.topic === topic)
+    && (difficulty === 'all' || problem.difficulty === difficulty)
+    && (!search.trim() || `${problem.title} ${problem.statement}`.toLowerCase().includes(search.trim().toLowerCase())));
+  const counts: Record<Status | 'all', number> = { all: beforeStatus.length, new: 0, tried: 0, solved: 0 };
+  for (const problem of beforeStatus) counts[status.get(problem.id) ?? 'new']++;
+  const groups = problemTopics.map(name => [name, found.filter(problem => problem.topic === name)] as const).filter(([, list]) => list.length);
 
   const startMock = () => {
     // One easy, one medium, and one medium or hard, preferring ones not solved yet.
@@ -137,32 +164,58 @@ function ProblemList() {
       <button data-testid="button-start-mock" disabled={running} onClick={startMock} title={running ? 'A mock test is already running' : undefined} className="button-primary flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-bold disabled:opacity-50"><Swords size={16} /> Mock test · 3 questions · {MOCK_MINUTES} min</button>
     </div>
     <MockBanner />
-    <div className="mb-3 flex flex-wrap gap-2">
+    <div className="mb-4 flex flex-wrap gap-2">
       <div className="relative min-w-[220px] flex-1">
-        <Search size={15} className="absolute left-3 top-2.5 text-[hsl(var(--muted-foreground))]" />
-        <input data-testid="input-search-practice" value={search} onChange={event => setSearch(event.target.value)} placeholder="Find a problem…" className="button-soft w-full rounded-xl py-2 pl-9 pr-3 text-xs outline-none" />
+        <Search size={15} className="absolute left-3.5 top-2.5 text-[hsl(var(--muted-foreground))]" />
+        <input data-testid="input-search-practice" value={search} onChange={event => setSearch(event.target.value)} placeholder="Find a problem…" className="practice-search button-soft w-full py-2 pl-10 pr-3 text-xs outline-none" />
       </div>
-      <select aria-label="Topic" value={topic} onChange={event => setTopic(event.target.value)} className="button-soft rounded-xl px-3 py-2 text-xs text-[hsl(var(--foreground))] outline-none">
+      <select aria-label="Topic" value={topic} onChange={event => setTopic(event.target.value)} style={{ fontSize: 12 }} className="practice-search button-soft px-4 py-2 text-[hsl(var(--foreground))] outline-none">
         <option value="all" className="bg-[color:var(--pd-bg-3a241b,#3a241b)]">All topics</option>
         {problemTopics.map(name => <option key={name} value={name} className="bg-[color:var(--pd-bg-3a241b,#3a241b)]">{name}</option>)}
       </select>
-      {(['all', 'Easy', 'Medium', 'Hard'] as const).map(level => <button key={level} type="button" data-testid={`button-difficulty-${level}`} onClick={() => setDifficulty(level)} className={`rounded-xl px-3 py-2 text-xs transition ${difficulty === level ? 'bg-[hsl(var(--primary))] text-[hsl(var(--primary-foreground))]' : 'button-soft text-[hsl(var(--muted-foreground))]'}`}>{level === 'all' ? 'Any level' : level}</button>)}
-      {(['all', 'new', 'tried', 'solved'] as const).map(name => <button key={name} type="button" onClick={() => setShow(name)} className={`rounded-xl px-3 py-2 text-xs transition ${show === name ? 'bg-[hsl(var(--primary))] text-[hsl(var(--primary-foreground))]' : 'button-soft text-[hsl(var(--muted-foreground))]'}`}>{name === 'all' ? 'All' : name === 'new' ? 'Not tried' : name === 'tried' ? 'Tried' : 'Solved'}</button>)}
+    </div>
+    <div className="mb-2 flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
+      <div role="group" aria-label="Level" className="lvl-switch">
+        {(['all', 'Easy', 'Medium', 'Hard'] as const).map(level => <button key={level} type="button" data-testid={`button-difficulty-${level}`} aria-pressed={difficulty === level} onClick={() => setDifficulty(level)} className={`lvl-option ${level === 'all' ? 'lvl-any' : LEVEL_CLASS[level]}`}>
+          {level === 'all' ? <><SlidersHorizontal size={13} /> Any<span className="lvl-word"> level</span></> : <><Meter level={level} />{level}</>}
+        </button>)}
+      </div>
+      <div role="tablist" aria-label="Show" className="status-tabs">
+        {STATUS_TABS.map(({ id, label, icon: Icon }) => <button key={id} type="button" role="tab" data-testid={`tab-status-${id}`} aria-selected={show === id} onClick={() => setShow(id)} className="status-tab">
+          <Icon size={14} />{label}<span className="count">{counts[id]}</span>
+        </button>)}
+      </div>
     </div>
     {attemptsQ.isError && <p role="alert" className="mb-3 text-xs text-[hsl(var(--destructive))]">Could not load what you solved before. Practice still works.</p>}
-    <div className="grid gap-2 md:grid-cols-2">
-      {found.map(problem => {
-        const state = status.get(problem.id) ?? 'new';
-        return <Link key={problem.id} href={`/practice/${problem.id}`} data-testid="practice-problem" className="surface group flex items-center gap-3 rounded-xl px-3.5 py-3 transition hover:border-[hsl(var(--primary))]/50">
-          <span title={state === 'solved' ? 'Solved' : state === 'tried' ? 'Tried, not solved yet' : 'Not tried'} className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full ${state === 'solved' ? 'bg-[hsl(var(--accent))]/15 text-[hsl(var(--accent))]' : state === 'tried' ? 'bg-[hsl(var(--primary))]/12 text-[hsl(var(--primary))]' : 'text-[hsl(var(--muted-foreground))]/50'}`}>{state === 'solved' ? <Check size={14} /> : <CircleDot size={state === 'tried' ? 13 : 11} />}</span>
-          <span className="min-w-0 flex-1">
-            <span className="block truncate text-sm font-bold">{problem.title}</span>
-            <span className="block truncate text-[11px] text-[hsl(var(--muted-foreground))]">{problem.topic} · {problem.examples.length + problem.hidden.length} tests</span>
-          </span>
-          <Tag className={DIFFICULTY_STYLE[problem.difficulty]}>{problem.difficulty}</Tag>
-        </Link>;
-      })}
-    </div>
+    {groups.map(([name, list]) => {
+      const TopicIcon = TOPIC_ICONS[name] ?? Target;
+      const inTopic = problems.filter(problem => problem.topic === name);
+      const done = inTopic.filter(problem => status.get(problem.id) === 'solved').length;
+      return <section key={name} aria-label={name}>
+        <div className="topic-head">
+          <span className="topic-icon"><TopicIcon size={15} /></span>
+          <h2 className="studio-title text-lg font-bold">{name}</h2>
+          <span className="text-[11px] text-[hsl(var(--muted-foreground))]" style={{ fontVariantNumeric: 'tabular-nums' }}>{done} / {inTopic.length} solved</span>
+          <span className="topic-bar" aria-hidden="true"><span style={{ width: `${done / inTopic.length * 100}%` }} /></span>
+        </div>
+        <div className="grid gap-2.5 md:grid-cols-2">
+          {list.map(problem => {
+            const state = status.get(problem.id) ?? 'new';
+            const StateIcon = state === 'solved' ? CircleCheckBig : state === 'tried' ? CircleDotDashed : CircleDashed;
+            return <Link key={problem.id} href={`/practice/${problem.id}`} data-testid="practice-problem" className={`surface prob-card ${LEVEL_CLASS[problem.difficulty]}`}>
+              <span className="prob-num code-text">{String(problems.indexOf(problem) + 1).padStart(2, '0')}</span>
+              <span className="prob-state" data-state={state} title={state === 'solved' ? 'Solved' : state === 'tried' ? 'Tried, not solved yet' : 'Not tried yet'}><StateIcon size={17} /></span>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-[14px] font-bold">{problem.title}</span>
+                <span className="block truncate text-[11px] text-[hsl(var(--muted-foreground))]">{problem.examples.length + problem.hidden.length} tests · {problem.limitMs / 1000} s limit{state === 'tried' ? ' · not solved yet' : ''}</span>
+              </span>
+              <span className="prob-level"><Meter level={problem.difficulty} />{problem.difficulty}</span>
+              <ArrowRight size={15} className="prob-go" />
+            </Link>;
+          })}
+        </div>
+      </section>;
+    })}
     {!found.length && <div className="surface rounded-2xl p-12 text-center"><h2 className="studio-title text-xl font-bold">No problem matches.</h2><p className="mt-2 text-sm text-[hsl(var(--muted-foreground))]">Clear the search or pick another filter.</p></div>}
   </div>;
 }
@@ -238,7 +291,7 @@ function ProblemView({ problem }: { problem: Problem }) {
     </div>
     <div className="grid gap-4 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
       <section className="surface min-w-0 rounded-2xl p-5 fade-up">
-        <div className="mb-2 flex flex-wrap items-center gap-2"><Tag className={DIFFICULTY_STYLE[problem.difficulty]}>{problem.difficulty}</Tag><Tag className="bg-[color:var(--pd-overlay,#fff)]/[.06] text-[hsl(var(--muted-foreground))]">{problem.topic}</Tag></div>
+        <div className="mb-2 flex flex-wrap items-center gap-2"><Tag className={`inline-flex items-center gap-1.5 ${DIFFICULTY_STYLE[problem.difficulty]}`}><Meter level={problem.difficulty} />{problem.difficulty}</Tag><Tag className="bg-[color:var(--pd-overlay,#fff)]/[.06] text-[hsl(var(--muted-foreground))]">{problem.topic}</Tag></div>
         <h1 className="studio-title mb-3 text-2xl font-bold">{problem.title}</h1>
         <p className="text-[14px] leading-relaxed">{problem.statement}</p>
         <p className="mt-3 text-[12px] text-[hsl(var(--muted-foreground))]">Write the function <code className="code-text rounded bg-[hsl(var(--primary))]/10 px-1 text-[hsl(var(--primary))]">{problem.fn}</code> and <b>return</b> the answer. Printing it is not enough.</p>

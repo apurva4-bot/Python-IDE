@@ -212,3 +212,49 @@ button, input, textarea, select { font: inherit; } button { cursor: pointer; } b
 @media (max-width: 1279px) { .panel-scroll { overflow-y: auto; } }
 .panel-divider { cursor: ns-resize; height: 5px; background: hsl(var(--border)); transition: background-color .18s ease; } .panel-divider:hover { background: hsl(var(--primary)); }
 .fade-up { animation: fade-up .4s ease both; } @keyframes fade-up { from { opacity: 0; transform: translateY(7px); } to { opacity: 1; transform: translateY(0); } }
+/* Practice page: the level switch, the status tabs and the problem cards. Colours come from each theme:
+   one family for the levels (easy, medium, hard) and a different one (--tab) for the status tabs. */
+.pyde-shell { --lvl-easy: 78 38% 58%; --lvl-medium: 38 74% 63%; --lvl-hard: 7 73% 66%; --tab: 14 58% 74%; }
+.pyde-shell[data-theme="autumn-light"] { --lvl-easy: 82 48% 27%; --lvl-medium: 32 80% 35%; --lvl-hard: 6 68% 40%; --tab: 340 38% 36%; }
+.pyde-shell[data-theme="sky"] { --lvl-easy: 187 85% 24%; --lvl-medium: 30 86% 35%; --lvl-hard: 346 60% 38%; --tab: 214 62% 30%; }
+.lvl-easy { --lvl: var(--lvl-easy); } .lvl-medium { --lvl: var(--lvl-medium); } .lvl-hard { --lvl: var(--lvl-hard); } .lvl-any { --lvl: var(--foreground); }
+
+.practice-search { border-radius: 999px; }
+.lvl-switch { display: inline-flex; flex-wrap: wrap; gap: 2px; padding: 4px; border-radius: 999px; background: hsl(var(--foreground) / .05); border: 1px solid hsl(var(--border)); }
+.lvl-option { display: inline-flex; align-items: center; gap: 8px; padding: 6px 14px; border-radius: 999px; font-size: 12px; font-weight: 600; line-height: 1.2; color: hsl(var(--muted-foreground)); transition: background-color .2s ease, color .2s ease, box-shadow .2s ease; }
+.lvl-option:hover { color: hsl(var(--foreground)); }
+.lvl-option[aria-pressed="true"] { background: hsl(var(--lvl) / .15); color: hsl(var(--lvl)); box-shadow: inset 0 0 0 1px hsl(var(--lvl) / .5); }
+.meter { display: inline-flex; gap: 2.5px; align-items: center; }
+.meter i { width: 6px; height: 6px; border-radius: 50%; background: hsl(var(--lvl) / .22); }
+.meter i.on { background: hsl(var(--lvl)); }
+
+.status-tabs { display: flex; flex-wrap: wrap; column-gap: 20px; border-bottom: 1px solid hsl(var(--border)); }
+.status-tab { position: relative; display: inline-flex; align-items: center; gap: 6px; padding: 9px 2px 11px; font-size: 12.5px; font-weight: 600; line-height: 1.2; color: hsl(var(--muted-foreground)); transition: color .2s ease; }
+.status-tab:hover { color: hsl(var(--foreground)); }
+.status-tab .count { min-width: 22px; padding: 1px 7px; border-radius: 999px; background: hsl(var(--foreground) / .08); font-size: 10.5px; text-align: center; font-variant-numeric: tabular-nums; transition: background-color .2s ease, color .2s ease; }
+.status-tab::after { content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 2.5px; border-radius: 3px; background: hsl(var(--tab)); transform: scaleX(0); transition: transform .22s ease; }
+.status-tab[aria-selected="true"] { color: hsl(var(--tab)); }
+.status-tab[aria-selected="true"] .count { background: hsl(var(--tab)); color: hsl(var(--background)); }
+.status-tab[aria-selected="true"]::after { transform: scaleX(1); }
+@media (max-width: 560px) {
+  .lvl-switch { display: flex; flex-wrap: nowrap; width: 100%; }
+  .lvl-option { flex: 1 1 0; justify-content: center; gap: 5px; padding: 7px 6px; }
+  .lvl-word { display: none; }
+  .status-tabs { flex-wrap: nowrap; justify-content: space-between; column-gap: 8px; width: 100%; }
+  .status-tab { gap: 5px; }
+  .status-tab > svg { display: none; }
+}
+
+.topic-head { display: flex; align-items: center; gap: 10px; margin: 26px 0 10px; }
+.topic-head .topic-icon { display: inline-flex; width: 30px; height: 30px; align-items: center; justify-content: center; border-radius: 10px; background: hsl(var(--primary) / .12); color: hsl(var(--primary)); }
+.topic-head .topic-bar { flex: 1; max-width: 220px; height: 5px; border-radius: 999px; background: hsl(var(--primary) / .12); overflow: hidden; }
+.topic-head .topic-bar span { display: block; height: 100%; border-radius: 999px; background: hsl(var(--primary)); }
+
+.prob-card { position: relative; display: flex; align-items: center; gap: 12px; padding: 12px 16px 12px 20px; border-radius: 16px; overflow: hidden; transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease; }
+.prob-card::before { content: ""; position: absolute; left: 0; top: 12px; bottom: 12px; width: 4px; border-radius: 0 4px 4px 0; background: hsl(var(--lvl)); }
+.prob-card:hover { transform: translateY(-2px); border-color: hsl(var(--lvl) / .6); box-shadow: 0 10px 24px hsl(var(--lvl) / .14); }
+.prob-num { width: 24px; flex-shrink: 0; font-size: 11px; color: hsl(var(--muted-foreground) / .75); font-variant-numeric: tabular-nums; }
+.prob-level { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; font-size: 9.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: hsl(var(--lvl)); }
+.prob-go { opacity: 0; transform: translateX(-4px); transition: opacity .18s ease, transform .18s ease; color: hsl(var(--lvl)); }
+.prob-card:hover .prob-go, .prob-card:focus-visible .prob-go { opacity: 1; transform: none; }
+.prob-state[data-state="solved"] { color: hsl(var(--accent)); } .prob-state[data-state="tried"] { color: hsl(var(--tab)); } .prob-state[data-state="new"] { color: hsl(var(--muted-foreground) / .55); }
