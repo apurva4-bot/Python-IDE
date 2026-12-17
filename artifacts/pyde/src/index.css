@@ -111,10 +111,44 @@
 @media (max-height: 640px) { [data-theme="sky"] .sidebar-wallpaper:not([data-collapsed="true"]) { background-size: 128px auto, auto, auto, cover; background-position: left 50px bottom 162px, 0 0, 0 0, center; } }
 /* The same dusk glows faintly behind the page, so the two sides meet. */
 [data-theme="sky"].pyde-shell { background: radial-gradient(ellipse 75% 70% at 0% 100%, hsl(338 42% 66% / .5), transparent 72%), radial-gradient(ellipse 50% 45% at 100% 0%, hsl(338 50% 78% / .38), transparent 70%), hsl(var(--background)); background-attachment: fixed; }
+/* The midnight sidebar: a moonlit hill with a cat watching the moon, over a starry sky. The cat sits just above the note card. */
+[data-theme="midnight"] .sidebar-wallpaper {
+  background: url('/sidebar-midnight.svg') no-repeat left bottom / 100% auto, url('/sidebar-midnight-moon.svg') no-repeat right 18px bottom 340px / 150px auto, url('/sidebar-midnight-stars.svg') repeat-y center top / 100% auto, linear-gradient(#0d0b21, #141130 38%, #1f1844 66%, #2a2258);
+}
+/* On short screens the moon comes down beside the cat, so it never sits behind the links. */
+@media (max-height: 860px) { [data-theme="midnight"] .sidebar-wallpaper { background-position: left bottom, right 21px bottom 228px, center top, 0 0; background-size: 100% auto, 105px auto, 100% auto, auto; } }
+@media (min-width: 768px) { [data-theme="midnight"] .sidebar-wallpaper[data-collapsed="true"] { background-size: 100% auto, 0 0, 100% auto, auto; } }
+[data-theme="midnight"] .sidebar-wallpaper .sidebar-note { background: hsl(248 40% 9% / .8); backdrop-filter: blur(6px); }
+[data-theme="midnight"] .sidebar-wallpaper a[aria-label][class*="bg-[hsl(var(--secondary))]"] { background: hsl(252 40% 26% / .78); }
+[data-theme="midnight"].pyde-shell { background: radial-gradient(ellipse 70% 55% at 100% 0%, hsl(258 70% 60% / .13), transparent 70%), radial-gradient(ellipse 60% 50% at 0% 100%, hsl(20 80% 70% / .07), transparent 72%), hsl(var(--background)); background-attachment: fixed; }
+[data-theme="midnight"] .shadow-\[0_8px_22px_rgba\(229\,126\,45\,\.2\)\] { box-shadow: 0 8px 22px hsl(var(--primary) / .28); }
 [data-theme="dark"] { --background: 222 22% 10%; --foreground: 213 25% 92%; --card: 222 20% 14%; --card-foreground: 213 25% 92%; --card-border: 222 17% 24%; --border: 222 17% 24%; --input: 222 17% 19%; --primary: 188 74% 62%; --primary-foreground: 222 28% 10%; --secondary: 222 18% 20%; --secondary-foreground: 213 22% 84%; --muted: 222 18% 18%; --muted-foreground: 214 12% 63%; --accent: 145 52% 60%; --accent-foreground: 222 28% 10%; --destructive: 2 76% 68%; --destructive-foreground: 222 28% 10%; --ring: 188 74% 62%; --sidebar: 223 25% 12%; --sidebar-foreground: 213 25% 92%; --sidebar-border: 222 17% 23%; --editor: 222 25% 12%; --editor-foreground: 213 25% 90%; --shadow: 0 18px 55px rgba(2,8,18,.34); }
 [data-theme="light"] { --background: 36 30% 94%; --foreground: 270 25% 16%; --card: 36 40% 98%; --card-foreground: 270 25% 16%; --card-border: 34 22% 82%; --border: 34 22% 82%; --input: 36 28% 96%; --primary: 278 39% 42%; --primary-foreground: 36 40% 98%; --secondary: 34 27% 88%; --secondary-foreground: 270 25% 21%; --muted: 34 25% 89%; --muted-foreground: 270 12% 45%; --accent: 163 45% 35%; --accent-foreground: 36 40% 98%; --destructive: 4 67% 48%; --destructive-foreground: 36 40% 98%; --ring: 278 39% 42%; --sidebar: 34 30% 91%; --sidebar-foreground: 270 25% 16%; --sidebar-border: 34 22% 80%; --editor: 36 33% 97%; --editor-foreground: 270 25% 19%; --shadow: 0 18px 45px rgba(87,63,37,.11); }
 [data-theme="high-contrast-dark"] { --background: 0 0% 4%; --foreground: 0 0% 98%; --card: 0 0% 8%; --card-foreground: 0 0% 98%; --card-border: 0 0% 40%; --border: 0 0% 40%; --input: 0 0% 12%; --primary: 52 100% 55%; --primary-foreground: 0 0% 3%; --secondary: 0 0% 14%; --secondary-foreground: 0 0% 98%; --muted: 0 0% 13%; --muted-foreground: 0 0% 82%; --accent: 155 100% 58%; --accent-foreground: 0 0% 3%; --destructive: 0 100% 68%; --destructive-foreground: 0 0% 3%; --ring: 52 100% 55%; --sidebar: 0 0% 7%; --sidebar-foreground: 0 0% 98%; --sidebar-border: 0 0% 40%; --editor: 0 0% 5%; --editor-foreground: 0 0% 98%; --shadow: none; }
 [data-theme="high-contrast-light"] { --background: 0 0% 100%; --foreground: 0 0% 4%; --card: 0 0% 100%; --card-foreground: 0 0% 4%; --card-border: 0 0% 20%; --border: 0 0% 20%; --input: 0 0% 98%; --primary: 250 80% 34%; --primary-foreground: 0 0% 100%; --secondary: 0 0% 91%; --secondary-foreground: 0 0% 4%; --muted: 0 0% 92%; --muted-foreground: 0 0% 25%; --accent: 150 80% 26%; --accent-foreground: 0 0% 100%; --destructive: 0 80% 38%; --destructive-foreground: 0 0% 100%; --ring: 250 80% 34%; --sidebar: 0 0% 96%; --sidebar-foreground: 0 0% 4%; --sidebar-border: 0 0% 20%; --editor: 0 0% 98%; --editor-foreground: 0 0% 4%; --shadow: 0 10px 28px rgba(0,0,0,.12); }
+
+/* Midnight: the dark design in deep indigo, with lavender for buttons and highlights and peach for good news. */
+[data-theme="midnight"] {
+  color-scheme: dark; --scrollbar: #5d5299;
+  --background: 246 34% 9%; --foreground: 248 45% 94%; --card: 247 32% 13%; --card-foreground: 248 45% 94%;
+  --card-border: 250 26% 26%; --border: 250 26% 24%; --input: 248 28% 17%;
+  --primary: 258 85% 81%; --primary-foreground: 250 40% 11%; --secondary: 249 28% 19%; --secondary-foreground: 248 30% 86%;
+  --muted: 249 26% 17%; --muted-foreground: 248 18% 71%; --accent: 22 88% 76%; --accent-foreground: 250 40% 11%;
+  --destructive: 352 85% 74%; --destructive-foreground: 250 40% 11%; --ring: 258 85% 81%;
+  --sidebar: 248 38% 8%; --sidebar-foreground: 248 45% 94%; --sidebar-border: 250 26% 21%;
+  --editor: 247 36% 8%; --editor-foreground: 248 35% 90%; --shadow: 0 18px 55px rgba(5,3,22,.5);
+  --syn-keyword: #f5a9d4; --syn-string: #f7c6a3; --syn-number: #ffd28c; --syn-constant: #d4c2ff; --syn-comment: #8f86c4;
+  --syn-function: #9fc4ff; --syn-class: #ffe0a3; --syn-property: #b8d8ff; --syn-operator: #cfc6ee;
+  --pd-bg-170f0b: #110e20; --pd-bg-17101e: #131121; --pd-bg-180f0b: #120e22; --pd-bg-21150f: #18142f;
+  --pd-bg-211710: #1a1530; --pd-bg-241710: #1a1534; --pd-bg-271811: #1c1638; --pd-bg-291a13: #1e193a;
+  --pd-bg-38402a: #4c392e; --pd-bg-3a241b: #2a2250; --pd-bg-3a251a: #2b2254; --pd-bg-b4a66f: #c89d85;
+  --pd-bg-c58f6e: #a58fd7; --pd-border-72503b: #594b9d; --pd-border-8c6447: #775eb3; --pd-border-b4a66f: #c89d85;
+  --pd-border-c58f6e: #a58fd7; --pd-text-a48a73: #9588b5; --pd-text-a88e77: #998cb9; --pd-text-ad927a: #9e90be;
+  --pd-text-ad9a86: #a398bc; --pd-text-b79c83: #a89ac8; --pd-text-c2b47c: #d5ab93; --pd-text-c58f6e: #a58fd7;
+  --pd-text-c6a98e: #b5a7d6; --pd-text-c8b778: #dcae93; --pd-text-d2b89d: #c3b6e0; --pd-text-d5a27d: #b6a2e5;
+  --pd-text-d6c8b8: #cec6e0; --pd-text-d7d0c5: #d3cedf; --pd-text-e1e5b8: #f2ded2; --pd-text-e4d0bc: #d8cfee;
+  --pd-text-ead7c2: #ded6f3; --pd-text-f0e7d8: #ebe6f6;
+}
 
 * { box-sizing: border-box; }
 html, body, #root { min-height: 100%; }
@@ -139,9 +173,12 @@ button, input, textarea, select { font: inherit; } button { cursor: pointer; } b
 [data-theme="autumn-light"] .tint-1 { --paper: #f8dcc0; --edge: #cf9b69; } [data-theme="autumn-light"] .tint-2 { --paper: #f0d9a6; --edge: #c9a355; } [data-theme="autumn-light"] .tint-3 { --paper: #f4d2c6; --edge: #c98f7b; } [data-theme="autumn-light"] .tint-4 { --paper: #ead6be; --edge: #b3946d; }
 [data-theme="sky"] .tile { --ink: #0f2740; --ink-soft: #2c4d6e; --paper: #f1f9ff; --edge: #8fbbdd; }
 [data-theme="sky"] .tint-1 { --paper: #cfe8fb; --edge: #74aedb; } [data-theme="sky"] .tint-2 { --paper: #cdeeed; --edge: #6db8b8; } [data-theme="sky"] .tint-3 { --paper: #d9dffa; --edge: #8f9fdd; } [data-theme="sky"] .tint-4 { --paper: #c3dcf0; --edge: #7aa5c9; }
+[data-theme="midnight"] .tile { --ink: #1b1640; --ink-soft: #453d78; --paper: #e3dcfb; --edge: #a99be0; }
+[data-theme="midnight"] .tint-1 { --paper: #d9d0fa; --edge: #9c8cdf; } [data-theme="midnight"] .tint-2 { --paper: #f6d9cb; --edge: #d9a189; } [data-theme="midnight"] .tint-3 { --paper: #f0d3e6; --edge: #c995b9; } [data-theme="midnight"] .tint-4 { --paper: #d5dcf7; --edge: #8d9dd6; }
 .tile:hover { translate: 0 -1px; filter: brightness(1.05); box-shadow: 0 5px 12px color-mix(in srgb, var(--ink) 22%, transparent); }
 .pyde-shell .tile[data-active="true"] { --paper: #9a5a33; --edge: #d69a6e; --ink: #fff8ee; --ink-soft: #f6dcc6; box-shadow: 0 3px 10px rgb(0 0 0 / .18); }
 .pyde-shell[data-theme="autumn-light"] .tile[data-active="true"] { --paper: #6f4a33; --edge: #573723; --ink: #fff6e9; --ink-soft: #ecd5bf; }
+.pyde-shell[data-theme="midnight"] .tile[data-active="true"] { --paper: #6b58c4; --edge: #8b79e0; --ink: #f7f4ff; --ink-soft: #ddd5ff; }
 .pyde-shell[data-theme="sky"] .tile[data-active="true"] { --paper: #2f6ea8; --edge: #255a8c; --ink: #f4faff; --ink-soft: #d3e6f6; }
 .tile-name { width: 100%; text-align: left; font-weight: 700; line-height: 1.25; outline: none; } .tile-name::after { content: ''; position: absolute; inset: 0; border-radius: 9px; }
 .tile-name:focus-visible::after { outline: 2px solid hsl(var(--primary)); outline-offset: 2px; }
@@ -216,6 +253,7 @@ button, input, textarea, select { font: inherit; } button { cursor: pointer; } b
    one family for the levels (easy, medium, hard) and a different one (--tab) for the status tabs. */
 .pyde-shell { --lvl-easy: 78 38% 58%; --lvl-medium: 38 74% 63%; --lvl-hard: 7 73% 66%; --tab: 14 58% 74%; }
 .pyde-shell[data-theme="autumn-light"] { --lvl-easy: 82 48% 27%; --lvl-medium: 32 80% 35%; --lvl-hard: 6 68% 40%; --tab: 340 38% 36%; }
+.pyde-shell[data-theme="midnight"] { --lvl-easy: 168 52% 64%; --lvl-medium: 40 88% 68%; --lvl-hard: 350 82% 75%; --tab: 22 88% 76%; }
 .pyde-shell[data-theme="sky"] { --lvl-easy: 187 85% 24%; --lvl-medium: 30 86% 35%; --lvl-hard: 346 60% 38%; --tab: 214 62% 30%; }
 .lvl-easy { --lvl: var(--lvl-easy); } .lvl-medium { --lvl: var(--lvl-medium); } .lvl-hard { --lvl: var(--lvl-hard); } .lvl-any { --lvl: var(--foreground); }
 

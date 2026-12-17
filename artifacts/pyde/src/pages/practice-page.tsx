@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useParams } from 'wouter';
 import {
-  ArrowDownWideNarrow, ArrowLeft, ArrowRight, Brackets, Calculator, CaseSensitive, Check, CircleCheckBig, CircleDashed, CircleDotDashed, Clock, Eye, EyeOff, Flag,
+  ArrowDownWideNarrow, ArrowLeft, ArrowRight, Brackets, Calculator, CaseSensitive, Check, CircleCheckBig, CircleDashed, CircleDotDashed, Clock, CodeXml, Eye, EyeOff, Flag,
   Grid3x3, Layers, Lightbulb, LoaderCircle, Network, Play, Repeat, RotateCcw, Search, Send, SlidersHorizontal, Swords, Target, Timer, X,
 } from 'lucide-react';
 import { PythonEditor } from '@/components/python-editor';
@@ -46,9 +46,13 @@ const STATUS_TABS = [
   { id: 'tried', label: 'Tried', icon: CircleDotDashed },
   { id: 'solved', label: 'Solved', icon: CircleCheckBig },
 ] as const;
+/** Problems in the order the list shows them, grouped by topic. Their numbers and the Next button follow this order. */
+const ordered = problemTopics.flatMap(name => problems.filter(problem => problem.topic === name));
+const numberOf = new Map(ordered.map((problem, at) => [problem.id, at + 1]));
+
 const TOPIC_ICONS: Record<string, typeof Target> = {
   Math: Calculator, Strings: CaseSensitive, Arrays: Brackets, 'Searching & Sorting': ArrowDownWideNarrow,
-  Recursion: Repeat, Matrices: Grid3x3, 'Dynamic Programming': Layers, Graphs: Network,
+  Recursion: Repeat, Matrices: Grid3x3, 'Dynamic Programming': Layers, Graphs: Network, 'Python basics': CodeXml,
 };
 
 /** The running mock test, kept in this browser so a refresh does not lose it. */
@@ -177,7 +181,7 @@ function ProblemList() {
     <div className="mb-2 flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
       <div role="group" aria-label="Level" className="lvl-switch">
         {(['all', 'Easy', 'Medium', 'Hard'] as const).map(level => <button key={level} type="button" data-testid={`button-difficulty-${level}`} aria-pressed={difficulty === level} onClick={() => setDifficulty(level)} className={`lvl-option ${level === 'all' ? 'lvl-any' : LEVEL_CLASS[level]}`}>
-          {level === 'all' ? <><SlidersHorizontal size={13} /> Any<span className="lvl-word"> level</span></> : <><Meter level={level} />{level}</>}
+          {level === 'all' ? <><SlidersHorizontal size={13} /><span>Any<span className="lvl-word"> level</span></span></> : <><Meter level={level} />{level}</>}
         </button>)}
       </div>
       <div role="tablist" aria-label="Show" className="status-tabs">
@@ -203,7 +207,7 @@ function ProblemList() {
             const state = status.get(problem.id) ?? 'new';
             const StateIcon = state === 'solved' ? CircleCheckBig : state === 'tried' ? CircleDotDashed : CircleDashed;
             return <Link key={problem.id} href={`/practice/${problem.id}`} data-testid="practice-problem" className={`surface prob-card ${LEVEL_CLASS[problem.difficulty]}`}>
-              <span className="prob-num code-text">{String(problems.indexOf(problem) + 1).padStart(2, '0')}</span>
+              <span className="prob-num code-text">{String(numberOf.get(problem.id)).padStart(2, '0')}</span>
               <span className="prob-state" data-state={state} title={state === 'solved' ? 'Solved' : state === 'tried' ? 'Tried, not solved yet' : 'Not tried yet'}><StateIcon size={17} /></span>
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-[14px] font-bold">{problem.title}</span>
@@ -279,8 +283,7 @@ function ProblemView({ problem }: { problem: Problem }) {
     void check(event.shiftKey ? 'submit' : 'run');
   };
 
-  const index = problems.indexOf(problem);
-  const next = problems[index + 1];
+  const next = ordered[ordered.indexOf(problem) + 1];
   return <div className="mx-auto max-w-7xl p-4 md:p-6">
     <div className="mb-4 flex flex-wrap items-center gap-3 fade-up">
       <Link href="/practice" className="button-soft flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs"><ArrowLeft size={13} /> All problems</Link>

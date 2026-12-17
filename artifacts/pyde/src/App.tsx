@@ -13,7 +13,7 @@ import {
   AlertCircle, Archive, BookA, BookOpen, Braces, ChartNoAxesColumn, Check, Target, ChevronDown, ChevronRight, CircleDot, Cloud,
   Code2, Command, Copy, FileCode2, FilePlus2, Folder, FolderOpen, Hash, Laptop2, List,
   LoaderCircle, Menu, Package, PanelLeftClose, PanelLeftOpen, Play, Plus, RefreshCw, Save, Search, Settings2, Sparkles,
-  SquareTerminal, Trash2, WandSparkles, X, Zap, MessageSquareText, Pencil, Sun, Moon, RotateCcw, Square, Upload, Volume2, VolumeX,
+  SquareTerminal, Trash2, WandSparkles, X, Zap, MessageSquareText, Pencil, Sun, Moon, MoonStar, RotateCcw, Square, Upload, Volume2, VolumeX,
 } from 'lucide-react';
 import {
   getListFilesQueryKey, getListPackagesQueryKey, getListProjectsQueryKey,
@@ -102,10 +102,10 @@ function IconButton({ label, hint, onClick, children, className = '', disabled =
 }
 
 // The theme button steps through these in order.
-const THEMES = ['autumn', 'autumn-light', 'sky'] as const;
+const THEMES = ['autumn', 'autumn-light', 'sky', 'midnight'] as const;
 type ShellTheme = typeof THEMES[number];
 const nextTheme = (theme: ShellTheme) => THEMES[(THEMES.indexOf(theme) + 1) % THEMES.length];
-const THEME_BUTTON = { autumn: { label: 'Switch to dark theme', icon: Moon }, 'autumn-light': { label: 'Switch to light theme', icon: Sun }, sky: { label: 'Switch to sky blue theme', icon: Cloud } };
+const THEME_BUTTON = { autumn: { label: 'Switch to dark theme', icon: Moon }, 'autumn-light': { label: 'Switch to light theme', icon: Sun }, sky: { label: 'Switch to sky blue theme', icon: Cloud }, midnight: { label: 'Switch to midnight theme', icon: MoonStar } };
 const THEME_KEY = 'pyde:theme';
 const NAV_KEY = 'pyde:sidebar';
 

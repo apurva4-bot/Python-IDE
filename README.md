@@ -2,7 +2,7 @@
 
 A small Python IDE that runs in the browser. You write code, hit Run, and the output, charts and tables show up right there. Nothing to install, and your projects are still there the next time you log in.
 
-I wanted one place to practise Python and machine learning without jumping between PyCharm, Colab and a notes app, and I wanted it to look cosy instead of like office software. So it has a warm brown theme, a light version of it, a sky blue one, cats for profile pictures, and a soft little "uh-oh" when your code breaks.
+I wanted one place to practise Python and machine learning without jumping between PyCharm, Colab and a notes app, and I wanted it to look cosy instead of like office software. So it has a warm brown theme, a light version of it, a sky blue one, a midnight one with a cat watching the moon, cats for profile pictures, and a soft little "uh-oh" when your code breaks.
 
 **Live:** https://pyde-phi.vercel.app
 
@@ -28,7 +28,7 @@ I wanted one place to practise Python and machine learning without jumping betwe
 
 **Everything else**
 
-- A Practice page with 45 placement-style problems (math, strings, arrays, searching and sorting, recursion, matrices, dynamic programming, graphs). You write a function, try it on the examples, then submit it against hidden tests with edge cases and big inputs. Each problem has a time limit, so a slow answer fails just like in a real coding round. There's also a timed mock test: 3 questions in 45 minutes, no hints
+- A Practice page with 98 placement-style problems (math, strings, arrays, Python basics, searching and sorting, recursion, matrices, dynamic programming, graphs). Most are the kind service companies keep asking in their coding rounds: leap year, perfect and strong numbers, number to words, Roman numerals, Caesar cipher, password checks, word frequency, merging intervals, matrix multiplication and so on. You write a function, try it on the examples, then submit it against hidden tests with edge cases and big inputs. Each problem has a time limit, so a slow answer fails just like in a real coding round. There's also a timed mock test: 3 questions in 45 minutes, no hints
 - A Progress page that charts what you've solved: problems per day, each topic, typical time to solve by level, mock test scores, your streak, and what to practise next
 - A Dictionary page: 350 words from Python, DSA, machine learning, DBMS and SQL, operating systems, networks, Git and pyDE itself, each in one plain sentence with a tiny example, and interview tips on the ones placement rounds ask about. Search it or filter by topic
 - 79 ready-made snippets for placement practice: number programs, strings, arrays, sorting, recursion and patterns, linked lists, trees and graphs, dynamic programming and Python concepts, plus tips for online coding tests. Each one runs as it is, with a note on when to use it and how fast it is
@@ -36,9 +36,9 @@ I wanted one place to practise Python and machine learning without jumping betwe
 - Notes with headings, numbered lists, checklists, colours, emojis, pictures, code blocks and attached files. Common typos are fixed as you type, and you can turn that off
 - A snippets page for code you keep reusing
 - Accounts with a Gmail address and password, so your projects and notes stay private, with cat profile pictures to pick from
-- A soft chime when a cell run works and a soft falling "uh-oh" when it fails. They play only when a run finishes, and the speaker button mutes both. A small timer on each cell counts up while it runs and shows how long it took
+- A soft chime when a cell run works and a soft falling "uh-oh" when it fails. Each theme has its own pair: a bell in dark, wooden marimba taps in light, glass bells in sky and a music box in midnight. The good sound always goes up and the error always comes down, so you can tell them apart without looking. They play only when a run finishes, and the speaker button mutes both. A small timer on each cell counts up while it runs and shows how long it took
 - A sidebar that folds down to icons when you want more room
-- Dark, light and sky blue themes, all on one button
+- Dark, light, sky blue and midnight themes, all on one button
 
 ![Notes page, light theme](screenshots/notes-light.jpg)
 
