@@ -8,7 +8,7 @@ import { AccountDialog, AccountMenu } from '@/components/account-menu';
 import { shadcn } from '@clerk/themes';
 import { Link, Route, Router as WouterRouter, Switch, useLocation } from 'wouter';
 import {
-  AlertCircle, Archive, BookOpen, Braces, Check, ChevronDown, ChevronRight, CircleDot, Cloud,
+  AlertCircle, Archive, BookA, BookOpen, Braces, Check, ChevronDown, ChevronRight, CircleDot, Cloud,
   Code2, Command, Copy, FileCode2, FilePlus2, Folder, FolderOpen, Hash, Laptop2, List,
   LoaderCircle, Menu, Package, PanelLeftClose, PanelLeftOpen, Play, Plus, RefreshCw, Save, Search, Settings2, Sparkles,
   SquareTerminal, Trash2, WandSparkles, X, Zap, MessageSquareText, Pencil, Sun, Moon, RotateCcw, Square, Upload, Volume2, VolumeX,
@@ -24,6 +24,7 @@ import type { CodeFile, LintIssue, PackageInfo, Project, Snippet } from '@worksp
 import { ErrorBoundary } from '@/components/error-boundary';
 import { ClickGlow } from '@/components/click-glow';
 import { NameBox, Tile, tintOf } from '@/components/tile';
+import { DictionaryPage } from '@/pages/dictionary-page';
 import { placementCategories, placementSnippets } from '@/lib/placement-snippets';
 import { loadDataFiles, saveDataFiles, type DataFile } from '@/lib/data-files';
 import { PythonEditor } from '@/components/python-editor';
@@ -127,6 +128,7 @@ function AppShell({ children }: { children: ReactNode }) {
     { href: '/', label: 'Studio', icon: Code2 },
     { href: '/notes', label: 'Notes', icon: BookOpen },
     { href: '/snippets', label: 'Snippets', icon: Braces },
+    { href: '/dictionary', label: 'Dictionary', icon: BookA },
   ];
   return <div data-theme={theme} className="pyde-shell grain flex min-h-[100dvh]">
     <button className={`fixed inset-0 z-30 bg-black/40 md:hidden ${mobileOpen ? 'block' : 'hidden'}`} onClick={() => setMobileOpen(false)} aria-label="Close navigation" />
@@ -615,7 +617,7 @@ function ApplicationRoutes() {
   return <Switch>
     <Route path="/sign-in/*?" component={SignInPage} />
     <Route path="/sign-up/*?" component={SignUpPage} />
-    <Route component={() => <ErrorBoundary resetKey={location.pathname}><AppShell><Switch><Route path="/" component={Workspace} /><Route path="/notes" component={NotesPage} /><Route path="/snippets" component={SnippetsPage} /><Route component={NotFound} /></Switch></AppShell></ErrorBoundary>} />
+    <Route component={() => <ErrorBoundary resetKey={location.pathname}><AppShell><Switch><Route path="/" component={Workspace} /><Route path="/notes" component={NotesPage} /><Route path="/snippets" component={SnippetsPage} /><Route path="/dictionary" component={DictionaryPage} /><Route component={NotFound} /></Switch></AppShell></ErrorBoundary>} />
   </Switch>;
 }
 
