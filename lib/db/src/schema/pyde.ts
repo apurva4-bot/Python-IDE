@@ -1,5 +1,5 @@
 import { createInsertSchema } from "drizzle-zod";
-import { boolean, integer, primaryKey, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import { boolean, index, integer, primaryKey, text, timestamp, uuid } from "drizzle-orm/pg-core";
 import { z } from "zod/v4";
 import { customType, pgTable } from "drizzle-orm/pg-core";
 
@@ -82,6 +82,21 @@ export const assistantUsageTable = pgTable("pyde_assistant_usage", {
   who: text("who").notNull(),
   count: integer("count").notNull(),
 }, (table) => [primaryKey({ columns: [table.day, table.who] })]);
+
+// One submit on the Practice page. ownerId is a user id or a guest browser's "guest:" owner.
+export const practiceAttemptsTable = pgTable("pyde_practice_attempts", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  ownerId: text("owner_id").notNull(),
+  problemId: text("problem_id").notNull(),
+  topic: text("topic").notNull(),
+  difficulty: text("difficulty").notNull(),
+  passed: integer("passed").notNull(),
+  total: integer("total").notNull(),
+  timeSpentMs: integer("time_spent_ms").notNull(), // from opening the problem to this submit
+  mockId: text("mock_id"), // set when the submit was part of a timed mock test
+  code: text("code").notNull().default(""),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (table) => [index("pyde_practice_attempts_owner").on(table.ownerId, table.createdAt)]);
 
 export const insertProjectSchema = createInsertSchema(projectsTable).omit({ id: true, createdAt: true });
 export const insertFileSchema = createInsertSchema(filesTable).omit({ id: true, createdAt: true, updatedAt: true });

@@ -1,6 +1,6 @@
 import { createHash, randomBytes, scrypt, timingSafeEqual } from "node:crypto";
 import type { Request, RequestHandler } from "express";
-import { and, eq, gt, isNull, or, type SQL } from "drizzle-orm";
+import { and, eq, gt, sql, type SQL } from "drizzle-orm";
 import type { PgColumn } from "drizzle-orm/pg-core";
 import { getAuth } from "@clerk/express";
 import { db, sessionsTable, usersTable } from "@workspace/db";
@@ -64,10 +64,26 @@ export function currentUserId(req: Request): string | null {
   return clerkConfigured ? getAuth(req).userId ?? null : requestUsers.get(req) ?? null;
 }
 
-/** Guests see shared rows (no owner); a logged-in user also sees their own. */
-export function visibleTo(req: Request, ownerColumn: PgColumn): SQL | undefined {
-  const userId = currentUserId(req);
-  return userId ? or(isNull(ownerColumn), eq(ownerColumn, userId)) : isNull(ownerColumn);
+/**
+ * Who owns what this request saves: the logged-in user, or for a guest the random key their
+ * browser keeps (sent as X-Pyde-Guest). The key is hashed, so a row's owner never reveals it.
+ */
+export function currentOwner(req: Request): string | null {
+  return currentUserId(req) ?? guestOwner(req);
+}
+
+/** The guest space of this browser, even when someone is logged in on it. */
+export function guestOwner(req: Request): string | null {
+  const key = req.headers["x-pyde-guest"];
+  return typeof key === "string" && /^[a-f0-9]{32,64}$/.test(key)
+    ? `guest:${createHash("sha256").update(key).digest("hex").slice(0, 40)}`
+    : null;
+}
+
+/** Everyone sees only their own rows: a guest's work stays in their browser's guest space. */
+export function visibleTo(req: Request, ownerColumn: PgColumn): SQL {
+  const owner = currentOwner(req);
+  return owner ? eq(ownerColumn, owner) : sql`false`;
 }
 
 export async function findUser(id: string) {

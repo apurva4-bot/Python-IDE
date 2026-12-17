@@ -6,7 +6,7 @@ import { CatAvatar, CatPicker } from '@/components/cat-avatar';
 import { useAccount } from '@/lib/account';
 import { clerkEnabled } from '@/lib/auth';
 
-const loginButton = 'button-primary flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-bold';
+const loginButton = 'shrink-0 whitespace-nowrap button-primary flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-bold';
 
 const field = 'mt-1 w-full rounded-lg border border-[hsl(var(--border))] bg-[hsl(var(--input))] px-3 py-2.5 text-sm outline-none focus:border-[hsl(var(--primary))]';
 // The same rule as the server: the whole address, ending in @gmail.com.

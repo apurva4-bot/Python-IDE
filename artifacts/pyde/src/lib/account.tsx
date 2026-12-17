@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { setAuthTokenGetter } from '@workspace/api-client-react';
+import { setAuthTokenGetter, setExtraHeadersGetter } from '@workspace/api-client-react';
 import { clerkEnabled } from '@/lib/auth';
 import { apiOrigin } from '@/lib/api-origin';
 
@@ -26,6 +26,21 @@ function readSession(): Session | null {
 let session = clerkEnabled ? null : readSession();
 if (!clerkEnabled) setAuthTokenGetter(() => session?.token ?? null);
 
+// A logged-out browser keeps its own random key, so what it saves is private to it.
+const GUEST_KEY = 'pyde:guest';
+let guestKey = '';
+function readGuestKey(): string {
+  if (guestKey) return guestKey;
+  try { guestKey = localStorage.getItem(GUEST_KEY) ?? ''; } catch { /* storage unavailable */ }
+  if (!/^[a-f0-9]{32}$/.test(guestKey)) {
+    guestKey = Array.from(crypto.getRandomValues(new Uint8Array(16)), byte => byte.toString(16).padStart(2, '0')).join('');
+    try { localStorage.setItem(GUEST_KEY, guestKey); } catch { /* this page only */ }
+  }
+  return guestKey;
+}
+const guestHeaders = (): Record<string, string> => session || clerkEnabled ? {} : { 'X-Pyde-Guest': readGuestKey() };
+setExtraHeadersGetter(guestHeaders);
+
 function storeSession(next: Session | null) {
   session = next;
   try {
@@ -35,7 +50,7 @@ function storeSession(next: Session | null) {
 }
 
 export function authHeaders(): Record<string, string> {
-  return session ? { Authorization: `Bearer ${session.token}` } : {};
+  return session ? { Authorization: `Bearer ${session.token}` } : guestHeaders();
 }
 
 class RequestError extends Error {
@@ -80,7 +95,10 @@ export function AccountProvider({ children }: { children: ReactNode }) {
   }, [switchTo]);
 
   const submit: AccountContextValue['submit'] = async (mode, username, password, avatar) => {
-    switchTo(await request<Session>(mode, 'POST', { username, password, avatar }, {}));
+    const next = await request<Session>(mode, 'POST', { username, password, avatar }, {});
+    // Bring along anything this browser saved while logged out.
+    await fetch(`${apiOrigin}/api/guest/merge`, { method: 'POST', headers: { Authorization: `Bearer ${next.token}`, 'X-Pyde-Guest': readGuestKey() } }).catch(() => undefined);
+    switchTo(next);
     setDialogOpen(false);
   };
   const updateAccount = async (changes: Record<string, string>) => {

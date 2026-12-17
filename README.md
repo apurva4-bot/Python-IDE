@@ -28,6 +28,8 @@ I wanted one place to practise Python and machine learning without jumping betwe
 
 **Everything else**
 
+- A Practice page with 45 placement-style problems (math, strings, arrays, searching and sorting, recursion, matrices, dynamic programming, graphs). You write a function, try it on the examples, then submit it against hidden tests with edge cases and big inputs. Each problem has a time limit, so a slow answer fails just like in a real coding round. There's also a timed mock test: 3 questions in 45 minutes, no hints
+- A Progress page that charts what you've solved: problems per day, each topic, typical time to solve by level, mock test scores, your streak, and what to practise next
 - A Dictionary page: 177 words from Python, DSA, machine learning and pyDE itself, each in one plain sentence with a tiny example. Search it or filter by topic
 - 79 ready-made snippets for placement practice: number programs, strings, arrays, sorting, recursion and patterns, linked lists, trees and graphs, dynamic programming and Python concepts, plus tips for online coding tests. Each one runs as it is, with a note on when to use it and how fast it is
 - An Assistant that can see your open file and last output, so you can ask why something broke. It runs on free AI services
@@ -132,7 +134,9 @@ Both deploy from the `pyde` branch and update automatically when it changes.
 
 ## Things to know
 
-- You can use pyDE without logging in, but then your projects and notes are shared with everyone else who isn't logged in. Log in to keep them private.
+- You can use pyDE without logging in. What you save then belongs to that browser only, and when you log in it moves into your account.
+- The hidden tests on the Practice page are hidden from view, not secret: they ship with the page, and your answer is checked in your own browser. It's a practice tool, not an exam.
+- The server's Python packages can't be changed from the website, so one visitor can't break things for everyone. To use another package, run your code in the browser, which installs it for you. On your own computer, set `ALLOW_PACKAGE_CHANGES=1` for the API to turn installing back on.
 - There's no password reset yet, so don't forget yours.
 - The first run of a library downloads it, which can take up to a minute. After that it's quick.
 - TensorFlow and PyTorch don't run in the browser, and they're too big for the free server.

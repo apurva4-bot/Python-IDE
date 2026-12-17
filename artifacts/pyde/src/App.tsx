@@ -1,4 +1,5 @@
-import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
+import { LegacyClaim } from '@/components/legacy-claim';
 import { QueryClient, QueryClientProvider, useQueryClient } from '@tanstack/react-query';
 import { ClerkProvider, SignIn, SignUp, useClerk } from '@clerk/react';
 import { clerkEnabled, clerkPubKey } from '@/lib/auth';
@@ -8,7 +9,7 @@ import { AccountDialog, AccountMenu } from '@/components/account-menu';
 import { shadcn } from '@clerk/themes';
 import { Link, Route, Router as WouterRouter, Switch, useLocation } from 'wouter';
 import {
-  AlertCircle, Archive, BookA, BookOpen, Braces, Check, ChevronDown, ChevronRight, CircleDot, Cloud,
+  AlertCircle, Archive, BookA, BookOpen, Braces, ChartNoAxesColumn, Check, Target, ChevronDown, ChevronRight, CircleDot, Cloud,
   Code2, Command, Copy, FileCode2, FilePlus2, Folder, FolderOpen, Hash, Laptop2, List,
   LoaderCircle, Menu, Package, PanelLeftClose, PanelLeftOpen, Play, Plus, RefreshCw, Save, Search, Settings2, Sparkles,
   SquareTerminal, Trash2, WandSparkles, X, Zap, MessageSquareText, Pencil, Sun, Moon, RotateCcw, Square, Upload, Volume2, VolumeX,
@@ -16,8 +17,8 @@ import {
 import {
   getListFilesQueryKey, getListPackagesQueryKey, getListProjectsQueryKey,
   getListSnippetsQueryKey, useCreateFile, useCreateProject, useCreateSnippet, useDeleteFile,
-  useDeleteProject, useDeleteSnippet, useExecutePython, useStopPythonExecution, useFormatPython, useInstallPackage,
-  useLintPython, useListFiles, useListPackages, useListProjects, useListSnippets, useUninstallPackage,
+  useDeleteProject, useDeleteSnippet, useExecutePython, useStopPythonExecution, useFormatPython,
+  useLintPython, useListFiles, useListPackages, useListProjects, useListSnippets,
   useUpdateFile,
 } from '@workspace/api-client-react';
 import type { CodeFile, LintIssue, PackageInfo, Project, Snippet } from '@workspace/api-client-react';
@@ -25,6 +26,9 @@ import { ErrorBoundary } from '@/components/error-boundary';
 import { ClickGlow } from '@/components/click-glow';
 import { NameBox, Tile, tintOf } from '@/components/tile';
 import { DictionaryPage } from '@/pages/dictionary-page';
+// Loaded only when opened: the problems and the chart library are big.
+const PracticePage = lazy(() => import('@/pages/practice-page').then(page => ({ default: page.PracticePage })));
+const ProgressPage = lazy(() => import('@/pages/progress-page').then(page => ({ default: page.ProgressPage })));
 import { placementCategories, placementSnippets } from '@/lib/placement-snippets';
 import { loadDataFiles, saveDataFiles, type DataFile } from '@/lib/data-files';
 import { PythonEditor } from '@/components/python-editor';
@@ -124,11 +128,14 @@ function AppShell({ children }: { children: ReactNode }) {
   const [theme, toggleTheme] = useShellTheme();
   const { label: themeLabel, icon: ThemeIcon } = THEME_BUTTON[nextTheme(theme)];
   const { user } = useAccount();
+  const isHere = (href: string) => location === href || (href !== '/' && location.startsWith(`${href}/`));
   const nav = [
     { href: '/', label: 'Studio', icon: Code2 },
     { href: '/notes', label: 'Notes', icon: BookOpen },
     { href: '/snippets', label: 'Snippets', icon: Braces },
     { href: '/dictionary', label: 'Dictionary', icon: BookA },
+    { href: '/practice', label: 'Practice', icon: Target },
+    { href: '/progress', label: 'Progress', icon: ChartNoAxesColumn },
   ];
   return <div data-theme={theme} className="pyde-shell grain flex min-h-[100dvh]">
     <button className={`fixed inset-0 z-30 bg-black/40 md:hidden ${mobileOpen ? 'block' : 'hidden'}`} onClick={() => setMobileOpen(false)} aria-label="Close navigation" />
@@ -143,8 +150,8 @@ function AppShell({ children }: { children: ReactNode }) {
       </div>
       <div className={`mb-3 px-3 text-[10px] font-bold uppercase tracking-[.18em] text-[hsl(var(--muted-foreground))] ${navCollapsed ? 'md:hidden' : ''}`}>Workspace</div>
       <nav className="space-y-1">
-        {nav.map(({ href, label, icon: Icon }) => <Link href={href} key={href} aria-label={label} title={navCollapsed ? label : undefined} data-testid={`link-nav-${label.toLowerCase()}`} onClick={() => setMobileOpen(false)} className={`group flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm transition ${location === href ? 'bg-[hsl(var(--secondary))] text-[hsl(var(--foreground))]' : 'text-[hsl(var(--muted-foreground))] hover:bg-[color:var(--pd-overlay,#fff)]/[.04] hover:text-[hsl(var(--foreground))]'}`}>
-          <Icon size={17} className={location === href ? 'text-[hsl(var(--primary))]' : ''} /><span className={navCollapsed ? 'md:hidden' : ''}>{label}</span>{location === href && <span className={`ml-auto h-1.5 w-1.5 rounded-full bg-[hsl(var(--primary))] ${navCollapsed ? 'md:hidden' : ''}`} />}
+        {nav.map(({ href, label, icon: Icon }) => <Link href={href} key={href} aria-label={label} title={navCollapsed ? label : undefined} data-testid={`link-nav-${label.toLowerCase()}`} onClick={() => setMobileOpen(false)} className={`group flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm transition ${isHere(href) ? 'bg-[hsl(var(--secondary))] text-[hsl(var(--foreground))]' : 'text-[hsl(var(--muted-foreground))] hover:bg-[color:var(--pd-overlay,#fff)]/[.04] hover:text-[hsl(var(--foreground))]'}`}>
+          <Icon size={17} className={isHere(href) ? 'text-[hsl(var(--primary))]' : ''} /><span className={navCollapsed ? 'md:hidden' : ''}>{label}</span>{isHere(href) && <span className={`ml-auto h-1.5 w-1.5 rounded-full bg-[hsl(var(--primary))] ${navCollapsed ? 'md:hidden' : ''}`} />}
         </Link>)}
       </nav>
       <div className={`sidebar-note mt-auto shrink-0 rounded-2xl border border-[hsl(var(--border))] bg-[color:var(--pd-overlay,#fff)]/[.025] p-4 ${navCollapsed ? 'md:hidden' : ''}`}>
@@ -155,7 +162,7 @@ function AppShell({ children }: { children: ReactNode }) {
     </aside>
     <div className="flex min-w-0 flex-1 flex-col">
       <header className="flex h-[62px] items-center justify-between border-b border-[hsl(var(--border))] px-4 md:px-7">
-        <div className="flex items-center gap-3"><IconButton label="Open sidebar" className="text-[hsl(var(--muted-foreground))] md:hidden" onClick={() => setMobileOpen(true)}><Menu size={19} /></IconButton><div className="code-text text-xs text-[hsl(var(--muted-foreground))]"><span className="text-[hsl(var(--primary))]">~/pyde</span> <span className="mx-1">/</span> {location === '/' ? 'studio' : location.slice(1)}</div></div>
+        <div className="flex min-w-0 items-center gap-3"><IconButton label="Open sidebar" className="text-[hsl(var(--muted-foreground))] md:hidden" onClick={() => setMobileOpen(true)}><Menu size={19} /></IconButton><div className="code-text min-w-0 truncate text-xs text-[hsl(var(--muted-foreground))]"><span className="text-[hsl(var(--primary))]">~/pyde</span> <span className="mx-1">/</span> {location === '/' ? 'studio' : location.slice(1)}</div></div>
          <div className="flex items-center gap-2"><IconButton label={themeLabel} onClick={toggleTheme} className="button-soft mr-1 text-[hsl(var(--primary))]"><ThemeIcon size={15} /></IconButton><AccountMenu /></div>
       </header>
       <main key={user?.id ?? 'guest'} className="min-w-0 flex-1">{children}</main>
@@ -472,6 +479,7 @@ function Workspace() {
   if (projectsQ.isLoading) return <LoadingState label="Opening your studio…" />;
   if (projectsQ.isError) return <ErrorState label="Could not load your projects." retry={() => projectsQ.refetch()} />;
   return <div className="panel-page flex min-h-[calc(100dvh-62px)] flex-col p-4 md:p-6">
+    <LegacyClaim />
     <div className="mb-5 flex flex-wrap items-end justify-between gap-4 fade-up">
       <div><div className="mb-1 flex items-center gap-2 text-xs text-[hsl(var(--muted-foreground))]"><span className="h-1.5 w-1.5 rounded-full bg-[hsl(var(--accent))]" /> your coding studio</div><h1 className="studio-title text-3xl font-bold md:text-4xl">Make something <span className="text-[hsl(var(--primary))]">useful.</span></h1></div>
       <div className="flex items-center gap-2">
@@ -514,9 +522,6 @@ function FileRail({ project, files, activeId, collapsed, renamingId, onRenaming,
 
 function Inspector({ panel, setPanel, result, issues, stdin, setStdin, lintCode, runStatus, runPlace, setRunPlace, dataFiles, setDataFiles }: { panel: string; setPanel: (p: 'output' | 'problems' | 'terminal' | 'packages') => void; result: RunResult | null; issues: LocatedIssue[]; stdin: string; setStdin: (s: string) => void; lintCode: () => void; runStatus: string; runPlace: RunPlace; setRunPlace: (place: RunPlace) => void; dataFiles: DataFile[]; setDataFiles: (files: DataFile[]) => void }) {
   const packagesQ = useListPackages({ query: { queryKey: getListPackagesQueryKey() } });
-  const install = useInstallPackage();
-  const uninstall = useUninstallPackage();
-  const qc = useQueryClient();
   const [packageName, setPackageName] = useState('');
   const [browserPackages, setBrowserPackagesState] = useState(packagesInTab);
   const setBrowserPackages = (next: string[]) => { packagesInTab = next; setBrowserPackagesState(next); };
@@ -551,7 +556,7 @@ function Inspector({ panel, setPanel, result, issues, stdin, setStdin, lintCode,
       {dataNotice && <p role="alert" className="mt-2 text-[11px] text-[hsl(var(--destructive))]">{dataNotice}</p>}
     </div>}
     {panel === 'packages' && <div><div className="mb-4"><label htmlFor="run-place" className="mb-1.5 block text-xs font-bold">Run code on</label><select id="run-place" data-testid="select-run-place" value={runPlace} onChange={e => setRunPlace(e.target.value as RunPlace)} className="button-soft w-full rounded-lg px-2.5 py-2 text-xs text-[hsl(var(--foreground))] outline-none"><option value="browser" className="bg-[color:var(--pd-bg-3a241b,#3a241b)]">This browser (best for ML)</option><option value="server" className="bg-[color:var(--pd-bg-3a241b,#3a241b)]">The server (small and slow)</option></select></div>
-    {runPlace === 'browser' ? <div><p className="text-[11px] leading-relaxed text-[hsl(var(--muted-foreground))]">Just import what you need. It loads by itself the first time you run.</p><div className="my-3 flex flex-wrap gap-1.5">{['numpy', 'pandas', 'matplotlib', 'seaborn', 'plotly', 'scikit-learn', 'scipy', 'statsmodels', 'xgboost', 'lightgbm', 'opencv', 'nltk', 'pillow'].map(name => <span key={name} className="code-text rounded-md bg-[hsl(var(--accent))]/10 px-2 py-1 text-[10px] text-[hsl(var(--accent))]">{name}</span>)}</div><p className="mb-2 text-[11px] leading-relaxed text-[hsl(var(--muted-foreground))]">Need something else? Type its pip name. TensorFlow and PyTorch can't run in a browser.</p><div className="mb-2 flex gap-2"><input data-testid="input-browser-package" value={packageName} onChange={e => setPackageName(e.target.value)} onKeyDown={e => e.key === 'Enter' && addBrowserPackage()} placeholder="package name" className="min-w-0 flex-1 rounded-lg border border-[hsl(var(--border))] bg-[color:var(--pd-bg-17101e,#17101e)] px-2.5 py-2 text-xs outline-none focus:border-[hsl(var(--primary))]" /><button data-testid="button-add-browser-package" aria-label="Add package" onClick={addBrowserPackage} className="button-soft rounded-lg px-2.5 text-xs"><Plus size={14} /></button></div>{browserPackages.map(name => <div key={name} className="flex items-center justify-between rounded-lg px-2 py-1.5 text-xs"><span className="code-text">{name}</span><IconButton label={`Remove ${name}`} onClick={() => setBrowserPackages(browserPackages.filter(other => other !== name))} className="p-1 text-[hsl(var(--muted-foreground))]"><X size={12} /></IconButton></div>)}</div> : <><div className="mb-3 flex items-center justify-between"><span className="text-xs font-bold">Environment</span><span className="code-text text-[10px] text-[hsl(var(--muted-foreground))]">{packages.length} installed</span></div><div className="mb-3 flex gap-2"><input data-testid="input-package-name" value={packageName} onChange={e => setPackageName(e.target.value)} placeholder="package name" className="min-w-0 flex-1 rounded-lg border border-[hsl(var(--border))] bg-[color:var(--pd-bg-17101e,#17101e)] px-2.5 py-2 text-xs outline-none focus:border-[hsl(var(--primary))]" /><button data-testid="button-install-package" onClick={() => { if (!packageName.trim()) return; install.mutate({ data: { packageName: packageName.trim() } }, { onSuccess: () => { setPackageName(''); qc.invalidateQueries({ queryKey: getListPackagesQueryKey() }); } }); }} className="button-soft rounded-lg px-2.5 text-xs"><Plus size={14} /></button></div>{packagesQ.isLoading ? <LoadingLines /> : <div className="space-y-1">{packages.map((p: PackageInfo) => <div data-testid={`row-package-${p.name}`} key={p.name} className="group flex items-center justify-between rounded-lg px-2 py-2 text-xs hover:bg-[color:var(--pd-overlay,#fff)]/[.035]"><span className="code-text">{p.name}</span><span className="flex items-center gap-2 text-[10px] text-[hsl(var(--muted-foreground))]">{p.version}<button data-testid={`button-uninstall-${p.name}`} onClick={() => uninstall.mutate({ data: { packageName: p.name } }, { onSuccess: () => qc.invalidateQueries({ queryKey: getListPackagesQueryKey() }) })} className="opacity-0 group-hover:opacity-100 hover:text-[hsl(var(--destructive))]"><X size={12} /></button></span></div>)}</div>}{!packagesQ.isLoading && !packages.length && <p className="py-8 text-center text-xs text-[hsl(var(--muted-foreground))]">No packages installed yet.</p>}</>}</div>}
+    {runPlace === 'browser' ? <div><p className="text-[11px] leading-relaxed text-[hsl(var(--muted-foreground))]">Just import what you need. It loads by itself the first time you run.</p><div className="my-3 flex flex-wrap gap-1.5">{['numpy', 'pandas', 'matplotlib', 'seaborn', 'plotly', 'scikit-learn', 'scipy', 'statsmodels', 'xgboost', 'lightgbm', 'opencv', 'nltk', 'pillow'].map(name => <span key={name} className="code-text rounded-md bg-[hsl(var(--accent))]/10 px-2 py-1 text-[10px] text-[hsl(var(--accent))]">{name}</span>)}</div><p className="mb-2 text-[11px] leading-relaxed text-[hsl(var(--muted-foreground))]">Need something else? Type its pip name. TensorFlow and PyTorch can't run in a browser.</p><div className="mb-2 flex gap-2"><input data-testid="input-browser-package" value={packageName} onChange={e => setPackageName(e.target.value)} onKeyDown={e => e.key === 'Enter' && addBrowserPackage()} placeholder="package name" className="min-w-0 flex-1 rounded-lg border border-[hsl(var(--border))] bg-[color:var(--pd-bg-17101e,#17101e)] px-2.5 py-2 text-xs outline-none focus:border-[hsl(var(--primary))]" /><button data-testid="button-add-browser-package" aria-label="Add package" onClick={addBrowserPackage} className="button-soft rounded-lg px-2.5 text-xs"><Plus size={14} /></button></div>{browserPackages.map(name => <div key={name} className="flex items-center justify-between rounded-lg px-2 py-1.5 text-xs"><span className="code-text">{name}</span><IconButton label={`Remove ${name}`} onClick={() => setBrowserPackages(browserPackages.filter(other => other !== name))} className="p-1 text-[hsl(var(--muted-foreground))]"><X size={12} /></IconButton></div>)}</div> : <><div className="mb-3 flex items-center justify-between"><span className="text-xs font-bold">Environment</span><span className="code-text text-[10px] text-[hsl(var(--muted-foreground))]">{packages.length} installed</span></div><p data-testid="text-packages-locked" className="mb-3 text-[11px] leading-relaxed text-[hsl(var(--muted-foreground))]">These are fixed on the shared server, so nobody can change them for everyone. To add a package, run code in this browser instead.</p>{packagesQ.isLoading ? <LoadingLines /> : <div className="space-y-1">{packages.map((p: PackageInfo) => <div data-testid={`row-package-${p.name}`} key={p.name} className="group flex items-center justify-between rounded-lg px-2 py-2 text-xs hover:bg-[color:var(--pd-overlay,#fff)]/[.035]"><span className="code-text">{p.name}</span><span className="flex items-center gap-2 text-[10px] text-[hsl(var(--muted-foreground))]">{p.version}</span></div>)}</div>}{!packagesQ.isLoading && !packages.length && <p className="py-8 text-center text-xs text-[hsl(var(--muted-foreground))]">No packages installed yet.</p>}</>}</div>}
   </div></div>;
 }
 
@@ -617,7 +622,7 @@ function ApplicationRoutes() {
   return <Switch>
     <Route path="/sign-in/*?" component={SignInPage} />
     <Route path="/sign-up/*?" component={SignUpPage} />
-    <Route component={() => <ErrorBoundary resetKey={location.pathname}><AppShell><Switch><Route path="/" component={Workspace} /><Route path="/notes" component={NotesPage} /><Route path="/snippets" component={SnippetsPage} /><Route path="/dictionary" component={DictionaryPage} /><Route component={NotFound} /></Switch></AppShell></ErrorBoundary>} />
+    <Route component={() => <ErrorBoundary resetKey={location.pathname}><AppShell><Switch><Route path="/" component={Workspace} /><Route path="/notes" component={NotesPage} /><Route path="/snippets" component={SnippetsPage} /><Route path="/dictionary" component={DictionaryPage} /><Route path="/practice/:id?">{() => <Suspense fallback={<LoadingState label="Opening practice…" />}><PracticePage /></Suspense>}</Route><Route path="/progress">{() => <Suspense fallback={<LoadingState label="Opening your progress…" />}><ProgressPage /></Suspense>}</Route><Route component={NotFound} /></Switch></AppShell></ErrorBoundary>} />
   </Switch>;
 }
 

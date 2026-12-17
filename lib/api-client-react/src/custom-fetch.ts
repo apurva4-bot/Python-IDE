@@ -44,6 +44,13 @@ export function setAuthTokenGetter(getter: AuthTokenGetter | null): void {
   _authTokenGetter = getter;
 }
 
+let _extraHeadersGetter: (() => Record<string, string>) | null = null;
+
+/** Register a getter for headers added to every request (e.g. a guest's own key). */
+export function setExtraHeadersGetter(getter: (() => Record<string, string>) | null): void {
+  _extraHeadersGetter = getter;
+}
+
 function isRequest(input: RequestInfo | URL): input is Request {
   return typeof Request !== "undefined" && input instanceof Request;
 }
@@ -356,6 +363,10 @@ export async function customFetch<T = unknown>(
     if (token) {
       headers.set("authorization", `Bearer ${token}`);
     }
+  }
+
+  for (const [name, value] of Object.entries(_extraHeadersGetter?.() ?? {})) {
+    if (!headers.has(name)) headers.set(name, value);
   }
 
   const requestInfo = { method, url: resolveUrl(input) };

@@ -1,6 +1,6 @@
-import express, { Router, type IRouter } from "express";
-import { and, asc, desc, eq, isNull } from "drizzle-orm";
-import { db, filesTable, noteAttachmentsTable, noteFilesTable, notesTable, projectsTable, snippetsTable } from "@workspace/db";
+import express, { Router, type IRouter, type Request } from "express";
+import { and, asc, desc, eq, isNull, or } from "drizzle-orm";
+import { db, filesTable, noteAttachmentsTable, noteFilesTable, notesTable, practiceAttemptsTable, projectsTable, snippetsTable } from "@workspace/db";
 import {
   CreateNoteAttachmentBody,
   CreateNoteAttachmentParams,
@@ -43,7 +43,7 @@ import {
   hasDatabaseSpaceFor, isAllowedAttachmentType, MAX_ATTACHMENT_BYTES, normalizeMimeType, usesDatabaseStorage,
 } from "../lib/note-storage";
 
-import { clerkConfigured as signInRequired, currentUserId, visibleTo } from "../lib/accounts";
+import { clerkConfigured as signInRequired, currentOwner, currentUserId, guestOwner, visibleTo } from "../lib/accounts";
 import { giveToSandbox, readSandboxFile } from "../lib/sandbox";
 import { writeFile, mkdtemp, rm, mkdir, readdir, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -140,6 +140,53 @@ async function encodeNewImages(before: Map<string, ImageSnapshot>, after: Map<st
   return images;
 }
 
+// Everything saved needs an owner: a logged-in user, or a guest browser's own key.
+router.use(["/projects", "/files", "/notes", "/snippets"], (req, res, next) => {
+  if (req.method === "GET" || currentOwner(req)) { next(); return; }
+  res.status(401).json({ error: "Please refresh the page, then try again." });
+});
+
+// Work saved before guest work became private had no owner. Whoever opens the site first
+// (normally the person who made it) can move it into their own space, once.
+router.get("/legacy", async (req, res): Promise<void> => {
+  if (!currentOwner(req)) { res.json({ projects: [], notes: 0, files: 0 }); return; }
+  const projects = await db.select({ id: projectsTable.id, name: projectsTable.name }).from(projectsTable).where(isNull(projectsTable.ownerId));
+  const notes = await db.select({ id: notesTable.id }).from(notesTable).where(isNull(notesTable.ownerId));
+  const files = await db.select({ id: filesTable.id }).from(filesTable).where(and(isNull(filesTable.ownerId), isNull(filesTable.projectId)));
+  res.json({ projects, notes: notes.length, files: files.length });
+});
+
+router.post("/legacy/claim", async (req, res): Promise<void> => {
+  const owner = currentOwner(req);
+  if (!owner) { res.status(401).json({ error: "Please refresh the page, then try again." }); return; }
+  const moved = await db.transaction(async (tx) => {
+    const projects = await tx.update(projectsTable).set({ ownerId: owner }).where(isNull(projectsTable.ownerId)).returning({ id: projectsTable.id });
+    const files = await tx.update(filesTable).set({ ownerId: owner }).where(isNull(filesTable.ownerId)).returning({ id: filesTable.id });
+    const notes = await tx.update(notesTable).set({ ownerId: owner }).where(isNull(notesTable.ownerId)).returning({ id: notesTable.id });
+    await tx.update(snippetsTable).set({ ownerId: owner }).where(and(isNull(snippetsTable.ownerId), eq(snippetsTable.isCustom, true)));
+    return { projects: projects.length, files: files.length, notes: notes.length };
+  });
+  res.json(moved);
+});
+
+// Right after logging in, what this browser saved as a guest moves into the account.
+router.post("/guest/merge", async (req, res): Promise<void> => {
+  const userId = currentUserId(req);
+  const guest = guestOwner(req);
+  if (!userId || !guest) { res.json({ moved: 0 }); return; }
+  const moved = await db.transaction(async (tx) => {
+    const counts = await Promise.all([
+      tx.update(projectsTable).set({ ownerId: userId }).where(eq(projectsTable.ownerId, guest)).returning({ id: projectsTable.id }),
+      tx.update(filesTable).set({ ownerId: userId }).where(eq(filesTable.ownerId, guest)).returning({ id: filesTable.id }),
+      tx.update(notesTable).set({ ownerId: userId }).where(eq(notesTable.ownerId, guest)).returning({ id: notesTable.id }),
+      tx.update(snippetsTable).set({ ownerId: userId }).where(eq(snippetsTable.ownerId, guest)).returning({ id: snippetsTable.id }),
+      tx.update(practiceAttemptsTable).set({ ownerId: userId }).where(eq(practiceAttemptsTable.ownerId, guest)).returning({ id: practiceAttemptsTable.id }),
+    ]);
+    return counts.reduce((sum, rows) => sum + rows.length, 0);
+  });
+  res.json({ moved });
+});
+
 router.get("/projects", async (req, res): Promise<void> => {
   const projects = await db.select().from(projectsTable).where(visibleTo(req, projectsTable.ownerId)).orderBy(desc(projectsTable.createdAt));
   res.json(projects);
@@ -151,7 +198,7 @@ router.post("/projects", async (req, res): Promise<void> => {
     res.status(400).json({ error: parsed.error.message });
     return;
   }
-  const [project] = await db.insert(projectsTable).values({ ...parsed.data, ownerId: currentUserId(req) }).returning();
+  const [project] = await db.insert(projectsTable).values({ ...parsed.data, ownerId: currentOwner(req) }).returning();
   res.status(201).json(project);
 });
 
@@ -191,7 +238,7 @@ router.post("/files", async (req, res): Promise<void> => {
     return;
   }
   // A file belongs to whoever owns its project.
-  let ownerId = currentUserId(req);
+  let ownerId = currentOwner(req);
   if (parsed.data.projectId) {
     const [project] = await db.select().from(projectsTable)
       .where(and(eq(projectsTable.id, parsed.data.projectId), visibleTo(req, projectsTable.ownerId)));
@@ -343,6 +390,15 @@ router.post("/lint", async (req, res): Promise<void> => {
   }
 });
 
+// Installing or removing packages changes the one Python every visitor shares, so it is off
+// unless the person running the server turns it on (ALLOW_PACKAGE_CHANGES=1, e.g. on your own PC).
+const packageChangesAllowed = process.env.ALLOW_PACKAGE_CHANGES === "1";
+const PACKAGES_LOCKED = "Server packages are fixed on this site. Run code in your browser to add any package.";
+router.use(["/packages/install", "/packages/uninstall", "/packages/upgrade", "/packages/requirements"], (_req, res, next) => {
+  if (packageChangesAllowed) { next(); return; }
+  res.status(403).json({ success: false, error: PACKAGES_LOCKED, message: PACKAGES_LOCKED });
+});
+
 router.get("/packages", async (_req, res): Promise<void> => {
   try {
     const { result } = await runPython(["-c", "import importlib.metadata, json\npackages = {}\nfor distribution in importlib.metadata.distributions():\n    name = distribution.metadata.get('Name') or distribution.name\n    packages[name.lower()] = {'name': name, 'version': distribution.version}\nprint(json.dumps(sorted(packages.values(), key=lambda item: item['name'].lower())))"], "", 20_000);
@@ -460,6 +516,10 @@ router.post("/terminal", async (req, res): Promise<void> => {
     return;
   }
   const parsedCommand = parseTerminalCommand(parsed.data.command);
+  if (parsedCommand?.executable.startsWith("pip") && ["install", "uninstall"].includes(parsedCommand.args[0] ?? "") && !packageChangesAllowed) {
+    res.status(403).json({ error: PACKAGES_LOCKED });
+    return;
+  }
   if (!parsedCommand) {
     res.status(400).json({ error: "Only safe Python and pip commands are available in the integrated terminal." });
     return;
@@ -550,7 +610,7 @@ router.post("/notes/items", async (req, res): Promise<void> => {
     res.status(400).json({ error: parsed.error.message });
     return;
   }
-  const [note] = await db.insert(notesTable).values({ ...parsed.data, ownerId: currentUserId(req) }).returning();
+  const [note] = await db.insert(notesTable).values({ ...parsed.data, ownerId: currentOwner(req) }).returning();
   res.status(201).json(CreateNoteItemResponse.parse(note));
 });
 
@@ -853,9 +913,12 @@ router.put("/notes", async (req, res): Promise<void> => {
   const [existing] = await db.select().from(notesTable).where(visibleTo(req, notesTable.ownerId)).limit(1);
   const [note] = existing
     ? await db.update(notesTable).set({ content: parsed.data.content, updatedAt: new Date() }).where(eq(notesTable.id, existing.id)).returning()
-    : await db.insert(notesTable).values({ ...parsed.data, ownerId: currentUserId(req) }).returning();
+    : await db.insert(notesTable).values({ ...parsed.data, ownerId: currentOwner(req) }).returning();
   res.json(note);
 });
+
+// Built-in snippets (no owner, not custom) are shared; custom ones belong to whoever saved them.
+const snippetsVisible = (req: Request) => or(and(isNull(snippetsTable.ownerId), eq(snippetsTable.isCustom, false)), visibleTo(req, snippetsTable.ownerId));
 
 router.get("/snippets", async (req, res): Promise<void> => {
   const parsed = ListSnippetsQueryParams.safeParse(req.query);
@@ -864,8 +927,8 @@ router.get("/snippets", async (req, res): Promise<void> => {
     return;
   }
   const snippets = parsed.data.category
-    ? await db.select().from(snippetsTable).where(and(eq(snippetsTable.category, parsed.data.category), visibleTo(req, snippetsTable.ownerId))).orderBy(asc(snippetsTable.title))
-    : await db.select().from(snippetsTable).where(visibleTo(req, snippetsTable.ownerId)).orderBy(asc(snippetsTable.category), asc(snippetsTable.title));
+    ? await db.select().from(snippetsTable).where(and(eq(snippetsTable.category, parsed.data.category), snippetsVisible(req))).orderBy(asc(snippetsTable.title))
+    : await db.select().from(snippetsTable).where(snippetsVisible(req)).orderBy(asc(snippetsTable.category), asc(snippetsTable.title));
   res.json(snippets);
 });
 
@@ -875,7 +938,7 @@ router.post("/snippets", async (req, res): Promise<void> => {
     res.status(400).json({ error: parsed.error.message });
     return;
   }
-  const [snippet] = await db.insert(snippetsTable).values({ ...parsed.data, isCustom: true, ownerId: currentUserId(req) }).returning();
+  const [snippet] = await db.insert(snippetsTable).values({ ...parsed.data, isCustom: true, ownerId: currentOwner(req) }).returning();
   res.status(201).json(snippet);
 });
 
