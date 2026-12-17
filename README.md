@@ -28,6 +28,7 @@ I wanted one place to practise Python and machine learning without jumping betwe
 
 **Everything else**
 
+- 79 ready-made snippets for placement practice: number programs, strings, arrays, sorting, recursion and patterns, linked lists, trees and graphs, dynamic programming and Python concepts, plus tips for online coding tests. Each one runs as it is, with a note on when to use it and how fast it is
 - An Assistant that can see your open file and last output, so you can ask why something broke. It runs on free AI services
 - Notes with headings, numbered lists, checklists, colours, emojis, pictures, code blocks and attached files. Common typos are fixed as you type, and you can turn that off
 - A snippets page for code you keep reusing
