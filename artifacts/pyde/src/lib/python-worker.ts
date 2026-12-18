@@ -5,6 +5,8 @@ import backendSource from './pyde_backend.py?raw';
 // The "pyc" build has its libraries compiled already, so importing pandas or scikit-learn is about four times faster than with "full".
 const PYODIDE = 'https://cdn.jsdelivr.net/pyodide/v314.0.8/pyc/';
 const MAX_TEXT = 200_000;
+// Also a line limit: a loop printing short lines forever would otherwise give the page so many lines to draw that it freezes.
+const MAX_LINES = 5_000;
 const scope = self as unknown as { postMessage: (message: unknown, transfer?: Transferable[]) => void; onmessage: ((event: MessageEvent) => void) | null };
 
 /** `stdin: null` carries on from the line the previous cell stopped at. Cells with the same `session` share variables. */
@@ -28,12 +30,21 @@ const unsupported: Record<string, string> = {
 };
 
 let sent = 0;
+let lines = 0;
+let cut = false;
 let preparing = false; // the package installer's own chatter is not the user's output
+const cutHere = () => { cut = true; scope.postMessage({ type: 'text', stream: 'stderr', text: `\n… output cut here: more than ${MAX_LINES.toLocaleString('en')} lines or ${MAX_TEXT.toLocaleString('en')} characters.\n` }); };
 const write = (stream: 'stdout' | 'stderr', text: string) => {
-  if (!text || sent > MAX_TEXT) return;
-  sent += text.length;
-  scope.postMessage({ type: 'text', stream, text });
-  if (sent > MAX_TEXT) scope.postMessage({ type: 'text', stream: 'stderr', text: '\n… output cut here because there was too much of it.\n' });
+  if (!text || cut) return;
+  if (sent >= MAX_TEXT || lines >= MAX_LINES) return cutHere();
+  // Keep only what fits: up to the character limit, and up to the line limit counting the line breaks.
+  let end = Math.min(text.length, MAX_TEXT - sent);
+  for (let at = text.indexOf('\n'); at !== -1 && at < end; at = text.indexOf('\n', at + 1)) {
+    if (++lines === MAX_LINES) { end = at + 1; break; }
+  }
+  sent += end;
+  scope.postMessage({ type: 'text', stream, text: text.slice(0, end) });
+  if (end < text.length) cutHere();
 };
 const status = (text: string) => scope.postMessage({ type: 'status', text });
 const writer = (stream: 'stdout' | 'stderr') => {
@@ -51,6 +62,7 @@ async function boot() {
     image: (name: string, data: any) => scope.postMessage({ type: 'image', name, data: toBytes(data) }),
     file: (name: string, data: any) => scope.postMessage({ type: 'file', name, data: toBytes(data) }),
     html: (html: string) => scope.postMessage({ type: 'html', html }),
+    note: (kind: string, text: string) => scope.postMessage({ type: 'note', kind, text }),
     has_answer: () => answers.length > 0,
     can_ask: () => interactive,
     ask: () => new Promise<string | undefined>(resolve => {
@@ -189,6 +201,8 @@ async function warm(cells: string[]) {
 
 async function runCell(request: RunRequest) {
   sent = 0;
+  lines = 0;
+  cut = false;
   const magics = readMagics(request.code);
   const data = { ...request, code: magics.code, packages: [...request.packages, ...magics.names] };
   try {

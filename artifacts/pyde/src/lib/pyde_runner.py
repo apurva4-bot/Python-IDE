@@ -1,6 +1,6 @@
 """Runs the editor's code inside the browser and passes pictures and tables to the page."""
 import ast, builtins, importlib.util, io, linecache, os, sys, traceback, warnings
-import _pyde  # provided by the worker: image(name, bytes), html(text), file(name, bytes)
+import _pyde  # provided by the worker: image(name, bytes), html(text), file(name, bytes), note(kind, text)
 
 MAX_PICTURES = 20
 MAX_FILE_BYTES = 25 * 1024 * 1024
@@ -154,10 +154,97 @@ def open_session(session):
     return scope
 
 
+# Builtins that read what they are given but never change it, so passing a loop's variable to them does not move the loop on.
+READ_ONLY_CALLS = {
+    "print", "len", "str", "int", "float", "abs", "repr", "format", "range", "min", "max", "sum", "sorted", "round", "type",
+    "isinstance", "bool", "list", "tuple", "set", "dict", "chr", "ord", "divmod", "pow", "hex", "bin", "oct", "enumerate",
+    "zip", "reversed", "any", "all", "id", "hash",
+}
+EXITS = {"input", "exit", "quit"}
+
+
+def changed_in(body):
+    """Names the statements may change: assigned, deleted, a for target, changed through a method, index or attribute, or given to a function."""
+    names = set()
+    for statement in body:
+        for node in ast.walk(statement):
+            if isinstance(node, ast.Name) and not isinstance(node.ctx, ast.Load):
+                names.add(node.id)
+            elif isinstance(node, (ast.Attribute, ast.Subscript)) and isinstance(node.value, ast.Name):
+                names.add(node.value.id)
+            elif isinstance(node, ast.Call) and not (isinstance(node.func, ast.Name) and node.func.id in READ_ONLY_CALLS):
+                names.update(arg.id for arg in [*node.args, *(keyword.value for keyword in node.keywords)] if isinstance(arg, ast.Name))
+    return names
+
+
+def endless_loops(tree):
+    """`while` loops that can never stop: nothing in the condition changes inside the loop and nothing leaves it.
+    Careful on purpose: a loop is named only when the condition is plain names and the body clearly never touches them."""
+    shared = {name for node in ast.walk(tree) if isinstance(node, (ast.Global, ast.Nonlocal)) for name in node.names}
+    found = []
+    for loop in ast.walk(tree):
+        if not isinstance(loop, ast.While):
+            continue
+        inside = [node for statement in loop.body for node in ast.walk(statement)]
+        if any(isinstance(node, (ast.Break, ast.Return, ast.Raise, ast.Yield, ast.YieldFrom, ast.Await)) for node in inside):
+            continue
+        if any(isinstance(node, ast.Call) and (isinstance(node.func, ast.Name) and node.func.id in EXITS or isinstance(node.func, ast.Attribute) and node.func.attr in {"exit", "_exit"}) for node in inside):
+            continue
+        test = list(ast.walk(loop.test))
+        if any(isinstance(node, (ast.Call, ast.Attribute, ast.Subscript, ast.NamedExpr, ast.Await, ast.Lambda)) for node in test):
+            continue
+        names = sorted({node.id for node in test if isinstance(node, ast.Name)})
+        if not names and not (isinstance(loop.test, ast.Constant) and loop.test.value):
+            continue
+        if set(names) & (shared | changed_in(loop.body)):
+            continue
+        found.append((loop.lineno, names))
+    return found
+
+
+def loop_hint(loops):
+    """The warning a cell shows when it keeps running and one of its loops can never stop."""
+    lines = []
+    for line, names in loops:
+        if not names:
+            lines.append(f"Line {line}: this while loop has no break, so it never stops. Press Stop, then add a break for when it should end.")
+        else:
+            what = " and ".join(names)
+            verb = "never changes" if len(names) == 1 else "never change"
+            lines.append(f"Line {line}: {what} {verb} inside this while loop, so the loop never stops. Press Stop, then change {what} inside the loop.")
+    return "\n".join(lines)
+
+
+def never_called(tree):
+    """Functions the code defines but never calls or passes on, like `def main():` with no `main()` after it."""
+    defs = [node for node in tree.body if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and not node.decorator_list]
+    used = set()
+    for node in tree.body:
+        own = node.name if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) else None
+        for inner in ast.walk(node):
+            if isinstance(inner, ast.Name) and isinstance(inner.ctx, ast.Load) and inner.id != own:
+                used.add(inner.id)
+    return [node for node in defs if node.name not in used]
+
+
+def call_hint(defs):
+    """The tip under a cell whose functions never ran. The page shows it only when the cell printed nothing."""
+    calls = [f"{node.name}({'...' if node.args.args or node.args.posonlyargs or node.args.kwonlyargs else ''})" for node in defs]
+    if len(calls) == 1:
+        return f"{calls[0]} is defined, but nothing calls it, so the code inside it did not run. To run it, call it here or in another cell: {calls[0]}"
+    return f"{', '.join(calls[:-1])} and {calls[-1]} are defined, but nothing calls them, so the code inside them did not run. Call the one you want, here or in another cell."
+
+
 def execute(code, filename, session):
     scope = open_session(session)
     linecache.cache[filename] = (len(code), None, code.splitlines(True), filename)
     tree = ast.parse(code, filename)
+    try:
+        loops, idle = endless_loops(tree), never_called(tree)
+    except Exception:  # the tips are extras: they must never stop the code from running
+        loops, idle = [], []
+    if loops:
+        _pyde.note("endless", loop_hint(loops))  # sent first: the page shows it if the run is still going a moment later
     last = tree.body.pop() if tree.body and isinstance(tree.body[-1], ast.Expr) else None
     exec(compile(tree, filename, "exec"), scope)
     if last:
@@ -165,6 +252,8 @@ def execute(code, filename, session):
         value = eval(compile(ast.Expression(last.value), filename, "eval"), scope)
         if value is not None and not code.rstrip().endswith(";") and not show_rich(value):
             print(repr(value))
+    if idle:
+        _pyde.note("uncalled", call_hint(idle))
 
 
 def can_ask():

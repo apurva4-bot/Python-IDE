@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { ArrowDown, ArrowUp, Eraser, Keyboard, LoaderCircle, Play, Plus, Square, Timer, Trash2, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, Eraser, Keyboard, Lightbulb, LoaderCircle, Play, Plus, Square, Timer, Trash2, TriangleAlert, X } from 'lucide-react';
 import { PythonEditor } from '@/components/python-editor';
 import { VisualOutput } from '@/components/visual-output';
 import { namesIn, type Cell } from '@/lib/cells';
@@ -64,14 +64,37 @@ function CellOutput({ run, name, onClear }: { run: CellRun; name: string; onClea
   const running = state === 'running';
   const asking = running && !!result?.asking;
   const failed = !running && !!result && result.exitCode !== 0;
+  const quiet = !!result && !result.stdout && !result.stderr && !result.images.length && !result.pages.length && !result.files.length;
+  // After a run: the loop warning stays once it was stopped, and a function nobody called is pointed out when the cell printed nothing.
+  const after = running || !result ? undefined : result.exitCode === STOPPED ? result.notes?.endless : result.exitCode === 0 && quiet ? result.notes?.uncalled : undefined;
   return <div data-testid="cell-output" data-failed={failed} aria-live="polite" className="cell-output">
     {result && (result.stdout || result.stderr || asking) && <pre className="code-text scrollbar-thin">{result.stdout}{result.stderr && <span className="text-[hsl(var(--destructive))]">{result.stdout && !result.stdout.endsWith('\n') ? '\n' : ''}{result.stderr}</span>}{asking && <InputLine name={name} />}</pre>}
     {result && <VisualOutput result={result} />}
+    {running && !asking && <StillRunning endless={result?.notes?.endless} outputSize={(result?.stdout.length ?? 0) + (result?.stderr.length ?? 0)} />}
+    {after && <CellTip kind={result?.exitCode === STOPPED ? 'endless' : 'uncalled'} text={after} />}
     <p className="cell-status">{asking ? <><Keyboard size={11} /> {status}<span className="cell-stdin-hint">Enter sends it · Ctrl+D ends the input</span></>
       : running ? <><LoaderCircle size={11} className="animate-spin" /> {status}{run.startedAt && <RunTimer since={run.startedAt} />}</>
       : result && <>{result.exitCode === 0 ? 'Done' : result.exitCode === STOPPED ? 'Stopped' : 'Error'}<span data-testid="cell-time" className="cell-timer" title={run.startedAt && run.endedAt ? `Python ran for ${took(result.durationMs)}; ${took(run.endedAt - run.startedAt)} in all, with loading` : 'How long Python ran'}><Timer size={11} />{took(result.durationMs)}</span>
         <button type="button" data-testid="button-clear-output" aria-label={`Clear output of ${name}`} title="Clear this output" onClick={onClear} className="cell-clear"><X size={11} strokeWidth={2.5} /> Clear</button></>}</p>
   </div>;
+}
+
+/** A tip about the code under its output: a loop that never stops, a function nobody called, or a long quiet run. */
+function CellTip({ kind, text }: { kind: 'endless' | 'uncalled' | 'slow'; text: string }) {
+  const Icon = kind === 'uncalled' ? Lightbulb : TriangleAlert;
+  return <div data-testid="cell-tip" data-kind={kind} role="note" className="cell-tip"><Icon size={13} /><span>{text}</span></div>;
+}
+
+/** While a cell keeps running: the warning about a while loop that can never stop shows after a moment; without one,
+ *  a gentle note shows after 10 s with no new output. The clock starts again after each typed answer. */
+function StillRunning({ endless, outputSize }: { endless?: string; outputSize: number }) {
+  const [since] = useState(Date.now());
+  const [quietSince, setQuietSince] = useState(since);
+  const [now, setNow] = useState(since);
+  useEffect(() => setQuietSince(Date.now()), [outputSize]);
+  useEffect(() => { const tick = window.setInterval(() => setNow(Date.now()), 500); return () => window.clearInterval(tick); }, []);
+  if (endless) return now - since >= 1500 ? <CellTip kind="endless" text={endless} /> : null;
+  return now - quietSince >= 10_000 ? <CellTip kind="slow" text="Still running, with no new output for a while. If your code is stuck in a loop that never ends, press Stop." /> : null;
 }
 
 /** Where the visitor types an answer when the code waits at input(), right after the prompt, like a terminal. */

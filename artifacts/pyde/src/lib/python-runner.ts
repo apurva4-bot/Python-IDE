@@ -7,6 +7,8 @@ export type RunResult = {
   pages: string[]; files: SavedFile[];
   /** True while the code waits at input() for the visitor to type a line. */
   asking?: boolean;
+  /** Tips about the code itself: a while loop that can never stop, or a function nothing calls. */
+  notes?: { endless?: string; uncalled?: string };
 };
 export const STOPPED = 130;
 const FORGOTTEN = 'Your variables were cleared, so run the earlier cells again.';
@@ -66,6 +68,7 @@ export function runInBrowser(request: RunRequest, onUpdate: (result: RunResult, 
       if (!finish || worker !== current) return;
       if (data.type === 'status') status = data.text;
       else if (data.type === 'text') result[data.stream === 'stderr' ? 'stderr' : 'stdout'] += data.text;
+      else if (data.type === 'note') result.notes = { ...result.notes, [data.kind]: data.text };
       else if (data.type === 'image') {
         const mimeType = imageTypes[String(data.name).split('.').at(-1)!.toLowerCase()] ?? 'image/png';
         result.images = [...result.images, { name: data.name, mimeType, dataUrl: link(data.data, mimeType), sizeBytes: data.data.length }];

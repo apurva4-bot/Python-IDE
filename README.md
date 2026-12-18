@@ -18,6 +18,7 @@ I wanted one place to practise Python and machine learning without jumping betwe
 - An editor with syntax colours, line numbers, code folding and search/replace
 - Output appears while the code is still running, and a Stop button ends endless loops
 - `input()` works like a terminal: when your code asks, a box appears right after the prompt in the cell, you type and press Enter, and the same run carries on (Ctrl+D ends the input). Answers can also be written ahead of time in the Input tab, one per line, and those are used first. Typing into a running cell needs a browser that can pause Python (Chrome and Edge can); elsewhere the Input tab is the way
+- Tips under a cell for two common slips: a `while` loop whose variable never changes inside it (it says which line and which variable, so you know to press Stop and fix it), and a function you defined but never called. A run that goes quiet for a while gets a gentle reminder that Stop is there. Output stops at 5,000 lines, so a loop that prints forever can't freeze the page
 - Formatting with **black** and checking with **pyflakes**
 - Files sorted into projects (folders), saved automatically. Each file is a slim coloured row you can rename. Folders can be renamed and deleted with the pencil and bin next to the folder picker
 

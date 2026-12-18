@@ -231,6 +231,9 @@ button, input, textarea, select { font: inherit; } button { cursor: pointer; } b
 .cell-output { margin-top: 6px; padding: 8px 12px; border-left: 3px solid hsl(var(--accent) / .6); border-radius: 4px 10px 10px 4px; background: hsl(var(--secondary) / .45); } .cell-output[data-failed="true"] { border-left-color: hsl(var(--destructive)); }
 .cell-output pre { max-height: 400px; overflow: auto; margin-bottom: 8px; font-size: 13px; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; color: hsl(var(--editor-foreground)); } .cell-output section { margin-bottom: 8px; }
 .cell-status { display: flex; align-items: center; gap: 6px; font-size: 10.5px; color: hsl(var(--muted-foreground)); }
+.cell-tip { display: flex; align-items: flex-start; gap: 7px; margin: 2px 0 8px; padding: 7px 11px; border: 1px solid hsl(var(--primary) / .28); border-radius: 12px; background: hsl(var(--primary) / .09); color: hsl(var(--foreground)); font-size: 12px; line-height: 1.5; white-space: pre-line; }
+.cell-tip > svg { flex: none; margin-top: 2px; color: hsl(var(--primary)); }
+.cell-tip[data-kind="endless"] { border-color: hsl(var(--destructive) / .4); background: hsl(var(--destructive) / .09); } .cell-tip[data-kind="endless"] > svg { color: hsl(var(--destructive)); }
 .cell-stdin { display: inline-block; vertical-align: baseline; width: min(320px, 70%); min-width: 120px; margin: 0 2px; padding: 0 6px; border: 0; border-bottom: 2px solid hsl(var(--primary)); border-radius: 4px 4px 0 0; background: hsl(var(--primary) / .1); color: hsl(var(--editor-foreground)); font: inherit; line-height: inherit; caret-color: hsl(var(--primary)); outline: none; }
 .cell-stdin:focus { background: hsl(var(--primary) / .16); box-shadow: 0 0 0 3px hsl(var(--primary) / .15); }
 .cell-stdin-hint { margin-left: 6px; opacity: .75; }
