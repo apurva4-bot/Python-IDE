@@ -131,7 +131,7 @@ The Assistant stays off until the API server has a Gemini key, which is free fro
 
 The live version is split across two hosts:
 
-- **Render** runs the API and the Postgres database. It uses the `Dockerfile` (Node plus Python, with black, pyflakes and matplotlib installed) and `render.yaml`, so in Render you just make a new Blueprint from this repo. Add `GEMINI_API_KEY` under the service's Environment page if you want the Assistant.
+- **Render** runs the API, and **Neon** holds the Postgres database. It uses the `Dockerfile` (Node plus Python, with black, pyflakes and matplotlib installed) and `render.yaml`, so in Render you just make a new Blueprint from this repo. Add `GEMINI_API_KEY` under the service's Environment page if you want the Assistant. Set `DATABASE_URL` there to the connection string of a free Neon database.
 - **Vercel** hosts the website. The build settings are in `vercel.json`. Set one environment variable there, `VITE_API_URL`, to your Render address (for example `https://pyde-api.onrender.com`).
 
 Both deploy from the `pyde` branch and update automatically when it changes.
@@ -149,7 +149,7 @@ Both deploy from the `pyde` branch and update automatically when it changes.
 - Data files you add for your code are kept in your browser, so they are still there after a refresh, but only on that computer and that browser. Clearing the browser's site data removes them.
 - Questions to the Assistant are sent to Google Gemini or Groq together with the open file and its last output. On Gemini's free tier Google may use them to improve its products, so don't send anything private.
 - The free Render plan puts the API to sleep after about 15 minutes without use. The first thing you do after that can take a minute while it wakes up. The page starts waking it as soon as it opens and shows a "Waking up the server" card with a timer meanwhile. A GitHub Actions job (`.github/workflows/keep-api-awake.yml`) pings it every 5 minutes from about 7:30 am to 12:30 am India time, so it is usually awake then. At night it is left to sleep, because Render's 750 free hours a month are shared by all your free services.
-- The free Render database expires after 30 days unless you upgrade it.
+- The database is a free [Neon](https://neon.com) Postgres: 1 GB, and it doesn't expire. It pauses after 5 quiet minutes, so the first thing after a pause takes about a second longer. pyDE first used Render's free database, which is deleted after 30 days; with `OLD_DATABASE_URL` set, the server copies an old database into an empty new one once when it starts (`lib/db/src/move.ts`).
 - Files attached to notes are stored in the Postgres database: 25 MB per file, 500 MB in total.
 - Code that opens windows (tkinter, turtle, pygame) can't run on a web page.
 - On the server, each run is stopped after 30 seconds. In the browser there's no limit.

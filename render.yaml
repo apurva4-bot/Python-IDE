@@ -1,5 +1,6 @@
-# Render Blueprint: API server + PostgreSQL.
-# In Render: New > Blueprint > pick this repo.
+# Render Blueprint: the API server. Its database is a free Neon Postgres (Render's free one is
+# deleted after 30 days).
+# In Render: New > Blueprint > pick this repo, then set DATABASE_URL under the service's Environment.
 services:
   - type: web
     name: pyde-api
@@ -8,7 +9,12 @@ services:
     dockerfilePath: ./Dockerfile
     healthCheckPath: /api/healthz
     envVars:
+      # The Neon database's connection string. Set it in the Render dashboard, never here.
       - key: DATABASE_URL
+        sync: false
+      # The old Render database. While this is set, the server copies it into an empty DATABASE_URL
+      # once when it starts (lib/db/src/move.ts). Remove it, and pyde-db below, after the move.
+      - key: OLD_DATABASE_URL
         fromDatabase:
           name: pyde-db
           property: connectionString
