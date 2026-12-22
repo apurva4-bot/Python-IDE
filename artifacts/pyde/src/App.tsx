@@ -442,7 +442,7 @@ function Workspace() {
         if (old?.result && old.result.runId !== next?.result?.runId) releaseResult(old.result);
         return next ? { ...others, [cellId]: next } : others;
       });
-      if (index < 0 || !list[index].code.trim()) { show(null); continue; }
+      if (index < 0 || list[index].kind === 'markdown' || !list[index].code.trim()) { show(null); continue; } // text cells have nothing to run
       const count = (runCount.get(from) ?? 0) + 1;
       const runId = crypto.randomUUID();
       const startedAt = Date.now();
@@ -475,7 +475,7 @@ function Workspace() {
     setRunning(false);
     if (ran && exitCode !== STOPPED) playSound(exitCode === 0 ? 'chime' : 'oops');
   };
-  const runAll = () => runCells(cells.filter(cell => cell.code.trim()).map(cell => cell.id), true);
+  const runAll = () => runCells(cells.filter(cell => cell.kind === 'code' && cell.code.trim()).map(cell => cell.id), true);
   const stopCode = () => {
     clearQueue();
     if (serverRunId.current) {
@@ -550,7 +550,7 @@ function Workspace() {
          {!file ? <div className="flex flex-1 items-center justify-center p-6 text-center text-xs text-[hsl(var(--muted-foreground))]">{filesQ.isLoading ? 'Opening your files…' : 'Add a file on the left to start writing.'}</div>
           : plain ? <div className="min-h-0 flex-1"><PythonEditor key={file.id} value={cells[0]?.code ?? ''} onChange={next => editCell(cells[0].id, next)} placeholder={`Text of ${file.name}`} /></div>
             : <CellNotebook key={file.id} cells={cells} runs={runs} activeId={activeCell} focus={cellFocus} onActive={setActiveCell} onFocus={setCellFocus} onChange={editCell} onRun={id => runCells([id])} onStop={stopCode}
-              onAdd={index => insertCells(index, [newCell()])} onMove={moveCell} onDelete={deleteCell} onClear={clearOutput} />}
+              onAdd={(index, kind) => insertCells(index, [newCell('', '', kind)])} onMove={moveCell} onDelete={deleteCell} onClear={clearOutput} />}
       </div>
       <Inspector panel={panel} setPanel={setPanel} result={result} issues={issues} stdin={stdin} setStdin={setStdin} lintCode={lintCode} runStatus={running ? runStatus : ''} runPlace={runPlace} setRunPlace={setRunPlace} dataFiles={dataFiles} setDataFiles={setDataFiles} />
     </div>}

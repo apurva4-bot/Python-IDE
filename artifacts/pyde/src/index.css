@@ -483,3 +483,43 @@ button, input, textarea, select { font: inherit; } button { cursor: pointer; } b
 .server-wake-bar > span { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, var(--title-a), var(--title-b)); transition: width 1s linear; }
 @keyframes server-wake-in { from { opacity: 0; transform: translateY(-6px); } }
 @media (prefers-reduced-motion: reduce) { .server-wake, .server-wake-icon { animation: none; } .server-wake-bar > span { transition: none; } }
+
+/* Text (markdown) cells, like Colab's (src/components/cell-notebook.tsx, src/lib/markdown.ts). Shown as
+   plain text on the page; the box appears on hover and while writing. */
+.pyde-shell .cell[data-kind="markdown"] .cell-box { background: transparent; border-color: transparent; box-shadow: none; }
+.pyde-shell .cell[data-kind="markdown"]:hover .cell-box, .pyde-shell .cell[data-kind="markdown"][data-active="true"] .cell-box { border-color: hsl(var(--primary) / .28); }
+.pyde-shell .cell[data-kind="markdown"][data-editing="true"] .cell-box { background: hsl(var(--editor)); border-color: hsl(var(--primary) / .5); box-shadow: 0 12px 26px -20px var(--cell-shadow); }
+.md-box { container: md-cell / inline-size; }
+.md { padding: 10px 18px; font-size: 14.5px; line-height: 1.65; color: hsl(var(--foreground)); overflow-wrap: anywhere; }
+.md > :first-child { margin-top: 0; } .md > :last-child { margin-bottom: 0; }
+.md :is(h1, h2, h3, h4, h5, h6) { margin: .9em 0 .4em; font-family: var(--app-font-display); font-weight: 700; line-height: 1.25; letter-spacing: -.02em; }
+.md h1 { font-size: 1.8em; } .md h2 { font-size: 1.45em; } .md h3 { font-size: 1.2em; } .md h4 { font-size: 1.05em; } .md :is(h5, h6) { font-size: .95em; color: hsl(var(--muted-foreground)); }
+.md p { margin: .5em 0; }
+.md :is(ul, ol) { margin: .5em 0; padding-left: 1.6em; } .md ul { list-style: disc; } .md ol { list-style: decimal; } .md ul ul { list-style: circle; }
+.md li { margin: .15em 0; } .md li > :is(p, ul, ol) { margin: .15em 0; } .md li::marker { color: hsl(var(--primary)); }
+.md li.md-task { list-style: none; margin-left: -1.35em; } .md-task input { margin-right: .35em; accent-color: hsl(var(--primary)); vertical-align: -1px; }
+.md a { color: hsl(var(--primary)); text-decoration: underline; text-underline-offset: 2px; }
+.md strong { font-weight: 700; } .md em { font-style: italic; } .md del { opacity: .7; }
+.md code { padding: .1em .38em; border-radius: 6px; background: hsl(var(--primary) / .12); font-family: var(--app-font-mono); font-size: .86em; }
+.md pre { margin: .7em 0; padding: 11px 14px; overflow-x: auto; border-radius: 12px; background: hsl(var(--editor)); color: hsl(var(--editor-foreground)); font-size: 13px; line-height: 1.55; }
+.md pre code { padding: 0; background: none; font-size: inherit; }
+.md blockquote { margin: .7em 0; padding: .2em 0 .2em 1em; border-left: 3px solid hsl(var(--primary) / .55); color: hsl(var(--muted-foreground)); }
+.md hr { margin: 1em 0; border: 0; border-top: 1px solid hsl(var(--border)); }
+.md img { max-width: 100%; border-radius: 10px; }
+.md .md-table { margin: .7em 0; overflow-x: auto; } .md table { border-collapse: collapse; font-size: 13px; }
+.md :is(th, td) { padding: 6px 12px; border: 1px solid hsl(var(--border)); } .md th { background: hsl(var(--primary) / .1); font-weight: 700; } .md tbody tr:nth-child(even) { background: hsl(var(--secondary) / .35); }
+.md-empty { color: hsl(var(--muted-foreground)); font-style: italic; }
+.md-view { min-height: 42px; border-radius: inherit; outline: none; cursor: default; } .md-view:focus-visible { box-shadow: inset 0 0 0 2px hsl(var(--primary) / .45); }
+.md-edit { display: grid; }
+.md-toolbar { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 2px; padding: 17px 10px 6px; border-bottom: 1px solid hsl(var(--border)); }
+.md-toolbar button { display: flex; align-items: center; justify-content: center; width: 28px; height: 26px; border-radius: 8px; color: hsl(var(--editor-foreground) / .7); }
+.md-toolbar button:hover { background: hsl(var(--primary) / .16); color: hsl(var(--primary)); }
+.md-toolbar .md-done { width: auto; gap: 4px; margin-left: auto; padding: 0 11px; border: 1px solid hsl(var(--primary) / .45); border-radius: 999px; font-size: 11px; font-weight: 700; color: hsl(var(--primary)); }
+.md-input { display: block; width: 100%; min-height: 70px; padding: 12px 18px; overflow: hidden; resize: none; border: 0; outline: none; background: transparent; color: hsl(var(--editor-foreground)); font-size: 13.5px; line-height: 1.6; }
+.md-input::placeholder { color: hsl(var(--editor-foreground) / .45); }
+.md-preview { border-top: 1px dashed hsl(var(--border)); border-radius: 0 0 19px 19px; background: hsl(var(--card)); }
+@container md-cell (min-width: 620px) {
+  .md-edit { grid-template-columns: 1fr 1fr; }
+  .md-preview { border-top: 0; border-left: 1px dashed hsl(var(--border)); border-radius: 0 0 19px 0; }
+}
+.cell-gap { gap: 6px; }
