@@ -1,6 +1,8 @@
 import { lazy, Suspense, type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { LegacyClaim } from '@/components/legacy-claim';
 import { ScreenTimePill } from '@/components/screen-time-pill';
+import { ServerStatus, ServerWakeNotice } from '@/components/server-wake';
+import { useServerWake } from '@/lib/server-wake';
 import { QueryClient, QueryClientProvider, useQueryClient } from '@tanstack/react-query';
 import { ClerkProvider, SignIn, SignUp, useClerk } from '@clerk/react';
 import { clerkEnabled, clerkPubKey } from '@/lib/auth';
@@ -11,7 +13,7 @@ import { AccountDialog, AccountMenu } from '@/components/account-menu';
 import { shadcn } from '@clerk/themes';
 import { Link, Route, Router as WouterRouter, Switch, useLocation } from 'wouter';
 import {
-  AlertCircle, Archive, BookA, BookOpen, Braces, ChartNoAxesColumn, Check, Target, ChevronDown, ChevronRight, CircleDot,
+  AlertCircle, Archive, BookA, BookOpen, Braces, ChartNoAxesColumn, Check, Target, ChevronDown, ChevronRight,
   Code2, Command, Copy, FileCode2, FilePlus2, Folder, FolderOpen, Hash, Laptop2, List,
   LoaderCircle, Menu, Package, PanelLeftClose, PanelLeftOpen, Play, Plus, RefreshCw, Save, Search, Settings2, Sparkles,
   SquareTerminal, Trash2, WandSparkles, X, Zap, MessageSquareText, Pencil, Sun, Moon, MoonStar, Flower2, RotateCcw, Square, Upload, Volume2, VolumeX,
@@ -163,7 +165,7 @@ function AppShell({ children }: { children: ReactNode }) {
       <div className={`sidebar-note mt-auto shrink-0 rounded-2xl border border-[hsl(var(--border))] bg-[color:var(--pd-overlay,#fff)]/[.025] p-4 ${navCollapsed ? 'md:hidden' : ''}`}>
         <div className="mb-3 flex items-center gap-2 text-xs font-semibold"><Sparkles size={14} className="text-[hsl(var(--primary))]" /> Studio note</div>
         <p className="text-xs leading-relaxed text-[hsl(var(--muted-foreground))]">A small room for big ideas. Your code stays close, your focus stays warm.</p>
-        <div className="mt-4 flex items-center gap-2 text-[10px] text-[hsl(var(--muted-foreground))]"><CircleDot size={11} className="text-[hsl(var(--accent))]" /> runtime connected</div>
+        <ServerStatus />
       </div>
     </aside>
     <div className="flex min-w-0 flex-1 flex-col">
@@ -171,6 +173,7 @@ function AppShell({ children }: { children: ReactNode }) {
         <div className="flex min-w-0 items-center gap-3"><IconButton label="Open sidebar" className="text-[hsl(var(--muted-foreground))] md:hidden" onClick={() => setMobileOpen(true)}><Menu size={19} /></IconButton><div className="code-text min-w-0 truncate text-xs text-[hsl(var(--muted-foreground))]"><span className="text-[hsl(var(--primary))]">~/pyde</span> <span className="mx-1">/</span> {location === '/' ? 'studio' : location.slice(1)}</div></div>
          <div className="flex items-center gap-2"><IconButton label={themeLabel} onClick={toggleTheme} className="button-soft mr-1 text-[hsl(var(--primary))]"><ThemeIcon size={15} /></IconButton><AccountMenu /></div>
       </header>
+      <ServerWakeNotice />
       <main key={user?.id ?? 'guest'} className="min-w-0 flex-1">{children}</main>
     </div>
     <AccountDialog />
@@ -189,6 +192,16 @@ let dataFilesOwner: string | null = null;
 let dataFilesLoaded: Promise<void> = Promise.resolve();
 let packagesInTab: string[] = [];
 let placeInTab = { userId: '', projectId: '', fileId: '' }; // reopened when coming back from Notes or Snippets
+// The folder and file last open on this computer, for each account. Knowing the folder at once lets the
+// studio ask for its files at the same time as the folder list, instead of waiting for the list first.
+const placeKey = (userId: string) => `pyde:place:${userId || 'guest'}`;
+function lastPlace(userId: string): { projectId: string; fileId: string } {
+  try {
+    const kept = JSON.parse(localStorage.getItem(placeKey(userId)) ?? 'null');
+    if (typeof kept?.projectId === 'string' && typeof kept?.fileId === 'string') return { projectId: kept.projectId, fileId: kept.fileId };
+  } catch { /* storage unavailable or damaged */ }
+  return { projectId: '', fileId: '' };
+}
 const runCount = new Map<string, number>(); // how many cells each file has run, for the [1] [2] [3] beside them
 const forgetOrder = () => { runCount.clear(); changeRuns(runs => Object.fromEntries(Object.entries(runs).map(([id, run]) => [id, { ...run, count: null }]))); };
 type LocatedIssue = LintIssue & { cell?: number };
@@ -198,14 +211,25 @@ function Workspace() {
   const projectsQ = useListProjects({ query: { queryKey: getListProjectsQueryKey() } });
   const projects = projectsQ.data ?? [];
   const userId = useAccount().user?.id ?? '';
-  const [projectId, setProjectId] = useState(placeInTab.userId === userId ? placeInTab.projectId : '');
+  const [start] = useState(() => placeInTab.userId === userId && placeInTab.projectId ? placeInTab : lastPlace(userId));
+  const [projectId, setProjectId] = useState(start.projectId);
+  const unconfirmed = useRef(start.projectId); // it may have been deleted since, perhaps on another computer
   const [newProjectOpen, setNewProjectOpen] = useState(false);
   const [projectName, setProjectName] = useState('');
-  useEffect(() => { if (!projectId && projects[0]) setProjectId(projects[0].id); }, [projects, projectId]);
+  useEffect(() => {
+    if (!projectsQ.data) return;
+    const remembered = unconfirmed.current;
+    unconfirmed.current = '';
+    if (remembered && projectId === remembered && !projectsQ.data.some(p => p.id === remembered)) { setProjectId(projectsQ.data[0]?.id ?? ''); return; }
+    if (!projectId && projectsQ.data[0]) setProjectId(projectsQ.data[0].id);
+  }, [projectsQ.data, projectId]);
   const filesQ = useListFiles({ projectId: projectId || undefined }, { query: { queryKey: getListFilesQueryKey({ projectId: projectId || undefined }) } });
   const files = filesQ.data ?? [];
-  const [fileId, setFileId] = useState(placeInTab.userId === userId ? placeInTab.fileId : '');
-  useEffect(() => { placeInTab = { userId, projectId, fileId }; }, [userId, projectId, fileId]);
+  const [fileId, setFileId] = useState(start.fileId);
+  useEffect(() => {
+    placeInTab = { userId, projectId, fileId };
+    try { if (projectId) localStorage.setItem(placeKey(userId), JSON.stringify({ projectId, fileId })); } catch { /* storage unavailable */ }
+  }, [userId, projectId, fileId]);
   useEffect(() => { if (files[0] && !files.some(f => f.id === fileId)) setFileId(files[0].id); }, [files, fileId]);
   const project = projects.find(p => p.id === projectId);
   const file = files.find(f => f.id === fileId);
@@ -594,7 +618,10 @@ function Inspector({ panel, setPanel, result, issues, stdin, setStdin, lintCode,
 function EmptyProjects({ onCreate }: { onCreate: () => void }) { return <div className="surface flex min-h-[500px] flex-col items-center justify-center rounded-2xl p-8 text-center fade-up"><div className="mb-5 rounded-[22px] border border-[hsl(var(--primary))]/20 bg-[hsl(var(--primary))]/10 p-4 text-[hsl(var(--primary))]"><Zap size={28} /></div><h2 className="studio-title text-2xl font-bold">Your desk is ready.</h2><p className="mt-2 max-w-sm text-sm leading-relaxed text-[hsl(var(--muted-foreground))]">Start with a project, then turn a blank file into something worth keeping.</p><button data-testid="button-start-project" onClick={onCreate} className="button-primary mt-6 flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-bold"><Plus size={16} /> Start a project</button></div>; }
 function LoadingState({ label }: { label: string }) { return <div className="flex min-h-[70vh] items-center justify-center"><div className="text-center"><div className="mx-auto mb-4 h-8 w-8 animate-pulse rounded-xl bg-[hsl(var(--primary))]/30" /><p className="text-sm text-[hsl(var(--muted-foreground))]">{label}</p></div></div>; }
 function LoadingLines() { return <div className="space-y-2">{[1, 2, 3].map(i => <div key={i} className="h-8 animate-pulse rounded-lg bg-[color:var(--pd-overlay,#fff)]/[.04]" />)}</div>; }
-function ErrorState({ label, retry }: { label: string; retry: () => void }) { return <div className="mx-auto flex min-h-[60vh] max-w-md flex-col items-center justify-center text-center"><AlertCircle size={28} className="mb-4 text-[hsl(var(--destructive))]" /><h2 className="studio-title text-xl font-bold">{label}</h2><button data-testid="button-retry" onClick={retry} className="button-soft mt-5 flex items-center gap-2 rounded-xl px-4 py-2 text-xs"><RefreshCw size={14} /> Try again</button></div>; }
+function ErrorState({ label, retry }: { label: string; retry: () => void }) {
+  // A server that is still waking up has not failed yet: keep showing the wait.
+  if (useServerWake().waking) return <LoadingState label="Opening your studio…" />;
+  return <div className="mx-auto flex min-h-[60vh] max-w-md flex-col items-center justify-center text-center"><AlertCircle size={28} className="mb-4 text-[hsl(var(--destructive))]" /><h2 className="studio-title text-xl font-bold">{label}</h2><button data-testid="button-retry" onClick={retry} className="button-soft mt-5 flex items-center gap-2 rounded-xl px-4 py-2 text-xs"><RefreshCw size={14} /> Try again</button></div>; }
 
 function SnippetsPage() {
   const qc = useQueryClient();

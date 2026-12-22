@@ -147,7 +147,7 @@ Both deploy from the `pyde` branch and update automatically when it changes.
 - Cells are saved as a normal `.py` file with a `# %%` line between them, the same way VS Code does it.
 - Data files you add for your code are kept in your browser, so they are still there after a refresh, but only on that computer and that browser. Clearing the browser's site data removes them.
 - Questions to the Assistant are sent to Google Gemini or Groq together with the open file and its last output. On Gemini's free tier Google may use them to improve its products, so don't send anything private.
-- The free Render plan puts the API to sleep after about 15 minutes without use. The first thing you do after that can take a minute while it wakes up.
+- The free Render plan puts the API to sleep after about 15 minutes without use. The first thing you do after that can take a minute while it wakes up. The page starts waking it as soon as it opens and shows a "Waking up the server" card with a timer meanwhile. A GitHub Actions job (`.github/workflows/keep-api-awake.yml`) pings it every 5 minutes from about 7:30 am to 12:30 am India time, so it is usually awake then. At night it is left to sleep, because Render's 750 free hours a month are shared by all your free services.
 - The free Render database expires after 30 days unless you upgrade it.
 - Files attached to notes are stored in the Postgres database: 25 MB per file, 500 MB in total.
 - Code that opens windows (tkinter, turtle, pygame) can't run on a web page.

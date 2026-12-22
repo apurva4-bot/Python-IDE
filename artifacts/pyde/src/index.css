@@ -471,3 +471,15 @@ button, input, textarea, select { font: inherit; } button { cursor: pointer; } b
 .prog-details > summary { width: fit-content; padding: 4px 12px; border-radius: 999px; cursor: pointer; color: hsl(var(--muted-foreground)); background: hsl(var(--foreground) / .05); transition: color .15s ease, background-color .15s ease; }
 .prog-details > summary:hover { color: hsl(var(--foreground)); background: hsl(var(--primary) / .12); }
 @media (prefers-reduced-motion: reduce) { .prog-tile, .prog-meter > i { transition: none; } .prog-tile:hover { translate: none; } }
+
+/* Shown while the free server wakes up (src/components/server-wake.tsx). */
+.server-wake { display: flex; align-items: flex-start; gap: 11px; width: min(450px, 100%); padding: 12px 15px 13px; border: 1px solid hsl(var(--primary) / .3); border-radius: 16px; background: hsl(var(--card) / .95); color: hsl(var(--foreground)); box-shadow: 0 16px 36px -16px hsl(var(--primary) / .5), 0 2px 8px rgb(0 0 0 / .08); backdrop-filter: blur(10px); animation: server-wake-in .35s ease-out both; }
+.server-wake[data-slow] { border-color: hsl(var(--lvl-medium) / .55); }
+.server-wake-icon { flex: none; margin-top: 1px; color: hsl(var(--primary)); }
+.server-wake-title { font-size: 13px; font-weight: 700; line-height: 1.35; }
+.server-wake-time { margin-left: 8px; font-size: 11.5px; font-weight: 600; color: hsl(var(--primary)); font-variant-numeric: tabular-nums; }
+.server-wake-text { margin-top: 3px; font-size: 12px; line-height: 1.5; color: hsl(var(--muted-foreground)); }
+.server-wake-bar { display: block; height: 4px; margin-top: 10px; overflow: hidden; border-radius: 99px; background: hsl(var(--primary) / .14); }
+.server-wake-bar > span { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, var(--title-a), var(--title-b)); transition: width 1s linear; }
+@keyframes server-wake-in { from { opacity: 0; transform: translateY(-6px); } }
+@media (prefers-reduced-motion: reduce) { .server-wake, .server-wake-icon { animation: none; } .server-wake-bar > span { transition: none; } }

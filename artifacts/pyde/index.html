@@ -12,6 +12,17 @@
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content="pyDE Python IDE" />
     <meta name="twitter:description" content="A cosy Python IDE in your browser: run code, draw charts, practise machine learning and keep notes." />
+    <script>
+      // The API sleeps after 15 quiet minutes on its free plan and takes about a minute to wake.
+      // Start waking it now, before the app has loaded; src/lib/server-wake.ts carries on from here.
+      (function () {
+        var api = '%VITE_API_URL%';
+        if (api.charAt(0) === '%') api = '';
+        var wake = window.__pydeWake = { started: Date.now() };
+        wake.done = fetch(api.replace(/\/+$/, '') + '/api/healthz', { cache: 'no-store' })
+          .then(function (response) { wake.ok = response.ok; return response.ok; }, function () { return false; });
+      })();
+    </script>
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
