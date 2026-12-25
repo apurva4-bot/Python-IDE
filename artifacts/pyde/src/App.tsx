@@ -3,6 +3,7 @@ import { LegacyClaim } from '@/components/legacy-claim';
 import { ScreenTimePill } from '@/components/screen-time-pill';
 import { ServerStatus, ServerWakeNotice } from '@/components/server-wake';
 import { useServerWake } from '@/lib/server-wake';
+import { useIsAuthor } from '@/lib/author';
 import { QueryClient, QueryClientProvider, useQueryClient } from '@tanstack/react-query';
 import { ClerkProvider, SignIn, SignUp, useClerk } from '@clerk/react';
 import { clerkEnabled, clerkPubKey } from '@/lib/auth';
@@ -13,7 +14,7 @@ import { AccountDialog, AccountMenu } from '@/components/account-menu';
 import { shadcn } from '@clerk/themes';
 import { Link, Route, Router as WouterRouter, Switch, useLocation } from 'wouter';
 import {
-  AlertCircle, Archive, BookA, BookOpen, Braces, ChartNoAxesColumn, Check, Target, ChevronDown, ChevronRight,
+  AlertCircle, Archive, BookA, BookMarked, BookOpen, Braces, ChartNoAxesColumn, Check, Target, ChevronDown, ChevronRight,
   Code2, Command, Copy, FileCode2, FilePlus2, Folder, FolderOpen, Hash, Laptop2, List,
   LoaderCircle, Menu, Package, PanelLeftClose, PanelLeftOpen, Play, Plus, RefreshCw, Save, Search, Settings2, Sparkles,
   SquareTerminal, Trash2, WandSparkles, X, Zap, MessageSquareText, Pencil, Sun, Moon, MoonStar, Flower2, RotateCcw, Square, Upload, Volume2, VolumeX,
@@ -33,6 +34,7 @@ import { DictionaryPage } from '@/pages/dictionary-page';
 // Loaded only when opened: the problems and the chart library are big.
 const PracticePage = lazy(() => import('@/pages/practice-page').then(page => ({ default: page.PracticePage })));
 const ProgressPage = lazy(() => import('@/pages/progress-page').then(page => ({ default: page.ProgressPage })));
+const ManualPage = lazy(() => import('@/pages/manual-page').then(page => ({ default: page.ManualPage })));
 import { placementCategories, placementSnippets } from '@/lib/placement-snippets';
 import { loadDataFiles, saveDataFiles, type DataFile } from '@/lib/data-files';
 import { PythonEditor } from '@/components/python-editor';
@@ -136,6 +138,7 @@ function AppShell({ children }: { children: ReactNode }) {
   const [theme, toggleTheme] = useShellTheme();
   const { label: themeLabel, icon: ThemeIcon } = THEME_BUTTON[nextTheme(theme)];
   const { user } = useAccount();
+  const author = useIsAuthor();
   const isHere = (href: string) => location === href || (href !== '/' && location.startsWith(`${href}/`));
   const nav = [
     { href: '/', label: 'Studio', icon: Code2 },
@@ -144,6 +147,8 @@ function AppShell({ children }: { children: ReactNode }) {
     { href: '/dictionary', label: 'Dictionary', icon: BookA },
     { href: '/practice', label: 'Practice', icon: Target },
     { href: '/progress', label: 'Progress', icon: ChartNoAxesColumn },
+    // The project manual, only for pyDE's author (lib/author.ts).
+    ...(author ? [{ href: '/manual', label: 'Manual', icon: BookMarked }] : []),
   ];
   return <div data-theme={theme} className="pyde-shell grain flex min-h-[100dvh]">
     <button className={`fixed inset-0 z-30 bg-black/40 md:hidden ${mobileOpen ? 'block' : 'hidden'}`} onClick={() => setMobileOpen(false)} aria-label="Close navigation" />
@@ -618,6 +623,14 @@ function Inspector({ panel, setPanel, result, issues, stdin, setStdin, lintCode,
 function EmptyProjects({ onCreate }: { onCreate: () => void }) { return <div className="surface flex min-h-[500px] flex-col items-center justify-center rounded-2xl p-8 text-center fade-up"><div className="mb-5 rounded-[22px] border border-[hsl(var(--primary))]/20 bg-[hsl(var(--primary))]/10 p-4 text-[hsl(var(--primary))]"><Zap size={28} /></div><h2 className="studio-title text-2xl font-bold">Your desk is ready.</h2><p className="mt-2 max-w-sm text-sm leading-relaxed text-[hsl(var(--muted-foreground))]">Start with a project, then turn a blank file into something worth keeping.</p><button data-testid="button-start-project" onClick={onCreate} className="button-primary mt-6 flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-bold"><Plus size={16} /> Start a project</button></div>; }
 function LoadingState({ label }: { label: string }) { return <div className="flex min-h-[70vh] items-center justify-center"><div className="text-center"><div className="mx-auto mb-4 h-8 w-8 animate-pulse rounded-xl bg-[hsl(var(--primary))]/30" /><p className="text-sm text-[hsl(var(--muted-foreground))]">{label}</p></div></div>; }
 function LoadingLines() { return <div className="space-y-2">{[1, 2, 3].map(i => <div key={i} className="h-8 animate-pulse rounded-lg bg-[color:var(--pd-overlay,#fff)]/[.04]" />)}</div>; }
+/** The author's project manual. Anyone else gets the usual "not found" page. */
+function ManualRoute() {
+  const author = useIsAuthor();
+  if (author === null) return <LoadingState label="Opening the manual…" />;
+  if (!author) return <NotFound />;
+  return <Suspense fallback={<LoadingState label="Opening the manual…" />}><ManualPage /></Suspense>;
+}
+
 function ErrorState({ label, retry }: { label: string; retry: () => void }) {
   // A server that is still waking up has not failed yet: keep showing the wait.
   if (useServerWake().waking) return <LoadingState label="Opening your studio…" />;
@@ -680,7 +693,7 @@ function ApplicationRoutes() {
   return <Switch>
     <Route path="/sign-in/*?" component={SignInPage} />
     <Route path="/sign-up/*?" component={SignUpPage} />
-    <Route component={() => <ErrorBoundary resetKey={location.pathname}><AppShell><Switch><Route path="/" component={Workspace} /><Route path="/notes" component={NotesPage} /><Route path="/snippets" component={SnippetsPage} /><Route path="/dictionary" component={DictionaryPage} /><Route path="/practice/:id?">{() => <Suspense fallback={<LoadingState label="Opening practice…" />}><PracticePage /></Suspense>}</Route><Route path="/progress">{() => <Suspense fallback={<LoadingState label="Opening your progress…" />}><ProgressPage /></Suspense>}</Route><Route component={NotFound} /></Switch></AppShell></ErrorBoundary>} />
+    <Route component={() => <ErrorBoundary resetKey={location.pathname}><AppShell><Switch><Route path="/" component={Workspace} /><Route path="/notes" component={NotesPage} /><Route path="/snippets" component={SnippetsPage} /><Route path="/dictionary" component={DictionaryPage} /><Route path="/practice/:id?">{() => <Suspense fallback={<LoadingState label="Opening practice…" />}><PracticePage /></Suspense>}</Route><Route path="/progress">{() => <Suspense fallback={<LoadingState label="Opening your progress…" />}><ProgressPage /></Suspense>}</Route><Route path="/manual" component={ManualRoute} /><Route component={NotFound} /></Switch></AppShell></ErrorBoundary>} />
   </Switch>;
 }
 
